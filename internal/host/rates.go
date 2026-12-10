@@ -25,9 +25,9 @@ func DecodeAddress(raw string) (string, bool) {
 }
 
 type Rate struct {
-	Name string
+	Name                       string
 	RxBPS, TxBPS, RxPPS, TxPPS float64
-	Valid bool
+	Valid                      bool
 }
 
 // Rates computes independent interface rates, never aggregating duplicated
