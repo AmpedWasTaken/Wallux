@@ -237,7 +237,7 @@ func render(s *state) {
 			if chain == "" {
 				chain = "All chains"
 			}
-			line(" Rules · "+chain+" · Filter: "+s.filter)
+			line(" Rules · " + chain + " · Filter: " + s.filter)
 		} else {
 			line(" " + tabs[s.tab] + "   Filter: " + s.filter)
 		}

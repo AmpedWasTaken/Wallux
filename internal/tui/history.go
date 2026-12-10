@@ -12,7 +12,7 @@ const historyInterfaces = 128
 
 type trafficPoint struct {
 	rx, tx float64
-	valid bool
+	valid  bool
 }
 
 type trafficHistory map[string][]trafficPoint
