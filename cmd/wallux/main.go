@@ -1,0 +1,36 @@
+package main
+import (
+ "context"
+ "encoding/json"
+ "fmt"
+ "os"
+ "os/signal"
+ "syscall"
+ "github.com/AmpedWasTaken/Wallux/internal/firewall"
+ "github.com/AmpedWasTaken/Wallux/internal/host"
+ "github.com/AmpedWasTaken/Wallux/internal/snapshot"
+ "github.com/AmpedWasTaken/Wallux/internal/tui"
+)
+func main(){ctx,cancel:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer cancel();if e:=run(ctx,os.Args[1:]);e!=nil{fmt.Fprintln(os.Stderr,"wallux:",e);os.Exit(1)}}
+func printJSON(v any)error{e:=json.NewEncoder(os.Stdout);e.SetIndent("","  ");return e.Encode(v)}
+func run(ctx context.Context,args []string)error{
+ if len(args)==0{return tui.Run(ctx,false)}
+ switch args[0]{
+ case "help","--help","-h":fmt.Print("Wallux — Linux Firewall Workbench\n\n  wallux                      interactive read-only TUI\n  wallux demo                 synthetic TUI without root\n  wallux status               firewall inventory (JSON)\n  wallux rules                rules (JSON)\n  wallux audit                evidence-based review (JSON)\n  wallux services             local sockets (JSON)\n  wallux traffic              interface counters (JSON)\n  wallux snapshot create FILE save inventory (0600)\n  wallux diff OLD NEW          compare rule membership\n  wallux version\n");return nil
+ case "version":fmt.Println("wallux 0.1.0-dev");return nil
+ case "demo":return tui.Run(ctx,true)
+ case "services":return printJSON(host.Read())
+ case "traffic":return printJSON(host.Read().Interfaces)
+ case "status":return printJSON(firewall.Collect(ctx))
+ case "rules":i:=firewall.Collect(ctx);return printJSON(struct{Rules []firewall.Rule;Sources,Warnings []string}{i.Rules,i.Sources,i.Warnings})
+ case "audit":i:=firewall.Collect(ctx);return printJSON(struct{Findings []firewall.Finding;Sources,Warnings []string}{firewall.Audit(i),i.Sources,i.Warnings})
+ case "snapshot":
+  if len(args)!=3||args[1]!="create"{return fmt.Errorf("usage: wallux snapshot create FILE")}
+  i:=firewall.Collect(ctx);if len(i.Sources)==0{return fmt.Errorf("no firewall source available; snapshot not written")};return snapshot.Save(args[2],i)
+ case "diff":
+  if len(args)!=3{return fmt.Errorf("usage: wallux diff OLD NEW")}
+  a,e:=snapshot.Load(args[1]);if e!=nil{return e};b,e:=snapshot.Load(args[2]);if e!=nil{return e}
+  return printJSON(struct{Changes []snapshot.Change;OldWarnings,NewWarnings []string;Limitation string}{snapshot.Diff(a,b),a.Inventory.Warnings,b.Inventory.Warnings,"Membership only; rule ordering, chain policy and named sets not compared."})
+ default:return fmt.Errorf("unknown command %q; run wallux help",args[0])
+ }
+}

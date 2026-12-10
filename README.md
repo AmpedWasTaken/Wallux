@@ -2,44 +2,48 @@
 
 **Your firewall. Without the complexity.**
 
-A planned Linux firewall workbench for iptables, ip6tables and nftables. Keyboard-first, local-first and read-only by default.
+A terminal-first, local, read-only Linux firewall workbench for iptables, ip6tables and nftables.
 
-> Development status: design and initial implementation. Not ready for production firewall management.
+> Early development. Inspection only: no firewall changes or automatic blocking.
 
-## Vision
-
-- Clean responsive TUI: Overview, Rules, Services, Traffic, Threats, Advisor and History.
-- Unified ruleset inspection with original expressions preserved.
-- Evidence-based rule identity and ownership fingerprints.
-- Local traffic monitoring and defensive threat detection.
-- Actionable remediation advice with evidence, limitations and verification steps.
-- Configuration snapshots and diffs; reviewed changes and recovery workflows only in later releases.
-- No account, telemetry or cloud dependency.
-
-## Planned interface
+## Quick start
 
 ```sh
-wallux demo
-sudo wallux
-sudo wallux rules
-sudo wallux audit
-sudo wallux traffic
-sudo wallux threats
-sudo wallux advisor
-sudo wallux snapshot create
-wallux diff
+go build -o wallux ./cmd/wallux
+./wallux demo
+sudo ./wallux
 ```
 
-These commands describe the target interface; they are not yet all implemented.
+Go 1.23+, Linux, a terminal with stty and installed firewall tools for live inspection. Demo uses synthetic data and needs no root. Missing permissions and incomplete collection are reported.
 
-## Architecture
+## Commands
 
-Go + Bubble Tea, Bubbles, Lip Gloss and Cobra. Start with read-only iptables-save, ip6tables-save and nft JSON ruleset adapters. Preserve unsupported expressions and distinguish iptables legacy from the nft compatibility backend. Use local socket and interface statistics; add journal and conntrack adapters with explicit access and coverage status.
+```sh
+wallux help
+sudo wallux status
+sudo wallux rules
+sudo wallux audit
+wallux services
+wallux traffic
+sudo wallux snapshot create before.json
+wallux diff before.json after.json
+```
 
-## Security
+## Current foundation
 
-Threats are observations, not proof of compromise. A firewall cannot patch vulnerable application code or inspect encrypted HTTP payloads. Advice is local and review-only; no automatic blocking, external probing, firewall disabling or network uploads. Never hide incomplete telemetry.
+- Read-only iptables-save / ip6tables-save and nft JSON parsing.
+- Separate backend/family context and conservative duplicate-content fingerprints.
+- Six terminal tabs, search, rule details, audit advice and explicit refresh.
+- Local socket inventory and cumulative interface counters.
+- Local snapshots with exclusive creation and rule membership diff.
+- CI tests and Linux executable build.
 
-See [the security detection design](docs/THREAT-DETECTION.md) for the architecture, acceptance tests and roadmap.
+Keyboard: 1–6 tabs, j/k navigation, / filter, Enter details, Esc back, r refresh, q quit.
 
-Official implementation references: [iptables](https://git.netfilter.org/iptables/), [nftables](https://git.netfilter.org/nftables/), [google/nftables](https://github.com/google/nftables). No upstream source has been copied. Respect applicable licenses and notices before incorporating code.
+## Roadmap
+
+Responsive multi-panel TUI, live rates and charts, process/service attribution, rule ownership evidence, full configuration and ordering diffs, verified snapshots, mouse and arrow keys, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
+
+## Upstream references
+
+[iptables](https://git.netfilter.org/iptables/), [nftables](https://git.netfilter.org/nftables/), [google/nftables](https://github.com/google/nftables). No upstream source has been copied. Respect applicable licenses and notices before incorporating code. Project license pending owner selection.
