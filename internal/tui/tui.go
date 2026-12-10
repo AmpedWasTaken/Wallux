@@ -26,6 +26,10 @@ type state struct {
 	filter                  string
 	search, detail, loading bool
 	updated                 time.Time
+	rates                   []host.Rate
+	trafficWarnings         []string
+	sampled                 time.Time
+	detailOffset            int
 }
 
 var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History"}
@@ -125,13 +129,24 @@ func (s *state) rows() []string {
 		}
 	case 2:
 		for _, v := range s.host.Sockets {
-			line := fmt.Sprintf("%-6s %-6d %s (kernel hex)", v.Protocol, v.Port, v.Address)
+			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
 			if match(line, s.filter) {
 				rows = append(rows, line)
 			}
 		}
 	case 3:
-		rows = append(rows, "  Cumulative interface counters — not live rates", "")
+		rows = append(rows, "  Live rates per interface (not a sum)", "")
+		for _, v := range s.rates {
+			if !v.Valid {
+				rows = append(rows, fmt.Sprintf("  %-12s waiting for a valid sample", v.Name))
+				continue
+			}
+			rows = append(rows, fmt.Sprintf("  %-12s ↓ %s / %.0f pps", v.Name, rateText(v.RxBPS), v.RxPPS), fmt.Sprintf("  %-12s ↑ %s / %.0f pps", "", rateText(v.TxBPS), v.TxPPS))
+		}
+		for _, warning := range s.trafficWarnings {
+			rows = append(rows, "  ! "+warning)
+		}
+		rows = append(rows, "", "  Cumulative counters")
 		for _, v := range s.host.Interfaces {
 			rows = append(rows, fmt.Sprintf("  %-12s RX %d B / %d pkts", v.Name, v.RxBytes, v.RxPackets), fmt.Sprintf("  %-12s TX %d B / %d pkts", "", v.TxBytes, v.TxPackets))
 		}
@@ -204,6 +219,9 @@ func render(s *state) {
 			nav += fmt.Sprintf(" %d %s ", i+1, t)
 		}
 	}
+	if len([]rune(nav)) > w {
+		nav = fmt.Sprintf(" [%d/6 %s]  Tab → next", s.tab+1, tabs[s.tab])
+	}
 	line(nav)
 	line(strings.Repeat("─", w))
 	if s.search {
@@ -214,7 +232,7 @@ func render(s *state) {
 	rows := s.rows()
 	if s.detail {
 		if d := s.detailLines(); len(d) > 0 {
-			rows = d
+			rows = wrapLines(d, max(1, w-2))
 		}
 	}
 	if len(rows) == 0 {
@@ -225,6 +243,10 @@ func render(s *state) {
 	}
 	visible := max(1, h-8)
 	start := 0
+	if s.detail {
+		s.detailOffset = max(0, min(s.detailOffset, max(0, len(rows)-visible)))
+		start = s.detailOffset
+	}
 	if !s.detail && s.selected >= visible {
 		start = s.selected - visible + 1
 	}
@@ -244,8 +266,8 @@ func render(s *state) {
 	}
 	line(strings.Repeat("─", w))
 	b.WriteString(muted)
-	line(" 1–6 Tabs  j/k Move  / Filter  Enter Details")
-	line(" Esc Back  r Refresh  q Quit")
+	line(" Tab/1–6 Views  ↑↓/j/k Move  / Filter")
+	line(" Enter Details  Esc Back  r Refresh  q Quit")
 	b.WriteString(reset)
 	fmt.Print(b.String())
 }
@@ -263,18 +285,20 @@ func Run(ctx context.Context, demo bool) error {
 	updates := make(chan result, 1)
 	refresh := func() { go func() { updates <- collect(ctx, demo) }() }
 	refresh()
-	keys := make(chan byte, 32)
+	rawKeys := make(chan byte, 32)
+	keys := make(chan key, 32)
+	go decodeKeys(ctx, rawKeys, keys)
 	go func() {
 		var b [1]byte
 		for {
 			n, e := os.Stdin.Read(b[:])
 			if e != nil {
-				close(keys)
+				close(rawKeys)
 				return
 			}
 			if n > 0 {
 				select {
-				case keys <- b[0]:
+				case rawKeys <- b[0]:
 				case <-ctx.Done():
 					return
 				}
@@ -291,10 +315,32 @@ func Run(ctx context.Context, demo bool) error {
 		case v := <-updates:
 			s.inv = v.inv
 			s.host = v.host
+			s.sampled = time.Now()
+			s.rates = nil
 			s.updated = time.Now()
 			s.loading = false
 			render(&s)
 		case <-tick.C:
+			if !s.loading {
+				now := time.Now()
+				var counters []host.Interface
+				var warnings []string
+				if s.demo {
+					counters = append([]host.Interface(nil), s.host.Interfaces...)
+					for i := range counters {
+						counters[i].RxBytes += 125000
+						counters[i].TxBytes += 32000
+						counters[i].RxPackets += 120
+						counters[i].TxPackets += 32
+					}
+				} else {
+					counters, warnings = host.ReadInterfaces()
+				}
+				s.rates = host.Rates(s.host.Interfaces, counters, now.Sub(s.sampled))
+				s.host.Interfaces = counters
+				s.trafficWarnings = warnings
+				s.sampled = now
+			}
 			render(&s)
 		case k, ok := <-keys:
 			if !ok {
@@ -313,7 +359,7 @@ func Run(ctx context.Context, demo bool) error {
 					}
 				default:
 					if k >= 32 && k <= 126 && len(s.filter) < 128 {
-						s.filter += string(k)
+						s.filter += string(rune(k))
 					}
 				}
 				s.selected = 0
@@ -323,25 +369,47 @@ func Run(ctx context.Context, demo bool) error {
 			switch {
 			case k == 'q':
 				return nil
+			case k == 9 || k == keyRight || k == keyLeft || k == keyShiftTab:
+				step := 1
+				if k == keyLeft || k == keyShiftTab {
+					step = -1
+				}
+				s.tab = (s.tab + step + len(tabs)) % len(tabs)
+				s.selected = 0
+				s.filter = ""
+				s.detail = false
 			case k >= '1' && k <= '6':
 				s.tab = int(k - '1')
 				s.selected = 0
 				s.filter = ""
 				s.detail = false
-			case k == 'j' && !s.detail:
-				s.selected++
-			case k == 'k' && !s.detail:
-				s.selected = max(0, s.selected-1)
+			case k == 'j' || k == keyDown:
+				if s.detail {
+					s.detailOffset++
+				} else {
+					s.selected++
+				}
+			case k == 'k' || k == keyUp:
+				if s.detail {
+					s.detailOffset = max(0, s.detailOffset-1)
+				} else {
+					s.selected = max(0, s.selected-1)
+				}
 			case k == '/':
 				s.search = true
 				s.detail = false
 			case k == 13 || k == 10:
 				if s.tab == 1 || s.tab == 4 {
 					s.detail = !s.detail
+					s.detailOffset = 0
 				}
 			case k == 27:
-				s.detail = false
-				s.filter = ""
+				if s.detail {
+					s.detail = false
+				} else {
+					s.filter = ""
+					s.selected = 0
+				}
 			case k == 'r':
 				if !s.loading {
 					s.loading = true
