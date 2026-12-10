@@ -11,8 +11,10 @@ import (
  "time"
 )
 const outputLimit=32<<20
-type limitedBuffer struct {bytes.Buffer}
-func (b *limitedBuffer) Write(p []byte)(int,error){if len(p)>outputLimit-b.Len(){return 0,fmt.Errorf("command output limit exceeded")};return b.Buffer.Write(p)}
+type limitedBuffer struct {buf bytes.Buffer}
+func (b *limitedBuffer) Bytes() []byte {return b.buf.Bytes()}
+func (b *limitedBuffer) String() string {return b.buf.String()}
+func (b *limitedBuffer) Write(p []byte)(int,error){if len(p)>outputLimit-b.buf.Len(){return 0,fmt.Errorf("command output limit exceeded")};return b.buf.Write(p)}
 func tool(name string) string {
  for _,dir:=range []string{"/usr/sbin","/sbin","/usr/bin","/bin"} {
   p:=filepath.Join(dir,name);if fi,e:=os.Stat(p);e==nil&&fi.Mode().IsRegular()&&fi.Mode().Perm()&0111!=0{return p}

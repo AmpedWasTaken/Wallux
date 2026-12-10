@@ -68,7 +68,7 @@ func render(s *state){
  if !s.detail{s.selected=max(0,min(s.selected,len(rows)-1))}
  visible:=max(1,h-8);start:=0;if !s.detail&&s.selected>=visible{start=s.selected-visible+1}
  for j:=0;j<visible;j++ {i:=start+j;if i>=len(rows){line("");continue};prefix:="  ";if i==s.selected&&!s.detail{prefix="› ";b.WriteString(accent+bold)};line(prefix+rows[i]);b.WriteString(reset)}
- line(strings.Repeat("─",w));b.WriteString(muted);line(" 1–6 Tabs  j/k Move  / Filter  Enter Details");line(" Esc Back  r Refresh  ? Help  q Quit");b.WriteString(reset)
+ line(strings.Repeat("─",w));b.WriteString(muted);line(" 1–6 Tabs  j/k Move  / Filter  Enter Details");line(" Esc Back  r Refresh  q Quit");b.WriteString(reset)
  fmt.Print(b.String())
 }
 func Run(ctx context.Context,demo bool)error{
