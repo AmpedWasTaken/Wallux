@@ -48,17 +48,34 @@ func Read() State {
 			if e != nil {
 				continue
 			}
-			s.Sockets = append(s.Sockets, Socket{proto, parts[0], port})
+			address, ok := DecodeAddress(parts[0])
+			if !ok {
+				s.Warnings = append(s.Warnings, proto+": invalid socket address")
+				continue
+			}
+			s.Sockets = append(s.Sockets, Socket{proto, address, port})
 		}
 		if sc.Err() != nil {
 			s.Warnings = append(s.Warnings, proto+": read incomplete")
 		}
 		f.Close()
 	}
+	s.Interfaces, s.Warnings = readInterfaces(s.Warnings)
+	return s
+}
+
+// ReadInterfaces samples only local interface counters.
+func ReadInterfaces() ([]Interface, []string) {
+	return readInterfaces(nil)
+}
+
+func readInterfaces(warnings []string) ([]Interface, []string) {
+	var s State
+	s.Warnings = warnings
 	f, e := os.Open("/proc/net/dev")
 	if e != nil {
 		s.Warnings = append(s.Warnings, "interfaces unavailable")
-		return s
+		return nil, s.Warnings
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
@@ -88,8 +105,9 @@ func Read() State {
 	if sc.Err() != nil {
 		s.Warnings = append(s.Warnings, fmt.Sprint(sc.Err()))
 	}
-	return s
+	return s.Interfaces, s.Warnings
 }
+
 func Demo() State {
-	return State{Sockets: []Socket{{"tcp", "00000000", 443}, {"tcp", "0100007F", 5432}}, Interfaces: []Interface{{"demo0", 1280000, 420000, 1500, 600}}}
+	return State{Sockets: []Socket{{"tcp", "0.0.0.0", 443}, {"tcp", "127.0.0.1", 5432}}, Interfaces: []Interface{{"demo0", 1280000, 420000, 1500, 600}}}
 }

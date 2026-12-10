@@ -34,15 +34,15 @@ wallux diff before.json after.json
 - Read-only iptables-save / ip6tables-save and nft JSON parsing.
 - Separate backend/family context and conservative duplicate-content fingerprints.
 - Six terminal tabs, search, rule details, audit advice and explicit refresh.
-- Local socket inventory and cumulative interface counters.
+- Readable IPv4/IPv6 socket inventory and live per-interface rates, plus cumulative counters.
 - Local snapshots with exclusive creation and rule membership diff.
 - CI tests and Linux executable build.
 
-Keyboard: 1–6 tabs, j/k navigation, / filter, Enter details, Esc back, r refresh, q quit.
+Keyboard: 1–6 or Tab / Shift+Tab views, arrows or j/k navigation, / filter, Enter details, Esc back, r refresh, q quit.
 
 ## Roadmap
 
-Responsive multi-panel TUI, live rates and charts, process/service attribution, rule ownership evidence, full configuration and ordering diffs, verified snapshots, mouse and arrow keys, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
+Responsive multi-panel TUI, historical charts, process/service attribution, rule ownership evidence, full configuration and ordering diffs, verified snapshots, mouse support, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
 
 ## Upstream references
 
