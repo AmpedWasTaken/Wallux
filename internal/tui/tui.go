@@ -359,7 +359,7 @@ func Run(ctx context.Context, demo bool) error {
 					}
 				default:
 					if k >= 32 && k <= 126 && len(s.filter) < 128 {
-						s.filter += string(k)
+						s.filter += string(rune(k))
 					}
 				}
 				s.selected = 0
