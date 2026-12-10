@@ -30,6 +30,9 @@ type state struct {
 	trafficWarnings         []string
 	sampled                 time.Time
 	detailOffset            int
+	chain                   string
+	chainPicker             bool
+	history                 trafficHistory
 }
 
 var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History"}
@@ -118,14 +121,15 @@ func (s *state) rows() []string {
 			rows = append(rows, fmt.Sprintf("  %s/%s/%s  policy: %s", c.Family, c.Table, c.Name, c.Policy))
 		}
 	case 1:
-		for _, r := range s.inv.Rules {
-			if match(r.Context()+" "+r.Raw, s.filter) {
-				counter := ""
-				if r.Packets != nil {
-					counter = fmt.Sprintf(" [%d pkts]", *r.Packets)
-				}
-				rows = append(rows, fmt.Sprintf("%s/%s/%s #%d%s  %s", r.Family, r.Table, r.Chain, r.Position, counter, r.Raw))
+		if s.chainPicker {
+			return s.chainRows()
+		}
+		for _, r := range s.visibleRules() {
+			counter := ""
+			if r.Packets != nil {
+				counter = fmt.Sprintf(" [%d pkts]", *r.Packets)
 			}
+			rows = append(rows, fmt.Sprintf("%s/%s/%s #%d%s  %s", r.Family, r.Table, r.Chain, r.Position, counter, r.Raw))
 		}
 	case 2:
 		for _, v := range s.host.Sockets {
@@ -135,13 +139,17 @@ func (s *state) rows() []string {
 			}
 		}
 	case 3:
-		rows = append(rows, "  Live rates per interface (not a sum)", "")
+		rows = append(rows, "  Live rates per interface (not a sum)", "  Recent samples: RX/TX share a scale; · = missing", "")
 		for _, v := range s.rates {
 			if !v.Valid {
 				rows = append(rows, fmt.Sprintf("  %-12s waiting for a valid sample", v.Name))
 				continue
 			}
 			rows = append(rows, fmt.Sprintf("  %-12s ↓ %s / %.0f pps", v.Name, rateText(v.RxBPS), v.RxPPS), fmt.Sprintf("  %-12s ↑ %s / %.0f pps", "", rateText(v.TxBPS), v.TxPPS))
+			if points := s.history[v.Name]; len(points) > 0 {
+				rx, tx, peak := graph(points, 32)
+				rows = append(rows, "  RX "+rx, "  TX "+tx+"  max "+rateText(peak), "")
+			}
 		}
 		for _, warning := range s.trafficWarnings {
 			rows = append(rows, "  ! "+warning)
@@ -163,16 +171,11 @@ func (s *state) rows() []string {
 	return rows
 }
 func (s *state) detailLines() []string {
-	if s.tab == 1 {
-		j := 0
-		for _, r := range s.inv.Rules {
-			if !match(r.Context()+" "+r.Raw, s.filter) {
-				continue
-			}
+	if s.tab == 1 && !s.chainPicker {
+		for j, r := range s.visibleRules() {
 			if j == s.selected {
 				return []string{"Rule details", r.Context(), fmt.Sprintf("Position: %d", r.Position), "Identity: " + r.Identity, "Raw rule: " + r.Raw, "Identity compares content, not semantic equivalence."}
 			}
-			j++
 		}
 	}
 	if s.tab == 4 {
@@ -227,7 +230,17 @@ func render(s *state) {
 	if s.search {
 		line(" / " + s.filter + "█")
 	} else {
-		line(" " + tabs[s.tab] + "   Filter: " + s.filter)
+		if s.tab == 1 && s.chainPicker {
+			line(" Choose chain · Enter select · Esc cancel")
+		} else if s.tab == 1 {
+			chain := s.chain
+			if chain == "" {
+				chain = "All chains"
+			}
+			line(" Rules · "+chain+" · Filter: "+s.filter)
+		} else {
+			line(" " + tabs[s.tab] + "   Filter: " + s.filter)
+		}
 	}
 	rows := s.rows()
 	if s.detail {
@@ -267,7 +280,11 @@ func render(s *state) {
 	line(strings.Repeat("─", w))
 	b.WriteString(muted)
 	line(" Tab/1–6 Views  ↑↓/j/k Move  / Filter")
-	line(" Enter Details  Esc Back  r Refresh  q Quit")
+	if s.tab == 1 {
+		line(" c Chains  Enter Select/Details  Esc Back  q Quit")
+	} else {
+		line(" Enter Details  Esc Back  r Refresh  q Quit")
+	}
 	b.WriteString(reset)
 	fmt.Print(b.String())
 }
@@ -281,7 +298,7 @@ func Run(ctx context.Context, demo bool) error {
 	}
 	fmt.Print("\x1b[?1049h\x1b[?25l")
 	defer func() { _, _ = stty(old); fmt.Print(reset + "\x1b[?25h\x1b[?1049l") }()
-	s := state{demo: demo, loading: true}
+	s := state{demo: demo, loading: true, history: trafficHistory{}}
 	updates := make(chan result, 1)
 	refresh := func() { go func() { updates <- collect(ctx, demo) }() }
 	refresh()
@@ -314,6 +331,15 @@ func Run(ctx context.Context, demo bool) error {
 			return nil
 		case v := <-updates:
 			s.inv = v.inv
+			if s.chain != "" {
+				found := false
+				for _, c := range chainContexts(s.inv) {
+					found = found || c == s.chain
+				}
+				if !found {
+					s.chain = ""
+				}
+			}
 			s.host = v.host
 			s.sampled = time.Now()
 			s.rates = nil
@@ -337,6 +363,7 @@ func Run(ctx context.Context, demo bool) error {
 					counters, warnings = host.ReadInterfaces()
 				}
 				s.rates = host.Rates(s.host.Interfaces, counters, now.Sub(s.sampled))
+				s.history.record(s.rates)
 				s.host.Interfaces = counters
 				s.trafficWarnings = warnings
 				s.sampled = now
@@ -378,11 +405,13 @@ func Run(ctx context.Context, demo bool) error {
 				s.selected = 0
 				s.filter = ""
 				s.detail = false
+				s.chainPicker = false
 			case k >= '1' && k <= '6':
 				s.tab = int(k - '1')
 				s.selected = 0
 				s.filter = ""
 				s.detail = false
+				s.chainPicker = false
 			case k == 'j' || k == keyDown:
 				if s.detail {
 					s.detailOffset++
@@ -395,16 +424,25 @@ func Run(ctx context.Context, demo bool) error {
 				} else {
 					s.selected = max(0, s.selected-1)
 				}
-			case k == '/':
+			case k == 'c' && s.tab == 1:
+				s.chainPicker = !s.chainPicker
+				s.selected = 0
+				s.detail = false
+			case k == '/' && !s.chainPicker:
 				s.search = true
 				s.detail = false
 			case k == 13 || k == 10:
-				if s.tab == 1 || s.tab == 4 {
+				if s.tab == 1 && s.chainPicker {
+					s.selectChain()
+				} else if s.tab == 1 || s.tab == 4 {
 					s.detail = !s.detail
 					s.detailOffset = 0
 				}
 			case k == 27:
-				if s.detail {
+				if s.chainPicker {
+					s.chainPicker = false
+					s.selected = 0
+				} else if s.detail {
 					s.detail = false
 				} else {
 					s.filter = ""
