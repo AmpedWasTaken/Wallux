@@ -148,9 +148,9 @@ func (s *state) detailLines() []string {
 		for j, r := range s.visibleRules() {
 			if j == s.selected {
 				e := firewall.Explain(r)
-				lines := []string{"Rule details", r.Context(), "Action: "+e.Action, e.Meaning(), ""}
-				lines = append(lines,e.Details...)
-				return append(lines,"","Owner: "+e.Owner,e.OwnerEvidence,fmt.Sprintf("Position: %d",r.Position),"Identity: "+r.Identity,"Raw rule: "+r.Raw,"Identity compares content, not semantic equivalence.")
+				lines := []string{"Rule details", r.Context(), "Action: " + e.Action, e.Meaning(), ""}
+				lines = append(lines, e.Details...)
+				return append(lines, "", "Owner: "+e.Owner, e.OwnerEvidence, fmt.Sprintf("Position: %d", r.Position), "Identity: "+r.Identity, "Raw rule: "+r.Raw, "Identity compares content, not semantic equivalence.")
 			}
 		}
 	}
