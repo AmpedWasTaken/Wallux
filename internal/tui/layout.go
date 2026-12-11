@@ -168,7 +168,12 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	s := &m.s
 	title := tabs[s.tab]
 	if m.builder != nil {
-		lines := textCells(m.builder.lines(), g.main-4)
+		content := m.builder.lines()
+		if g.inspector == 0 {
+			content = append(content, "", "FIELD HELP")
+			content = append(content, m.builder.helpLines()...)
+		}
+		lines := textCells(content, g.main-4)
 		offset := max(0, min(m.builder.offset, max(0, len(lines)-(g.body-2))))
 		return lines[offset:], "NEW RULE · DRAFT ONLY"
 	}
@@ -209,7 +214,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		title = "Choose chain"
 	}
 	if s.tab == 1 && !s.chainPicker {
-		title = "Rules · # / family / chain / packets"
+		title = "Rules · # / action / family / chain"
 	}
 	return out, fmt.Sprintf("%s  %d/%d", title, s.selected+1, len(rows))
 }
@@ -256,7 +261,7 @@ func (m *app) View() string {
 	if g.inspector > 0 {
 		inspector := m.inspector(g.inspector)
 		if m.builder != nil {
-			inspector = textCells([]string{"Rule setup", "Draft only", "", "Choose an existing chain and explicit network.", "Nothing is applied to the firewall."}, g.inspector-4)
+			inspector = textCells(m.builder.helpLines(), g.inspector-4)
 		}
 		if m.draftView && m.builder == nil {
 			lines := []string{"Session drafts", "Not applied or persisted."}
