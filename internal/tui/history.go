@@ -11,9 +11,9 @@ const historyLimit = 60
 const historyInterfaces = 128
 
 type trafficPoint struct {
-	rx, tx float64
+	rx, tx       float64
 	rxPPS, txPPS float64
-	valid  bool
+	valid        bool
 }
 
 type trafficHistory map[string][]trafficPoint
@@ -28,7 +28,7 @@ func (h trafficHistory) record(rates []host.Rate) {
 		current[r.Name] = true
 		points := h[r.Name]
 		valid := r.Valid && finiteRate(r.RxBPS) && finiteRate(r.TxBPS)
-		points = append(points, trafficPoint{rx:r.RxBPS,tx:r.TxBPS,rxPPS:r.RxPPS,txPPS:r.TxPPS,valid:valid})
+		points = append(points, trafficPoint{rx: r.RxBPS, tx: r.TxBPS, rxPPS: r.RxPPS, txPPS: r.TxPPS, valid: valid})
 		if len(points) > historyLimit {
 			points = points[len(points)-historyLimit:]
 		}

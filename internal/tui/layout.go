@@ -85,10 +85,10 @@ func scrollStart(selected, total, visible int) int {
 }
 
 func (m *app) layout() layout {
-	g:=geometry(m.width,m.height)
-	if m.builder==nil && !m.draftView && m.changePlan==nil && (m.s.tab==0 || m.s.tab==3) {
-		g.main+=g.inspector
-		g.inspector=0
+	g := geometry(m.width, m.height)
+	if m.builder == nil && !m.draftView && m.changePlan == nil && (m.s.tab == 0 || m.s.tab == 3) {
+		g.main += g.inspector
+		g.inspector = 0
 	}
 	return g
 }
@@ -96,14 +96,14 @@ func (m *app) layout() layout {
 func (m *app) panel(title string, rows []cell, width, height int) []string {
 	inner := max(1, width-2)
 	border := func(v string) string { return m.paint(v, "border") }
-	heading:=strings.TrimRight(fit(" "+title+" ",max(1,inner-2))," ")+" "
-	lines := []string{border("┌─")+m.paint(heading,"brand")+border(strings.Repeat("─",max(0,inner-1-lipgloss.Width(heading)))+"┐")}
+	heading := strings.TrimRight(fit(" "+title+" ", max(1, inner-2)), " ") + " "
+	lines := []string{border("┌─") + m.paint(heading, "brand") + border(strings.Repeat("─", max(0, inner-1-lipgloss.Width(heading)))+"┐")}
 	for i := 0; i < height-2; i++ {
 		r := cell{}
 		if i < len(rows) {
 			r = rows[i]
 		}
-		lines = append(lines, border("│")+m.paint(fit(r.text, inner-1), r.tone)+m.paint(" ","")+border("│"))
+		lines = append(lines, border("│")+m.paint(fit(r.text, inner-1), r.tone)+m.paint(" ", "")+border("│"))
 	}
 	lines = append(lines, border("└"+strings.Repeat("─", inner)+"┘"))
 	return lines
@@ -118,7 +118,7 @@ func (m *app) nav() []cell {
 		}
 		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, i+1, t), tone})
 	}
-	out = append(out, cell{}, cell{" WORKSPACE", "brand"}, cell{" Local host", "muted"}, cell{" Read-only", "info"}, cell{}, cell{" THEME", "brand"}, cell{" "+palettes[m.theme].name+"  [t]", "muted"})
+	out = append(out, cell{}, cell{" WORKSPACE", "brand"}, cell{" Local host", "muted"}, cell{" Read-only", "info"}, cell{}, cell{" THEME", "brand"}, cell{" " + palettes[m.theme].name + "  [t]", "muted"})
 	return out
 }
 
@@ -174,8 +174,12 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		offset := max(0, min(s.detailOffset, max(0, len(lines)-(g.body-2))))
 		return textCells(lines[offset:], g.main-4), "Details · Esc back"
 	}
-	if s.tab==0 {return m.dashboardWindow(g),"Overview"}
-	if s.tab==3 {return m.trafficRows(g),"Network activity"}
+	if s.tab == 0 {
+		return m.dashboardWindow(g), "Overview"
+	}
+	if s.tab == 3 {
+		return m.trafficRows(g), "Network activity"
+	}
 	rows := s.rows()
 	if len(rows) == 0 {
 		msg := "No matching records."
@@ -188,12 +192,14 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	out := make([]cell, 0, g.body-2)
 	for i := start; i < len(rows) && len(out) < g.body-2; i++ {
 		line := rows[i]
-		if s.tab==4 {
+		if s.tab == 4 {
 			// Long collector output belongs to the inspector / detail view.
-			if cut:=strings.Index(line," — ");cut>=0 {
-				evidence:=line[cut+len(" — "):]
-				line=line[:cut]
-				if source,_,ok:=strings.Cut(evidence,":");ok && len(source)<32 {line+=" · "+source}
+			if cut := strings.Index(line, " — "); cut >= 0 {
+				evidence := line[cut+len(" — "):]
+				line = line[:cut]
+				if source, _, ok := strings.Cut(evidence, ":"); ok && len(source) < 32 {
+					line += " · " + source
+				}
 			}
 		}
 		tone, prefix := "", "  "
@@ -239,7 +245,9 @@ func (m *app) View() string {
 		header = m.paint(fit(brand, brandWidth), "brand") + m.paint(status, "muted")
 	}
 	metrics := fmt.Sprintf(" Observed: %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(firewall.Audit(s.inv)))
-	if !s.loading && (len(s.inv.Sources)==0 || len(s.inv.Warnings)>0) {metrics=fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations",len(s.host.Sockets),len(firewall.Audit(s.inv)))}
+	if !s.loading && (len(s.inv.Sources) == 0 || len(s.inv.Warnings) > 0) {
+		metrics = fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations", len(s.host.Sockets), len(firewall.Audit(s.inv)))
+	}
 	if s.loading {
 		metrics = " Collecting local inventory…"
 	}
@@ -279,9 +287,13 @@ func (m *app) View() string {
 	if s.demo {
 		filter = "DEMO · " + filter
 	}
-	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  t Theme  r Refresh  ? Help" 
-	if s.tab==0 {footer=" Tab Views  ↑↓ Scroll  5 Audit  t Theme  r Refresh  q Quit"}
-	if s.tab==3 {footer=" ↑↓ Interface  u Units  t Theme  Tab Views  q Quit"}
+	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  t Theme  r Refresh  ? Help"
+	if s.tab == 0 {
+		footer = " Tab Views  ↑↓ Scroll  5 Audit  t Theme  r Refresh  q Quit"
+	}
+	if s.tab == 3 {
+		footer = " ↑↓ Interface  u Units  t Theme  Tab Views  q Quit"
+	}
 	if s.tab == 1 {
 		footer = " n New  p Presets  w Drafts  c Chains  / Search  t Theme  ? Help"
 	}

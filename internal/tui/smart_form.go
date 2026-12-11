@@ -104,8 +104,8 @@ func (b *builder) formRows() []formRow {
 		rows = append(rows, formRow{formInterface, cell{" Interface  ‹ " + iface + " ›", ""}})
 		rows = append(rows, formRow{noHover, cell{" Backend    " + d.target.Backend + " / " + d.target.Table, "muted"}})
 	}
-	if !b.advanced && d.iface!="" {
-		rows=append(rows,formRow{noHover,cell{" Interface restriction: "+d.iface+" (F2 to edit)","info"}})
+	if !b.advanced && d.iface != "" {
+		rows = append(rows, formRow{noHover, cell{" Interface restriction: " + d.iface + " (F2 to edit)", "info"}})
 	}
 	rows = append(rows, formRow{5, cell{" [ Review / queue draft ]", "brand"}}, formRow{formCancel, cell{" [ Cancel ]", "muted"}})
 	if b.step == 5 {
