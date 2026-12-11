@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"net/netip"
 	"strconv"
 	"strings"
 
@@ -16,6 +15,7 @@ type ruleDraft struct {
 	target                       firewall.Chain
 	action, protocol, port, peer string
 	iface                        string
+	local, positionInput         string
 	kind, raw                    string
 	existing                     changes.Reference
 	position                     int
@@ -66,17 +66,19 @@ func (d ruleDraft) validate() error {
 	if d.protocol != "tcp" && d.protocol != "udp" {
 		return fmt.Errorf("select TCP or UDP")
 	}
-	p, err := strconv.Atoi(d.port)
-	if err != nil || p < 1 || p > 65535 || strconv.Itoa(p) != d.port {
-		return fmt.Errorf("enter one numeric port from 1 to 65535")
+	if _, _, err := changes.ParsePorts(d.port); err != nil {
+		return err
 	}
-	prefix, err := netip.ParsePrefix(d.peer)
-	if err != nil || prefix.Addr().Is4In6() || (d.target.Family != "inet" && prefix.Addr().Is4() != (d.target.Family == "ipv4" || d.target.Family == "ip")) {
-		return fmt.Errorf("enter a CIDR matching the address family")
+	if d.positionInput != "" {
+		n, err := strconv.Atoi(d.positionInput)
+		if err != nil || n < 1 || n > 1000000 || strconv.Itoa(n) != d.positionInput || d.kind == "replace" {
+			return fmt.Errorf("enter a valid insertion position for a new rule")
+		}
 	}
-	if prefix != prefix.Masked() {
-		return fmt.Errorf("enter the network address of the CIDR")
+	if err := changes.ValidateSpec(d.target, d.operation().Spec); err != nil {
+		return err
 	}
+
 	return nil
 }
 
@@ -92,6 +94,12 @@ func (d ruleDraft) summary() string {
 		label = "Outbound to"
 	}
 	result := fmt.Sprintf("%s · %s %s · %s/%s", d.action, label, d.peer, d.port, strings.ToUpper(d.protocol))
+	if d.local != "" {
+		result += " · local " + d.local
+	}
+	if d.positionInput != "" {
+		result += " · insert #" + d.positionInput
+	}
 	if d.iface != "" {
 		result += " · interface " + d.iface
 	}
@@ -200,9 +208,9 @@ func (b *builder) key(v tea.KeyMsg) bool {
 		}
 	case "enter", "tab":
 		if b.step == 3 {
-			p, e := strconv.Atoi(b.draft.port)
-			if e != nil || p < 1 || p > 65535 || strconv.Itoa(p) != b.draft.port {
-				b.err = "Enter a valid numeric port."
+			_, _, e := changes.ParsePorts(b.draft.port)
+			if e != nil {
+				b.err = e.Error()
 				return true
 			}
 		}
@@ -229,7 +237,7 @@ func (b *builder) key(v tea.KeyMsg) bool {
 				*field = ""
 			} else if v.Type == tea.KeyRunes {
 				for _, r := range v.Runes {
-					if len(*field) < 64 && ((b.step == 3 && strings.ContainsRune("0123456789", r)) || (b.step == 4 && strings.ContainsRune("0123456789abcdefABCDEF.:/", r))) {
+					if len(*field) < 64 && ((b.step == 3 && strings.ContainsRune("0123456789-", r)) || (b.step == 4 && strings.ContainsRune("0123456789abcdefABCDEF.:/", r))) {
 						*field += string(r)
 					}
 				}
@@ -257,7 +265,7 @@ func (b *builder) lines() []string {
 	case 2:
 		rows = append(rows, "‹ "+strings.ToUpper(d.protocol)+" ›", "Choose the transport protocol.")
 	case 3:
-		rows = append(rows, "Destination port: "+d.port+"▏", "Enter one port, 1–65535.")
+		rows = append(rows, "Destination port: "+d.port+"▏", "Enter one port or a range, 1–65535.")
 	case 4:
 		label := "Source CIDR"
 		if direction(d.target) == "output" {

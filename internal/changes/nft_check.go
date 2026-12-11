@@ -59,7 +59,19 @@ func nftAppendJSON(i firewall.Inventory, p Plan) ([]byte, error) {
 			expr = append(expr, match(obj{"meta": obj{"key": ifaceKey}}, s.Interface))
 		}
 		expr = append(expr, match(payload(family, field), obj{"prefix": obj{"addr": peer.Addr().String(), "len": peer.Bits()}}))
-		expr = append(expr, match(payload(s.Protocol, "dport"), s.Port))
+		if s.Local != "" {
+			local, _ := netip.ParsePrefix(s.Local)
+			otherField := "daddr"
+			if field == "daddr" {
+				otherField = "saddr"
+			}
+			expr = append(expr, match(payload(family, otherField), obj{"prefix": obj{"addr": local.Addr().String(), "len": local.Bits()}}))
+		}
+		var port any = s.Port
+		if s.PortEnd != 0 {
+			port = obj{"range": []int{s.Port, s.PortEnd}}
+		}
+		expr = append(expr, match(payload(s.Protocol, "dport"), port))
 		var verdict any
 		if s.Action == "REJECT" {
 			verdict = obj{}

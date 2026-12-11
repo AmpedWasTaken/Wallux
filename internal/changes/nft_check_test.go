@@ -51,6 +51,7 @@ func TestNFTIntegration(t *testing.T) {
 		{Action: "DROP", Protocol: "tcp", Port: 443, Peer: "192.0.2.0/24", Interface: "lo"},
 		{Action: "REJECT", Protocol: "udp", Port: 53, Peer: "2001:db8::/32"},
 		{Action: "ACCEPT", Protocol: "tcp", Port: 22, Peer: "192.0.2.1/32"},
+		{Action: "DROP", Protocol: "tcp", Port: 8000, PortEnd: 8100, Peer: "192.0.2.0/24", Local: "198.51.100.10/32"},
 	} {
 		ops = append(ops, Operation{Kind: "add", Target: target, Spec: spec})
 	}

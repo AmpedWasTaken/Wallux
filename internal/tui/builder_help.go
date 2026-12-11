@@ -16,7 +16,7 @@ func (b *builder) helpLines() []string {
 	case 2:
 		return []string{"Protocol", "TCP uses connections; UDP uses datagrams. Select the protocol documented by your service. A numeric port is not a service identity."}
 	case 3:
-		return []string{"Destination port", "The receiving service's port, 1–65535. HTTPS commonly uses TCP 443; SSH commonly uses TCP 22. Actual services may use other ports."}
+		return []string{"Destination port", "The receiving service's port or inclusive range, e.g. 8000-8100 (1–65535). HTTPS commonly uses TCP 443; SSH commonly uses TCP 22. Actual services may use other ports."}
 	case 4:
 		return []string{"Peer network", "CIDR defines an explicit network or individual host. For INPUT it is the source; for OUTPUT it is the destination. /32 (IPv4) and /128 (IPv6) identify a single address. /0 matches all addresses of that family.", "Use the narrowest intended network."}
 	default:

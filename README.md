@@ -1,24 +1,103 @@
-# Wallux
+<div align="center">
+
+# WALLUX
 
 **Your firewall. Without the complexity.**
 
-A terminal-first, local, read-only Linux firewall workbench for iptables, ip6tables and nftables.
+A terminal-first Linux firewall workbench.<br>
+Inspect rules, understand policies, monitor traffic and prepare changes — from one TUI.
 
-> Early development. Inspection only: no firewall changes or automatic blocking.
+[![CI](https://github.com/AmpedWasTaken/Wallux/actions/workflows/ci.yml/badge.svg)](https://github.com/AmpedWasTaken/Wallux/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Linux-ededed?logo=linux&logoColor=black)
+![Status](https://img.shields.io/badge/status-development-555555)
+
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Controls](#controls) · [Roadmap](#roadmap)
+
+<img src="docs/screenshots/traffic.png" alt="Wallux live traffic demo with mirrored RX and TX graphs" width="100%">
+
+</div>
+
+> **Development preview.** Live inspection is read-only. Rule changes are staged locally for review; applying, persistence of firewall rules and rollback are not implemented. Demo data is synthetic.
 
 ## Quick start
 
-```sh
+Requires Linux, Go 1.23+ and the local firewall utilities for live inspection.
+
+```bash
+git clone https://github.com/AmpedWasTaken/Wallux.git
+cd Wallux
 go build -o wallux ./cmd/wallux
+
+# Try the TUI without root
 ./wallux demo
+
+# Inspect the local firewall
 sudo ./wallux
 ```
 
-Go 1.23+, Linux, a terminal and installed firewall tools for live inspection. The TUI uses Bubble Tea and Lip Gloss. Demo uses synthetic data and needs no root. Missing permissions and incomplete collection are reported.
+## Screenshots
 
-## Commands
+All images are generated from Wallux's actual TUI renderer, using synthetic demo data. They are not design mockups.
 
-```sh
+| Overview | Rules |
+| :---: | :---: |
+| [![Overview](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Rule explorer](docs/screenshots/rules.png)](docs/screenshots/rules.png) |
+| Inventory, coverage and chain policies | Sortable tables, selection and rule inspector |
+
+### Smart Rule Builder
+
+<img src="docs/screenshots/builder.png" alt="Wallux Smart Rule Builder with bordered controls and live preview" width="100%">
+
+Create a draft from scratch or start with a service preset. Select a chain, verdict, protocol, destination port or range, and explicit peer network. Advanced mode adds interface, local endpoint CIDR and insertion position. Existing supported simple rules can be opened in the same editor.
+
+### What makes Wallux different?
+
+| | |
+| --- | --- |
+| **Rule explorer** | iptables, ip6tables and native nftables; original order and syntax retained. |
+| **Smart editor** | Presets, dropdowns, cursor input, contextual help, live validation, and staged edits. |
+| **Live traffic** | Per-interface RX/TX rates, large numeric meters, mirrored Braille area charts and line/ASCII modes. |
+| **Change manager** | Ordered before/after previews, observed configuration drift detection, and native nftables append-only check mode. |
+| **Local diagnostics** | Readable rule explanations, local sockets, audit observations and unverified ownership hints. |
+| **History** | Local checksummed snapshots, chain policy comparisons and rule-order diffs. |
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| `1–6` / Tab | Switch views |
+| `Ctrl+K` | Search commands |
+| `/` | Filter records |
+| `c` | Choose chain |
+| `s` / click column | Sort displayed rows; original firewall order is preserved |
+| `n` / `p` | New draft / presets |
+| `e` / `d` / `x` | Edit / duplicate supported rule / confirm staged deletion |
+| `K` / `J` | Stage a rule move |
+| `w`, then `v` | Change queue, then preview |
+| `b` in preview | Native nftables append-only backend check |
+| `F2` / Space or `F5` | Advanced form / open select menu |
+| `F4` | Focus mode |
+| `g` / `u` | Graph mode / bits or packets |
+| `t` / `F6` | Cycle theme / save preferences |
+| `?` / `q` | Help / quit |
+
+Use arrow keys, Home/End, Page Up/Down, mouse clicks and wheel scrolling. Mouse hover depends on terminal support.
+
+## Themes & settings
+
+Minimal is the default: white and gray typography, thin single-line borders, blue hover accents and semantic status colors. Dracula, Catppuccin, Mono and Transparent are also available.
+
+```bash
+WALLUX_THEME=transparent ./wallux demo
+NO_COLOR=1 ./wallux demo
+```
+
+Press F6 to save appearance, graph units, focus mode and table sorting. Non-root preferences live under the user's configuration directory in `wallux/preferences.json`. Root uses its own home-directory `.wallux/preferences.json`. The two profiles are separate; files use private permissions. Drafts are not persisted.
+
+## CLI
+
+```bash
 wallux help
 sudo wallux status
 sudo wallux rules
@@ -30,55 +109,28 @@ wallux snapshot verify before.json
 wallux diff before.json after.json
 ```
 
-## Current foundation
-
-- Read-only iptables-save / ip6tables-save and nft JSON parsing.
-- Separate backend/family context and conservative duplicate-content fingerprints.
-- Responsive Bubble Tea workbench with sidebar, split inspector on wide terminals, mouse selection, keyboard navigation, chain picker, search, details and in-app help.
-- Readable IPv4/IPv6 socket inventory and live per-interface rates, bounded RX/TX sample charts, and cumulative counters.
-- Local snapshots with exclusive creation, SHA-256 integrity checks, chain policy and pure rule-reordering comparisons. Legacy snapshots remain readable but unverified. Incomplete collection is explicitly flagged.
-- CI tests and Linux executable build.
-
-Keyboard: 1–6 or Tab / Shift+Tab views, arrows or j/k navigation, / filter, c chain picker (Rules), Enter details, Esc back, r refresh, ? help, q quit. Mouse click and wheel supported. Set NO_COLOR=1 for a monochrome view.
-
-## Rule builder
-
-Open Rules (2), then press n for a custom draft or p for a service preset. Choose an existing iptables filter INPUT/OUTPUT or native nftables ip/ip6/inet filter base chain with an input/output hook. Review action, TCP/UDP, destination port and explicit peer CIDR. Enter queues a validated draft; Shift+Tab goes back. Press w for the session draft queue: e edits, d duplicates, x removes, J/K reorders. Drafts are not applied or persisted. Placement validation, safe application and rollback remain future work.
-
-The smart form supports mouse focus, hover help (when the terminal reports mouse motion), click-to-cycle options, F2 Basic/Advanced, F3 presets and optional local interface selection. Review and queue remain session-only; no firewall mutation.
-
-Press v in the draft queue to review the observed before/after chain order. The preview is append-only from the UI; the internal change model also supports replace, delete and move. Press r in the preview to refresh the inventory and check for observed configuration drift. Press b in a live (non-demo) preview for a native nftables append-only backend check. The check cannot establish reachability, ownership or safe application. Other operations and iptables backend validation remain unsupported.
-
-## Appearance and live traffic
-
-See [the Minimal design system](docs/TUI-DESIGN.md).
-
-The default Minimal theme uses white text, near-black surfaces, thin borders, reverse-video selection, blue hover/focus accents and semantic warning colors. Press t to cycle Minimal, Dracula, Catppuccin and Mono, or start with `WALLUX_THEME=dracula wallux demo`. NO_COLOR disables styling. On Traffic (4), use ↑/↓ or the interface row to change interfaces and u to switch between bits/s and packets/s. Flow-inspired mirrored filled Braille waveforms are the default. Press g to cycle Area, Line and ASCII graph modes. Multi-row plots share one RX/TX scale, preserve missing samples and adapt to the terminal size. No traffic is generated by Wallux; demo data is synthetic.
-
-## Existing rule editor
-
-Rules and Services use responsive, aligned tables with fixed column headings. The Rules toolbar uses single-line bordered mouse buttons; actions are also available from the shortcut footer. Narrow terminals retain keyboard access to controls that do not fit.
-
-Select a rule in Rules (2). Press e to edit a supported rule, d to copy, x to stage deletion, K/J to stage a move, or click the visible action footer. w opens the session change queue and v previews the ordered result. Edit/copy supports only fully representable simple TCP/UDP rules with explicit peer CIDR, a destination port and ACCEPT/DROP; other syntax stays read-only. Delete/move previews preserve original references. No rule is applied; queue changes are tied to the observed baseline and rejected after drift.
-
-### Focus and large traffic meters
-
-Press F4 (or click the bottom Focus control) to hide side panels and use the full terminal width. Traffic uses compact block-digit RX/TX meters when enough space is available; narrow terminals and ASCII graph mode keep plain numeric readouts. Start with `WALLUX_THEME=transparent wallux demo` to let your terminal control its own background, transparency and blur. No terminal compositor settings are changed.
-
 ## Roadmap
 
-Process/service attribution, rule ownership evidence, full configuration semantics and persistent snapshot browsing, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
+- [x] Local firewall inventory and rule inspector
+- [x] Responsive terminal UI, charts and themes
+- [x] Staged rule editor, change preview and drift checks
+- [x] Native nftables append-only check mode
+- [ ] Expanded rule syntax and complete backend validation
+- [ ] Safe Apply, SSH lockout protection and tested rollback
+- [ ] Persistence through the owning firewall manager
+- [ ] Firewall Doctor, ownership evidence and local threat monitoring
+- [ ] Linux release packages
 
-## Upstream references
+See [release gates](docs/RELEASE-GATES.md), [design system](docs/TUI-DESIGN.md) and [threat detection plan](docs/THREAT-DETECTION.md).
 
-[iptables](https://git.netfilter.org/iptables/), [nftables](https://git.netfilter.org/nftables/), [google/nftables](https://github.com/google/nftables). No upstream source has been copied. Respect applicable licenses and notices before incorporating code. Project license pending owner selection.
+## Development
 
-### Rule form appearance
+```bash
+go test ./...
+go vet ./...
+go build ./cmd/wallux
+```
 
-New and existing rule editors share bordered controls, reverse-video focus, contextual hover help and a live declarative preview. Larger windows render full single-line box outlines; smaller windows retain compact controls. Review and Queue are separate stages; no changes are applied to the firewall.
+Regenerate documentation screenshots with `sh scripts/capture-readme.sh` (Python with pyte and Pillow, and DejaVu Sans Mono installed). Captures use a deterministic fixture of the actual TUI.
 
-Select a choice field and press Space/F5 (or click the focused field again) to open the dropdown. Arrow keys navigate; Enter commits and Esc cancels. Port and CIDR inputs support cursor movement, Home/End, Delete, Backspace and Ctrl+U. Invalid pasted characters are rejected as a whole. Drafts remain staged only.
-
-### Command palette and confirmation
-
-Ctrl+K opens searchable commands from the explorer. Use arrows, Enter or click a result. Esc cancels. Deleting a selected rule now opens a confirmation with Cancel selected by default; confirming stages the exact original rule only if the collected baseline still matches. No live firewall changes are performed.
+Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss). Charts are inspired by [Flow](https://github.com/programmersd21/flow). Backend references: [iptables](https://git.netfilter.org/iptables/) and [nftables](https://git.netfilter.org/nftables/). No upstream source has been copied. Project license pending owner selection.
