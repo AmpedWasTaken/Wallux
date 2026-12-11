@@ -2,6 +2,8 @@ from pathlib import Path
 import re
 
 for p in Path("internal/tui").glob("*.go"):
+    if p.name.startswith("terminal_v2"):
+        continue
     s = p.read_text()
     s = s.replace('"github.com/charmbracelet/bubbletea"', '"charm.land/bubbletea/v2"').replace('"github.com/charmbracelet/lipgloss"', '"charm.land/lipgloss/v2"')
     s = s.replace("tea.KeyMsg", "tea.KeyPressMsg")
