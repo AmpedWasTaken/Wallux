@@ -296,7 +296,9 @@ func (m *app) View() string {
 	}
 	if s.tab == 1 {
 		footer = ruleActionFooter()
-		if m.draftNotice!=""{filter=m.draftNotice}
+		if m.draftNotice != "" {
+			filter = m.draftNotice
+		}
 	}
 	if s.search {
 		footer = " Enter Apply  Esc Clear  Ctrl+U Clear input"

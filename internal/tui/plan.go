@@ -9,13 +9,23 @@ import (
 )
 
 func (m *app) openPlan() {
-	if !m.queueCurrent(){return}
-	for _,d:=range m.drafts{
-		if d.kind=="delete"||d.kind=="move"{continue}
-		if err:=d.validate();err!=nil{m.draftNotice=err.Error();return}
-		if !m.interfaceAvailable(d.iface){m.draftNotice="Draft interface unavailable.";return}
+	if !m.queueCurrent() {
+		return
 	}
-	ops:=m.operations()
+	for _, d := range m.drafts {
+		if d.kind == "delete" || d.kind == "move" {
+			continue
+		}
+		if err := d.validate(); err != nil {
+			m.draftNotice = err.Error()
+			return
+		}
+		if !m.interfaceAvailable(d.iface) {
+			m.draftNotice = "Draft interface unavailable."
+			return
+		}
+	}
+	ops := m.operations()
 	p, err := changes.Build(m.s.inv, ops)
 	if err != nil {
 		m.draftNotice = err.Error()
@@ -50,7 +60,9 @@ func (m *app) planLines() []string {
 	for _, warning := range p.Warnings {
 		out = append(out, "! "+warning)
 	}
-	for _,op:=range p.Operations{out=append(out,fmt.Sprintf(" %s · %s · original #%d · position %d",strings.ToUpper(op.Kind),op.Target,op.Existing.Position,op.Position))}
+	for _, op := range p.Operations {
+		out = append(out, fmt.Sprintf(" %s · %s · original #%d · position %d", strings.ToUpper(op.Kind), op.Target, op.Existing.Position, op.Position))
+	}
 	for _, c := range p.Chains {
 		out = append(out, "", c.Target.String()+" · policy "+c.Policy, "BEFORE")
 		for i, r := range c.Before {

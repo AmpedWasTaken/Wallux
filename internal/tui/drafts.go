@@ -29,8 +29,14 @@ func (m *app) queueDraft() {
 	if b == nil || b.step != 5 {
 		return
 	}
-	if !m.queueCurrent(){b.err=m.draftNotice;return}
-	if b.sourceBaseline!=""&&b.sourceBaseline!=changes.Baseline(m.s.inv){b.err="Inventory changed; reopen rule.";return}
+	if !m.queueCurrent() {
+		b.err = m.draftNotice
+		return
+	}
+	if b.sourceBaseline != "" && b.sourceBaseline != changes.Baseline(m.s.inv) {
+		b.err = "Inventory changed; reopen rule."
+		return
+	}
 	if err := b.draft.validate(); err != nil {
 		b.err = err.Error()
 		return
@@ -50,9 +56,16 @@ func (m *app) queueDraft() {
 		b.err = "Target changed or is unavailable; reopen the builder."
 		return
 	}
-	ops:=m.operations()
-	if b.editIndex>=0&&b.editIndex<len(ops){ops[b.editIndex]=b.draft.operation()}else{ops=append(ops,b.draft.operation())}
-	if _,err:=changes.Build(m.s.inv,ops);err!=nil{b.err=err.Error();return}
+	ops := m.operations()
+	if b.editIndex >= 0 && b.editIndex < len(ops) {
+		ops[b.editIndex] = b.draft.operation()
+	} else {
+		ops = append(ops, b.draft.operation())
+	}
+	if _, err := changes.Build(m.s.inv, ops); err != nil {
+		b.err = err.Error()
+		return
+	}
 	if b.editIndex >= 0 && b.editIndex < len(m.drafts) {
 		m.drafts[b.editIndex] = b.draft
 		m.draftIndex = b.editIndex
@@ -72,17 +85,30 @@ func (m *app) editDraft(copyRule bool) {
 	if len(m.drafts) == 0 {
 		return
 	}
-	if !m.queueCurrent(){return}
+	if !m.queueCurrent() {
+		return
+	}
 	d := m.drafts[m.draftIndex]
-	if d.kind=="delete"||d.kind=="move"{m.draftNotice="Remove and restage this operation to change it.";return}
-	if copyRule{d.kind="add";d.existing=changes.Reference{};d.raw="";d.position=0}
+	if d.kind == "delete" || d.kind == "move" {
+		m.draftNotice = "Remove and restage this operation to change it."
+		return
+	}
+	if copyRule {
+		d.kind = "add"
+		d.existing = changes.Reference{}
+		d.raw = ""
+		d.position = 0
+	}
 	b := newBuilder(m.s.inv, "")
 	for i, c := range b.chains {
 		if c == d.target {
 			b.target = i
 			b.draft = d
-			b.sourceBaseline=m.draftBaseline
-			if d.kind=="replace"{b.chains=[]firewall.Chain{c};b.target=0}
+			b.sourceBaseline = m.draftBaseline
+			if d.kind == "replace" {
+				b.chains = []firewall.Chain{c}
+				b.target = 0
+			}
 			b.advanced = d.iface != ""
 			if !copyRule {
 				b.editIndex = m.draftIndex
@@ -116,7 +142,9 @@ func (m *app) draftKey(v tea.KeyMsg) {
 		if len(m.drafts) > 0 {
 			m.drafts = append(m.drafts[:m.draftIndex], m.drafts[m.draftIndex+1:]...)
 			m.draftIndex = max(0, min(len(m.drafts)-1, m.draftIndex))
-			if len(m.drafts)==0{m.draftBaseline=""}
+			if len(m.drafts) == 0 {
+				m.draftBaseline = ""
+			}
 			m.draftNotice = "Local draft removed."
 		}
 	case "K":
