@@ -3,8 +3,8 @@ package tui
 import (
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestNFTDraftTargets(t *testing.T) {
@@ -28,36 +28,36 @@ func TestNFTDraftTargets(t *testing.T) {
 func TestDraftQueue(t *testing.T) {
 	m := demoApp(100, 25)
 	m.setTab(1)
-	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("p")})
-	m.key(tea.KeyMsg{Type: tea.KeyDown})
-	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.key(tea.KeyPressMsg{Text: "p"})
+	m.key(tea.KeyPressMsg{Code: tea.KeyDown})
+	m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if m.builder.draft.port != "443" {
 		t.Fatal("preset not selected")
 	}
 	m.builder.draft.peer = "192.0.2.0/24"
 	m.builder.step = 5
-	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if len(m.drafts) != 1 || !m.draftView || m.builder != nil {
 		t.Fatal("queue failed")
 	}
-	m.draftKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
+	m.draftKey(tea.KeyPressMsg{Text: "d"})
 	m.builder.step = 5
 	m.queueDraft()
 	if len(m.drafts) != 2 {
 		t.Fatal("copy failed")
 	}
-	m.draftKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("e")})
+	m.draftKey(tea.KeyPressMsg{Text: "e"})
 	m.builder.draft.port = "80"
 	m.builder.step = 5
 	m.queueDraft()
 	if len(m.drafts) != 2 || m.drafts[1].port != "80" {
 		t.Fatal("edit failed")
 	}
-	m.draftKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("K")})
+	m.draftKey(tea.KeyPressMsg{Text: "K"})
 	if m.drafts[0].port != "80" {
 		t.Fatal("reorder failed")
 	}
-	m.draftKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	m.draftKey(tea.KeyPressMsg{Text: "x"})
 	if len(m.drafts) != 1 || m.drafts[0].port != "443" {
 		t.Fatal("delete failed")
 	}

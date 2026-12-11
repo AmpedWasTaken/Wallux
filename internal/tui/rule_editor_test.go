@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func editorFixture(t *testing.T) *app {
@@ -56,7 +56,7 @@ func TestExistingEditor(t *testing.T) {
 }
 func TestMoveAndMouse(t *testing.T) {
 	m := editorFixture(t)
-	m.mouse(tea.MouseMsg{X: 8, Y: m.height - 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m.mouse(pointerEvent{X: 8, Y: m.height - 2, Action: pointerActionPress, Button: tea.MouseLeft})
 	if m.builder == nil {
 		t.Fatal("footer edit not clickable")
 	}

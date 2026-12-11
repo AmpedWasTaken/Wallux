@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // A rule reference is occurrence-specific within the observed inventory.
@@ -126,7 +126,7 @@ func (m *app) toolbarLine(g layout, line int) string {
 	}
 	return out + m.paint(strings.Repeat(" ", max(0, g.main-3-used)), "")
 }
-func (m *app) tablePointer(v tea.MouseMsg) bool {
+func (m *app) tablePointer(v pointerEvent) bool {
 	if !m.plainTable() {
 		m.pointer = pointerState{}
 		return false
@@ -145,28 +145,28 @@ func (m *app) tablePointer(v tea.MouseMsg) bool {
 			m.pointer.rowHover = true
 		}
 	}
-	if v.Button == tea.MouseButtonWheelUp || v.Button == tea.MouseButtonWheelDown || v.Button == tea.MouseButtonWheelLeft || v.Button == tea.MouseButtonWheelRight {
+	if v.Button == tea.MouseWheelUp || v.Button == tea.MouseWheelDown || v.Button == tea.MouseWheelLeft || v.Button == tea.MouseWheelRight {
 		m.clearPointer()
 		return false
 	}
-	if v.Action == tea.MouseActionMotion {
+	if v.Action == pointerActionMotion {
 		if m.pointer.pressedButton != "" && hit != m.pointer.pressedButton {
 			m.pointer.pressedButton = ""
 		}
 		return true
 	}
-	if v.Action == tea.MouseActionRelease {
+	if v.Action == pointerActionRelease {
 		pressed := m.pointer.pressedButton
 		m.pointer.pressedButton = ""
 		if pressed != "" && pressed == hit && !m.buttonDisabled(hit) {
-			m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(hit)})
+			m.key(tea.KeyPressMsg{Text: hit})
 		}
 		return true
 	}
-	if v.Action == tea.MouseActionPress {
+	if v.Action == pointerActionPress {
 		m.pointer.pressedButton = ""
 		if hit != "" {
-			if v.Button == tea.MouseButtonLeft && !m.buttonDisabled(hit) {
+			if v.Button == tea.MouseLeft && !m.buttonDisabled(hit) {
 				m.pointer.pressedButton = hit
 			}
 			return true

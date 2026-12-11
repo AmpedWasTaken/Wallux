@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 type paletteCommand struct {
@@ -80,9 +80,9 @@ func (m *app) runPalette(index int) tea.Cmd {
 		m.focusMode = !m.focusMode
 		return nil
 	}
-	return m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(c.key)})
+	return m.key(tea.KeyPressMsg{Text: c.key})
 }
-func (m *app) paletteKey(v tea.KeyMsg) tea.Cmd {
+func (m *app) paletteKey(v tea.KeyPressMsg) tea.Cmd {
 	p := m.commands
 	switch v.String() {
 	case "esc", "ctrl+k":
@@ -108,13 +108,13 @@ func (m *app) paletteKey(v tea.KeyMsg) tea.Cmd {
 		}
 		p.selected = 0
 	default:
-		if v.Type == tea.KeyRunes || v.Type == tea.KeySpace {
-			for _, r := range v.Runes {
+		if v.Text != "" || v.Code == tea.KeySpace {
+			for _, r := range v.Text {
 				if !unicode.IsControl(r) && !unicode.In(r, unicode.Cf) && len([]rune(p.query)) < 80 {
 					p.query += string(r)
 				}
 			}
-			if v.Type == tea.KeySpace && len(v.Runes) == 0 && len([]rune(p.query)) < 80 {
+			if v.Code == tea.KeySpace && len(v.Text) == 0 && len([]rune(p.query)) < 80 {
 				p.query += " "
 			}
 			p.selected = 0
@@ -123,20 +123,20 @@ func (m *app) paletteKey(v tea.KeyMsg) tea.Cmd {
 	p.selected = max(0, min(p.selected, len(m.paletteMatches())-1))
 	return nil
 }
-func (m *app) paletteMouse(v tea.MouseMsg, g layout) {
+func (m *app) paletteMouse(v pointerEvent, g layout) {
 	p := m.commands
 	matches := m.paletteMatches()
-	if v.Button == tea.MouseButtonWheelUp {
+	if v.Button == tea.MouseWheelUp {
 		p.selected = max(0, p.selected-3)
 		return
 	}
-	if v.Button == tea.MouseButtonWheelDown {
+	if v.Button == tea.MouseWheelDown {
 		p.selected = max(0, min(len(matches)-1, p.selected+3))
 		return
 	}
 	row := v.Y - 6
 	visible := max(1, g.body-4)
-	if v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && row >= 0 && row < visible {
+	if v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && row >= 0 && row < visible {
 		m.runPalette(scrollStart(p.selected, len(matches), visible) + row)
 	}
 }

@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // A draft is a declarative, local preview. It never executes firewall commands.
@@ -140,7 +140,7 @@ func newBuilder(inv firewall.Inventory, selected string) *builder {
 
 var builderSteps = []string{"Target chain", "Action", "Protocol", "Destination port", "Peer CIDR", "Review draft"}
 
-func (b *builder) key(v tea.KeyMsg) bool {
+func (b *builder) key(v tea.KeyPressMsg) bool {
 	k := v.String()
 	if k == "esc" {
 		return false
@@ -235,8 +235,8 @@ func (b *builder) key(v tea.KeyMsg) bool {
 				*field = (*field)[:len(*field)-1]
 			} else if k == "ctrl+u" {
 				*field = ""
-			} else if v.Type == tea.KeyRunes {
-				for _, r := range v.Runes {
+			} else if v.Text != "" {
+				for _, r := range v.Text {
 					if len(*field) < 64 && ((b.step == 3 && strings.ContainsRune("0123456789-", r)) || (b.step == 4 && strings.ContainsRune("0123456789abcdefABCDEF.:/", r))) {
 						*field += string(r)
 					}

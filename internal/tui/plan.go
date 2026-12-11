@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func (m *app) openPlan() {
@@ -89,7 +89,7 @@ func (m *app) planLines() []string {
 	return out
 }
 
-func (m *app) planKey(v tea.KeyMsg) tea.Cmd {
+func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	if m.planStarting {
 		return nil
 	}

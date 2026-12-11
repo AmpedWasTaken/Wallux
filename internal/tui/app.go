@@ -8,9 +8,9 @@ import (
 	"time"
 	"unicode"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 type collected struct{ result }
@@ -65,7 +65,7 @@ func run(ctx context.Context, demo, managed bool) error {
 	if theme := os.Getenv("WALLUX_THEME"); theme != "" {
 		m.theme = themeIndex(theme)
 	}
-	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseAllMotion(), tea.WithReportFocus()).Run()
+	_, err := tea.NewProgram(m, tea.WithContext(ctx)).Run()
 	return err
 }
 
@@ -186,14 +186,16 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sample(time.Now())
 		return m, nextTick()
 	case tea.MouseMsg:
-		m.mouse(v)
-	case tea.KeyMsg:
+		m.mouse(normalizePointer(v))
+	case tea.PasteMsg:
+		m.paste(v.Content)
+	case tea.KeyPressMsg:
 		return m, m.key(v)
 	}
 	return m, nil
 }
 
-func (m *app) mouse(v tea.MouseMsg) {
+func (m *app) mouse(v pointerEvent) {
 	if m.tablePointer(v) {
 		return
 	}
@@ -209,10 +211,10 @@ func (m *app) mouse(v tea.MouseMsg) {
 		return
 	}
 	if m.changePlan != nil {
-		if v.Button == tea.MouseButtonWheelUp {
+		if v.Button == tea.MouseWheelUp {
 			m.planOffset = max(0, m.planOffset-3)
 		}
-		if v.Button == tea.MouseButtonWheelDown {
+		if v.Button == tea.MouseWheelDown {
 			m.planOffset += 3
 		}
 		return
@@ -230,13 +232,13 @@ func (m *app) mouse(v tea.MouseMsg) {
 		if !g.valid {
 			return
 		}
-		if v.Button == tea.MouseButtonWheelUp {
+		if v.Button == tea.MouseWheelUp {
 			m.draftIndex = max(0, m.draftIndex-3)
 		}
-		if v.Button == tea.MouseButtonWheelDown {
+		if v.Button == tea.MouseWheelDown {
 			m.draftIndex = max(0, min(len(m.drafts)-1, m.draftIndex+3))
 		}
-		if v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && v.Y >= 5 && v.Y < 4+g.body-2 {
+		if v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && v.Y >= 5 && v.Y < 4+g.body-2 {
 			i := scrollStart(m.draftIndex, len(m.drafts), max(1, g.body-3)) + v.Y - 5
 			if i >= 0 && i < len(m.drafts) {
 				m.draftIndex = i
@@ -247,19 +249,19 @@ func (m *app) mouse(v tea.MouseMsg) {
 	if m.help || m.s.search {
 		return
 	}
-	if !m.s.detail && v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.Y == m.height-1 && v.X >= 1 && v.X < 1+len(m.focusLabel()) && m.layout().valid {
+	if !m.s.detail && v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.Y == m.height-1 && v.X >= 1 && v.X < 1+len(m.focusLabel()) && m.layout().valid {
 		m.focusMode = !m.focusMode
 		return
 	}
-	if v.Button == tea.MouseButtonWheelUp {
+	if v.Button == tea.MouseWheelUp {
 		m.move(-3)
 		return
 	}
-	if v.Button == tea.MouseButtonWheelDown {
+	if v.Button == tea.MouseWheelDown {
 		m.move(3)
 		return
 	}
-	if v.Action != tea.MouseActionPress || v.Button != tea.MouseButtonLeft {
+	if v.Action != pointerActionPress || v.Button != tea.MouseLeft {
 		return
 	}
 	g := m.layout()
@@ -302,7 +304,7 @@ func (m *app) mouse(v tea.MouseMsg) {
 	}
 }
 
-func (m *app) key(v tea.KeyMsg) tea.Cmd {
+func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	m.clearPointer()
 	s := &m.s
 	k := v.String()
@@ -357,8 +359,8 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 				s.filter = string(r[:len(r)-1])
 			}
 		default:
-			if v.Type == tea.KeyRunes {
-				for _, r := range v.Runes {
+			if v.Text != "" {
+				for _, r := range v.Text {
 					if !unicode.IsControl(r) && !unicode.In(r, unicode.Cf) && len([]rune(s.filter)) < 128 {
 						s.filter += string(r)
 					}
@@ -373,13 +375,21 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	switch k {
-	case " ":
+	case "space":
 		if m.plainTable() && s.tab == 1 {
 			m.toggleMark()
 		}
 	case "ctrl+u":
 		if m.plainTable() && s.tab == 1 {
 			m.marks = nil
+		}
+	case "y":
+		if m.plainTable() && s.tab == 1 {
+			rows := s.visibleRules()
+			if s.selected >= 0 && s.selected < len(rows) {
+				m.draftNotice = "Copy requested · terminal OSC 52 support required"
+				return tea.SetClipboard(safe(rows[s.selected].Raw))
+			}
 		}
 	case "f6":
 		if err := m.savePreferences(); err != nil {

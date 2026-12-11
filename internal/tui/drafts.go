@@ -5,7 +5,7 @@ import (
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 type preset struct {
@@ -121,7 +121,7 @@ func (m *app) editDraft(copyRule bool) {
 	m.draftNotice = "Target is no longer available. Draft remains unchanged."
 }
 
-func (m *app) draftKey(v tea.KeyMsg) {
+func (m *app) draftKey(v tea.KeyPressMsg) {
 	m.draftNotice = ""
 	switch v.String() {
 	case "v":

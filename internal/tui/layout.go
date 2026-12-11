@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	"github.com/charmbracelet/lipgloss"
 )
 
 type layout struct {
@@ -274,7 +274,7 @@ func (m *app) focusLabel() string {
 	return "[F4 Focus]"
 }
 
-func (m *app) View() string {
+func (m *app) render() string {
 	w := m.width
 	g := m.layout()
 	if !g.valid {
@@ -347,7 +347,7 @@ func (m *app) View() string {
 		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
 	}
 	if s.tab == 1 {
-		footer = ruleActionFooter() + "  s Sort  Space Mark  Ctrl+U Clear marks"
+		footer = ruleActionFooter() + "  s Sort  Space Mark  Ctrl+U Clear marks  y Copy raw"
 		if m.draftNotice != "" {
 			filter = m.draftNotice
 		}

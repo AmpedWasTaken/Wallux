@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func TestBorderedFormControls(t *testing.T) {
@@ -20,11 +20,11 @@ func TestBorderedFormControls(t *testing.T) {
 	found := false
 	for i := start; i < len(rows) && i < start+g.body-2; i++ {
 		if rows[i].id == 1 && strings.Contains(rows[i].cell.text, "Action") {
-			m.mouse(tea.MouseMsg{X: g.sidebar + 3, Y: 4 + i - start, Action: tea.MouseActionMotion, Button: tea.MouseButtonNone})
+			m.mouse(pointerEvent{X: g.sidebar + 3, Y: 4 + i - start, Action: pointerActionMotion, Button: tea.MouseNone})
 			if m.builder.hover != 1 || m.builder.step != 0 {
 				t.Fatal("hover changed focus")
 			}
-			m.mouse(tea.MouseMsg{X: g.sidebar + 3, Y: 4 + i - start, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+			m.mouse(pointerEvent{X: g.sidebar + 3, Y: 4 + i - start, Action: pointerActionPress, Button: tea.MouseLeft})
 			if m.builder.step != 1 {
 				t.Fatal("click did not select")
 			}
@@ -35,12 +35,12 @@ func TestBorderedFormControls(t *testing.T) {
 	if !found {
 		t.Fatal("action control unavailable")
 	}
-	if !strings.Contains(m.View(), "EDIT RULE #1") || !strings.Contains(m.View(), "LIVE PREVIEW") {
+	if !strings.Contains(m.render(), "EDIT RULE #1") || !strings.Contains(m.render(), "LIVE PREVIEW") {
 		t.Fatal("missing edit title or preview")
 	}
 	for _, sz := range [][2]int{{38, 12}, {80, 24}, {120, 30}, {150, 45}} {
 		m.width, m.height = sz[0], sz[1]
-		view := m.View()
+		view := m.render()
 		if lipgloss.Width(view) > sz[0] || lipgloss.Height(view) != sz[1] {
 			t.Fatal("layout overflow")
 		}

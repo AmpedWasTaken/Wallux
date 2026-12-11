@@ -8,8 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 )
 
 // Capture real View output, with synthetic and deterministic demo inventory.
@@ -22,7 +21,6 @@ func TestCaptureReadme(t *testing.T) {
 	if !filepath.IsAbs(dir) {
 		t.Fatal("capture directory must be absolute")
 	}
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	m := demoApp(132, 38)
 	m.noColor = false
 	m.theme = themeIndex("minimal")
@@ -35,7 +33,7 @@ func TestCaptureReadme(t *testing.T) {
 	m.s.inv = inv
 	save := func(name string) {
 		t.Helper()
-		view := m.View()
+		view := m.render()
 		if lipgloss.Height(view) != 38 || lipgloss.Width(view) > 132 {
 			t.Fatal("invalid capture dimensions")
 		}

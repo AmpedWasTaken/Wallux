@@ -1,9 +1,10 @@
 package tui
 
 import (
+	"charm.land/lipgloss/v2/compat"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 type palette struct {
@@ -16,6 +17,7 @@ var palettes = []palette{
 	{name: "catppuccin", background: "#1E1E2E", text: "#CDD6F4", primary: "#FFFFFF", secondary: "#A6ADC8", muted: "#7F849C", border: "#585B70", surface: "#313244", accent: "#89B4FA", success: "#A6E3A1", warning: "#FAB387", error: "#F38BA8"},
 	{name: "mono"},
 	{name: "transparent"},
+	{name: "light", background: "#fafafa", text: "#242424", primary: "#101010", secondary: "#555555", muted: "#737373", border: "#959595", surface: "#e5e5e5", accent: "#0055aa", success: "#08752e", warning: "#925000", error: "#b00020"},
 }
 
 func themeIndex(name string) int {
@@ -35,7 +37,7 @@ func (m *app) paint(v, tone string) string {
 	style := lipgloss.NewStyle()
 	if p.name == "transparent" {
 		// Deliberately never set a background: the terminal owns opacity/blur.
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#292929", Dark: "#ededed"})
+		style = style.Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#292929"), Dark: lipgloss.Color("#ededed")})
 		switch tone {
 		case "brand", "rx":
 			style = style.Bold(true)
@@ -50,9 +52,9 @@ func (m *app) paint(v, tone string) string {
 		case "pressed", "selected":
 			style = style.Reverse(true).Bold(true)
 		case "hover":
-			style = style.Underline(true).Foreground(lipgloss.AdaptiveColor{Light: "#0055aa", Dark: "#83b9ff"})
+			style = style.Underline(true).Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#0055aa"), Dark: lipgloss.Color("#83b9ff")})
 		case "muted", "border", "tx", "caption":
-			style = style.Foreground(lipgloss.AdaptiveColor{Light: "#666666", Dark: "#aaaaaa"})
+			style = style.Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#666666"), Dark: lipgloss.Color("#aaaaaa")})
 		case "warning", "error", "success":
 			style = style.Bold(true)
 		}

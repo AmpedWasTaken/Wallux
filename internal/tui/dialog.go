@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Confirmation captures the exact staged operation rather than a mutable
@@ -44,7 +44,7 @@ func (m *app) finishDialog(confirm bool) {
 	m.draftNotice = "Deletion staged — no firewall changes."
 }
 
-func (m *app) dialogKey(v tea.KeyMsg) {
+func (m *app) dialogKey(v tea.KeyPressMsg) {
 	switch v.String() {
 	case "esc":
 		m.finishDialog(false)
@@ -86,8 +86,8 @@ func (m *app) dialogRows(g layout) []cell {
 		cell{prefix + "└" + strings.Repeat("─", 8) + "┘ └" + strings.Repeat("─", 16) + "┘", "muted"})
 	return out
 }
-func (m *app) dialogMouse(v tea.MouseMsg, g layout) {
-	if v.Action != tea.MouseActionPress || v.Button != tea.MouseButtonLeft {
+func (m *app) dialogMouse(v pointerEvent, g layout) {
+	if v.Action != pointerActionPress || v.Button != tea.MouseLeft {
 		return
 	}
 	row := v.Y - 4
