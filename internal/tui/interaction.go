@@ -65,7 +65,8 @@ func(m *app) buttonDisabled(key string)bool{
 func(m *app) toolbarLine(g layout,line int)string{
  out:=m.paint(" ","")
  used:=1
- for _,b:=range toolbarButtons(g.main-4){
+ for index,b:=range toolbarButtons(g.main-4){
+  if index>0{out+=m.paint(" ","");used++}
   n:=len(b.label)+2
   v:=[]string{"┌"+strings.Repeat("─",n)+"┐","│ "+b.label+" │","└"+strings.Repeat("─",n)+"┘"}[line]
   tone:="border";if line==1{tone="brand"}
@@ -74,8 +75,8 @@ func(m *app) toolbarLine(g layout,line int)string{
   case m.pointer.pressedButton==b.key&&m.pointer.hoverButton==b.key:tone="pressed"
   case m.pointer.hoverButton==b.key:tone="rowhover"
   }
-  out+=m.paint(v,tone)+m.paint(" ","")
-  used+=n+3
+  out+=m.paint(v,tone)
+  used+=n+2
  }
  return out+m.paint(strings.Repeat(" ",max(0,g.main-3-used)),"")
 }

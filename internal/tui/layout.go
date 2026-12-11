@@ -403,7 +403,10 @@ func (m *app) View() string {
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
 		bottom = " " + m.focusLabel() + "  ·  Ctrl+K Commands  ·  F6 Save settings"
-		if s.tab==1{bottom+=" · "+m.selectionLabel()}
+		if s.tab==1{bottom+=" · "+m.selectionLabel()
+			if m.pointer.hoverButton!=""&&m.buttonDisabled(m.pointer.hoverButton){bottom+=" · Select a rule first (or wait for refresh)"}
+			if s.selected<0&&!s.chainPicker{filter+=" · ↑↓ choose a rule"}
+		}
 		if m.settingsNotice != "" {
 			bottom += "  ·  " + m.settingsNotice
 		}
