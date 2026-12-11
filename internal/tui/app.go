@@ -29,6 +29,8 @@ type app struct {
 	draftNotice   string
 	changePlan    *changes.Plan
 	planOffset    int
+	planChecking bool
+	planCheckResult string
 }
 
 func Run(ctx context.Context, demo bool) error {
@@ -118,6 +120,11 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = max(1, v.Width), max(1, v.Height)
 	case collected:
 		m.applyCollection(v.result)
+	case checkedPlan:
+		if m.changePlan==v.plan {
+			m.planChecking=false
+			m.planCheckResult=v.message
+		}
 	case tick:
 		m.sample(time.Now())
 		return m, nextTick()

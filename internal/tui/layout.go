@@ -306,7 +306,7 @@ func (m *app) View() string {
 	}
 	if m.changePlan != nil {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
-		footer = " ↑↓ Scroll  r Refresh inventory  Esc Back"
+		footer = " ↑↓ Scroll  b NFT check  r Refresh  Esc Back"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(" LOCAL ONLY  ·  No automatic firewall changes", w), "border"))...), "\n")
 }

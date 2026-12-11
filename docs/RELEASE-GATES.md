@@ -7,12 +7,12 @@ The inspection build is not a production firewall manager yet.
 | Typed add, replace, delete and move model | Implemented for previews of supported filter chains |
 | TUI ordered change preview | Implemented for queued additions |
 | Drift check | Observed rules/order, chain metadata, sources and warnings only |
-| Kernel/backend transaction validation | Open |
+| Kernel/backend transaction validation | Native nftables append-only check mode; other operations/backends open |
 | Existing rule management UI | Open |
 | Independent management-access recovery | Open |
 | Rollback and full-fidelity capture | Open |
 | Persistence through owning manager | Open |
-| Isolated Linux integration tests | Open |
+| Isolated Linux integration tests | Native nftables append check fixture; broader recovery and compatibility tests open |
 
 Do not treat snapshots as restorable firewall configurations. Do not overwrite
 manager-owned chains or apply a plan based on partial inventory. Before enabling

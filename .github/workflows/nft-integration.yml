@@ -1,0 +1,29 @@
+name: Isolated nftables validation
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  nft-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - name: Install nftables if missing
+        run: |
+          if ! command -v nft >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y nftables
+          fi
+      - run: go test -c -o /tmp/wallux-nft-test ./internal/changes
+      - name: Validate in a disposable network namespace
+        run: |
+          sudo unshare --net -- sh -eu -c '
+            nft add table inet wallux_ci
+            nft "add chain inet wallux_ci input { type filter hook input priority 0; policy accept; }"
+            exec env WALLUX_NFT_INTEGRATION=1 /tmp/wallux-nft-test -test.run=TestNFTIntegration -test.v
+          '
