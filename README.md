@@ -101,6 +101,12 @@ Press F6 to save appearance, graph units, focus mode and table sorting. Non-root
 
 The default remains read-only. An opt-in root/systemd management mode supports a restricted native nftables append transaction with independent timeout recovery, conservative socket-port protection and explicit keep/rollback. Read [Safe Apply scope and limitations](docs/SAFE-APPLY.md) before use. Existing rule edits and other backends remain staged only.
 
+### Light theme
+
+<img src="docs/screenshots/light.png" alt="Wallux light theme and independent table interaction states" width="100%">
+
+Press `y` in Rules to request copying the original displayed rule through OSC 52 (terminal support varies). Bracketed paste is accepted only as text in supported fields. Traffic now collects interface counters outside the UI update handler, with bounded one-second history slots and explicit peaks.
+
 ## CLI
 
 ```bash

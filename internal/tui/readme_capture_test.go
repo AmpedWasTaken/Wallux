@@ -50,6 +50,9 @@ func TestCaptureReadme(t *testing.T) {
 	m.pointer.rowHover = true
 	m.pointer.hoverRow = 4
 	save("rules")
+	m.theme=themeIndex("light")
+	save("light")
+	m.theme=themeIndex("minimal")
 	m.setTab(3)
 	m.focusMode = true
 	// Explicit synthetic measurements with idle periods and bursts, captured

@@ -18,6 +18,8 @@ type tick time.Time
 
 type app struct {
 	ctx                        context.Context
+	samplePending bool
+	sampleGeneration uint64
 	pointer                    pointerState
 	marks                      map[ruleRef]bool
 	s                          state
@@ -106,6 +108,7 @@ func (m *app) move(n int) {
 
 func (m *app) applyCollection(v result) {
 	s := &m.s
+	m.sampleGeneration++
 	ref, ok := m.cursorRef()
 	same := changes.Baseline(s.inv) == changes.Baseline(v.inv)
 	initial := s.loading && len(s.inv.Sources) == 0
@@ -131,7 +134,7 @@ func (m *app) applyCollection(v result) {
 	for _, v := range s.host.Interfaces {
 		gaps = append(gaps, host.Rate{Name: v.Name})
 	}
-	s.history.record(gaps)
+	s.history.recordAt(gaps,s.sampled.Unix())
 	s.loading = false
 	s.selected = max(0, min(s.selected, len(s.rows())-1))
 	if s.tab == 1 && !s.chainPicker && !initial {
@@ -140,28 +143,38 @@ func (m *app) applyCollection(v result) {
 	s.detail = false
 }
 
-func (m *app) sample(now time.Time) {
-	s := &m.s
-	if s.loading {
-		return
-	}
-	var counters []host.Interface
-	var warnings []string
-	if s.demo {
-		counters = append([]host.Interface(nil), s.host.Interfaces...)
-		phase := uint64(now.Unix()%12 + 1)
-		for i := range counters {
-			counters[i].RxBytes += 125000 + phase*32000
-			counters[i].TxBytes += 32000 + phase*8000
-			counters[i].RxPackets += 120 + phase*9
-			counters[i].TxPackets += 32 + phase*3
-		}
-	} else {
-		counters, warnings = host.ReadInterfaces()
-	}
-	s.rates = host.Rates(s.host.Interfaces, counters, now.Sub(s.sampled))
-	s.history.record(s.rates)
-	s.host.Interfaces, s.trafficWarnings, s.sampled = counters, warnings, now
+type trafficSample struct {
+ generation uint64
+ counters []host.Interface
+ warnings []string
+ at time.Time
+}
+func(m *app) sampleCmd()tea.Cmd{
+ if m.s.loading||m.samplePending{return nil}
+ m.samplePending=true
+ generation,demo:=m.sampleGeneration,m.s.demo
+ counters:=append([]host.Interface(nil),m.s.host.Interfaces...)
+ return func()tea.Msg{
+  var warnings []string
+  if demo{
+   phase:=uint64(time.Now().Unix()%12+1)
+   for i:=range counters{
+    counters[i].RxBytes+=125000+phase*32000
+    counters[i].TxBytes+=32000+phase*8000
+    counters[i].RxPackets+=120+phase*9
+    counters[i].TxPackets+=32+phase*3
+   }
+  }else{counters,warnings=host.ReadInterfaces()}
+  return trafficSample{generation:generation,counters:counters,warnings:warnings,at:time.Now()}
+ }
+}
+func(m *app) applySample(v trafficSample){
+ m.samplePending=false
+ s:=&m.s
+ if v.generation!=m.sampleGeneration||s.loading||!v.at.After(s.sampled){return}
+ s.rates=host.Rates(s.host.Interfaces,v.counters,v.at.Sub(s.sampled))
+ s.history.recordAt(s.rates,v.at.Unix())
+ s.host.Interfaces,s.trafficWarnings,s.sampled=v.counters,v.warnings,v.at
 }
 
 func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -181,10 +194,11 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case recoveryStarted:
 		m.planStarting = false
 		m.recoveryID, m.recoveryNotice = v.id, v.message
+	case trafficSample:
+		m.applySample(v)
 	case tick:
 		m.pollRecovery()
-		m.sample(time.Now())
-		return m, nextTick()
+		return m, tea.Batch(nextTick(),m.sampleCmd())
 	case tea.MouseMsg:
 		m.mouse(normalizePointer(v))
 	case tea.PasteMsg:

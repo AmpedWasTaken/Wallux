@@ -14,12 +14,20 @@ type trafficPoint struct {
 	rx, tx       float64
 	rxPPS, txPPS float64
 	valid        bool
+	slot int64
 }
 
 type trafficHistory map[string][]trafficPoint
 
 // Record keeps bounded history for current interfaces and explicit gaps.
 func (h trafficHistory) record(rates []host.Rate) {
+	// Sequential fixture records represent one-second sample slots.
+	var slot int64=1
+	for _,p:=range h{if len(p)>0{slot=max(slot,p[len(p)-1].slot+1)}}
+	h.recordAt(rates,slot)
+}
+
+func(h trafficHistory) recordAt(rates []host.Rate,slot int64){
 	current := make(map[string]bool, min(len(rates), historyInterfaces))
 	for _, r := range rates {
 		if len(current) >= historyInterfaces {
@@ -27,8 +35,15 @@ func (h trafficHistory) record(rates []host.Rate) {
 		}
 		current[r.Name] = true
 		points := h[r.Name]
+		if len(points)>0{
+			last:=points[len(points)-1].slot
+			if slot<last{points=nil}else if slot==last{points=points[:len(points)-1]}else{
+				if slot-last>=historyLimit{points=nil}
+				for missing:=max(last+1,slot-historyLimit+1);missing<slot;missing++{points=append(points,trafficPoint{slot:missing})}
+			}
+		}
 		valid := r.Valid && finiteRate(r.RxBPS) && finiteRate(r.TxBPS)
-		points = append(points, trafficPoint{rx: r.RxBPS, tx: r.TxBPS, rxPPS: r.RxPPS, txPPS: r.TxPPS, valid: valid})
+		points = append(points, trafficPoint{rx: r.RxBPS, tx: r.TxBPS, rxPPS: r.RxPPS, txPPS: r.TxPPS, valid: valid, slot:slot})
 		if len(points) > historyLimit {
 			points = points[len(points)-historyLimit:]
 		}
