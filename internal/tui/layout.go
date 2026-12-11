@@ -180,7 +180,9 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	if s.tab == 3 {
 		return m.trafficRows(g), "Network activity"
 	}
-	if m.tableActive() {return m.tableRows(g)}
+	if m.tableActive() {
+		return m.tableRows(g)
+	}
 	rows := s.rows()
 	if len(rows) == 0 {
 		msg := "No matching records."

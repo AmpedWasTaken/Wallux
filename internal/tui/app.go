@@ -232,7 +232,7 @@ func (m *app) mouse(v tea.MouseMsg) {
 		return
 	}
 	if m.tableActive() {
-		m.tableClick(v,g)
+		m.tableClick(v, g)
 		return
 	}
 	rows := m.s.rows()
