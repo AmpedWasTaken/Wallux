@@ -31,6 +31,10 @@ func (m *app) queueDraft() {
 		b.err = err.Error()
 		return
 	}
+	if !m.interfaceAvailable(b.draft.iface) {
+		b.err = "Selected interface is no longer available."
+		return
+	}
 	found := false
 	for _, c := range eligibleChains(m.s.inv) {
 		if c == b.draft.target {
@@ -68,6 +72,7 @@ func (m *app) editDraft(copyRule bool) {
 		if c == d.target {
 			b.target = i
 			b.draft = d
+			b.advanced = d.iface != ""
 			if !copyRule {
 				b.editIndex = m.draftIndex
 			}

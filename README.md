@@ -45,6 +45,8 @@ Keyboard: 1–6 or Tab / Shift+Tab views, arrows or j/k navigation, / filter, c 
 
 Open Rules (2), then press n for a custom draft or p for a service preset. Choose an existing iptables filter INPUT/OUTPUT or native nftables ip/ip6/inet filter base chain with an input/output hook. Review action, TCP/UDP, destination port and explicit peer CIDR. Enter queues a validated draft; Shift+Tab goes back. Press w for the session draft queue: e edits, d duplicates, x removes, J/K reorders. Drafts are not applied or persisted. Placement validation, safe application and rollback remain future work.
 
+The smart form supports mouse focus, hover help (when the terminal reports mouse motion), click-to-cycle options, F2 Basic/Advanced, F3 presets and optional local interface selection. Review and queue remain session-only; no firewall mutation.
+
 ## Roadmap
 
 Process/service attribution, rule ownership evidence, full configuration semantics and persistent snapshot browsing, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.

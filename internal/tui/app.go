@@ -35,7 +35,7 @@ func Run(ctx context.Context, demo bool) error {
 		width: 80, height: 24,
 		noColor: os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb",
 	}
-	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
+	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
 	return err
 }
 
@@ -127,7 +127,34 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v tea.MouseMsg) {
-	if m.help || m.s.search || m.builder != nil || m.draftView {
+	if m.builder != nil {
+		g := geometry(m.width, m.height)
+		if g.valid {
+			m.syncBuilderInterfaces()
+			m.builderMouse(v, g)
+		}
+		return
+	}
+	if m.draftView {
+		g := geometry(m.width, m.height)
+		if !g.valid {
+			return
+		}
+		if v.Button == tea.MouseButtonWheelUp {
+			m.draftIndex = max(0, m.draftIndex-3)
+		}
+		if v.Button == tea.MouseButtonWheelDown {
+			m.draftIndex = max(0, min(len(m.drafts)-1, m.draftIndex+3))
+		}
+		if v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && v.Y >= 5 && v.Y < 4+g.body-2 {
+			i := scrollStart(m.draftIndex, len(m.drafts), max(1, g.body-3)) + v.Y - 5
+			if i >= 0 && i < len(m.drafts) {
+				m.draftIndex = i
+			}
+		}
+		return
+	}
+	if m.help || m.s.search {
 		return
 	}
 	if v.Button == tea.MouseButtonWheelUp {
@@ -171,13 +198,8 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		return tea.Quit
 	}
 	if m.builder != nil {
-		if k == "enter" && m.builder.step == 5 {
-			m.queueDraft()
-			return nil
-		}
-		if !m.builder.key(v) {
-			m.builder = nil
-		}
+		m.syncBuilderInterfaces()
+		m.smartKey(v)
 		return nil
 	}
 	if m.draftView {

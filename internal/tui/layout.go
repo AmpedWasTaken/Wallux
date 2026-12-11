@@ -94,6 +94,8 @@ func (m *app) paint(v, tone string) string {
 		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#3F6212", Dark: "#BEF264"}).Bold(true)
 	case "selected":
 		style = style.Foreground(lipgloss.Color("#ECFCCB")).Background(lipgloss.Color("#34451F")).Bold(true)
+	case "hover":
+		style = style.Foreground(lipgloss.Color("#E2E8F0")).Background(lipgloss.Color("#253247"))
 	case "border":
 		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#94A3B8", Dark: "#3B4656"})
 	case "warning":
@@ -168,14 +170,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	s := &m.s
 	title := tabs[s.tab]
 	if m.builder != nil {
-		content := m.builder.lines()
-		if g.inspector == 0 {
-			content = append(content, "", "FIELD HELP")
-			content = append(content, m.builder.helpLines()...)
-		}
-		lines := textCells(content, g.main-4)
-		offset := max(0, min(m.builder.offset, max(0, len(lines)-(g.body-2))))
-		return lines[offset:], "NEW RULE · DRAFT ONLY"
+		return m.smartRows(g), m.builderTitle()
 	}
 	if m.draftView {
 		return m.draftRows(g), fmt.Sprintf("DRAFT QUEUE · %d", len(m.drafts))
@@ -261,7 +256,7 @@ func (m *app) View() string {
 	if g.inspector > 0 {
 		inspector := m.inspector(g.inspector)
 		if m.builder != nil {
-			inspector = textCells(m.builder.helpLines(), g.inspector-4)
+			inspector = textCells(m.builder.contextHelp(), g.inspector-4)
 		}
 		if m.draftView && m.builder == nil {
 			lines := []string{"Session drafts", "Not applied or persisted."}
@@ -301,7 +296,7 @@ func (m *app) View() string {
 		footer = " n New  e Edit  d Copy  x Remove  J/K Reorder  Esc Back"
 	}
 	if m.builder != nil {
-		footer = " Enter Next/Queue  Shift+Tab Back  Esc Discard  ↑↓ Choose/Scroll"
+		footer = " Click/Tab Fields  ←→ Change  F2 Mode  F3 Presets  Enter Next/Queue  Esc Cancel"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(" LOCAL ONLY  ·  No automatic firewall changes", w), "border"))...), "\n")
 }
