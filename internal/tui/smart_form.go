@@ -63,7 +63,7 @@ func (b *builder) formRows() []formRow {
 		for i, p := range presets {
 			tone, prefix := "", "  "
 			if i == b.preset {
-				tone, prefix = "selected",  "
+				tone, prefix = "selected", "▸ "
 			}
 			if b.hover == 100+i && i != b.preset {
 				tone, prefix = "hover", "· "
