@@ -23,6 +23,7 @@ type app struct {
 	help            bool
 	noColor         bool
 	theme           int
+	focusMode bool
 	trafficName     string
 	trafficPackets  bool
 	trafficGraph    int
@@ -196,6 +197,10 @@ func (m *app) mouse(v tea.MouseMsg) {
 	if m.help || m.s.search {
 		return
 	}
+	if !m.s.detail && v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.Y == m.height-1 && v.X >= 1 && v.X < 1+len(m.focusLabel()) && m.layout().valid {
+		m.focusMode = !m.focusMode
+		return
+	}
 	if v.Button == tea.MouseButtonWheelUp {
 		m.move(-3)
 		return
@@ -301,6 +306,8 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	switch k {
+	case "f4":
+		m.focusMode = !m.focusMode
 	case "t":
 		m.theme = (m.theme + 1) % len(palettes)
 	case "g":

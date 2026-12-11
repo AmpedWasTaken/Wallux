@@ -15,6 +15,7 @@ var palettes = []palette{
 	{name: "dracula", background: "#282A36", text: "#F8F8F2", primary: "#FFFFFF", secondary: "#A5ACCA", muted: "#7782A6", border: "#6272A4", surface: "#44475A", accent: "#BD93F9", success: "#50FA7B", warning: "#FFB86C", error: "#FF5555"},
 	{name: "catppuccin", background: "#1E1E2E", text: "#CDD6F4", primary: "#FFFFFF", secondary: "#A6ADC8", muted: "#7F849C", border: "#585B70", surface: "#313244", accent: "#89B4FA", success: "#A6E3A1", warning: "#FAB387", error: "#F38BA8"},
 	{name: "mono"},
+	{name: "transparent"},
 }
 
 func themeIndex(name string) int {
@@ -32,6 +33,18 @@ func (m *app) paint(v, tone string) string {
 	}
 	p := palettes[m.theme%len(palettes)]
 	style := lipgloss.NewStyle()
+	if p.name == "transparent" {
+		// Deliberately never set a background: the terminal owns opacity/blur.
+		style = style.Foreground(lipgloss.AdaptiveColor{Light:"#292929",Dark:"#ededed"})
+		switch tone {
+		case "brand","rx":style=style.Bold(true)
+		case "selected":style=style.Reverse(true).Bold(true)
+		case "hover":style=style.Underline(true).Foreground(lipgloss.AdaptiveColor{Light:"#0055aa",Dark:"#83b9ff"})
+		case "muted","border","tx","caption":style=style.Foreground(lipgloss.AdaptiveColor{Light:"#666666",Dark:"#aaaaaa"})
+		case "warning","error","success":style=style.Bold(true)
+		}
+		return style.Render(v)
+	}
 	if p.name == "mono" {
 		switch tone {
 		case "brand", "warning", "error", "success", "info", "rx":

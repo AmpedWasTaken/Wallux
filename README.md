@@ -61,6 +61,10 @@ Rules and Services use responsive, aligned tables with fixed column headings. Th
 
 Select a rule in Rules (2). Press e to edit a supported rule, d to copy, x to stage deletion, K/J to stage a move, or click the visible action footer. w opens the session change queue and v previews the ordered result. Edit/copy supports only fully representable simple TCP/UDP rules with explicit peer CIDR, a destination port and ACCEPT/DROP; other syntax stays read-only. Delete/move previews preserve original references. No rule is applied; queue changes are tied to the observed baseline and rejected after drift.
 
+### Focus and large traffic meters
+
+Press F4 (or click the bottom Focus control) to hide side panels and use the full terminal width. Traffic uses compact block-digit RX/TX meters when enough space is available; narrow terminals and ASCII graph mode keep plain numeric readouts. Start with `WALLUX_THEME=transparent wallux demo` to let your terminal control its own background, transparency and blur. No terminal compositor settings are changed.
+
 ## Roadmap
 
 Process/service attribution, rule ownership evidence, full configuration semantics and persistent snapshot browsing, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
