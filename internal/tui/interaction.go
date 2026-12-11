@@ -92,7 +92,7 @@ func(m *app) tablePointer(v tea.MouseMsg)bool{
   i:=scrollStart(m.s.selected,total,visible)+row
   if row>=0&&row<visible&&i>=0&&i<total{m.pointer.hoverRow=i;m.pointer.rowHover=true}
  }
- if v.IsWheel(){m.clearPointer();return false}
+ if v.Button==tea.MouseButtonWheelUp||v.Button==tea.MouseButtonWheelDown||v.Button==tea.MouseButtonWheelLeft||v.Button==tea.MouseButtonWheelRight{m.clearPointer();return false}
  if v.Action==tea.MouseActionMotion{
   if m.pointer.pressedButton!=""&&hit!=m.pointer.pressedButton{m.pointer.pressedButton=""}
   return true
