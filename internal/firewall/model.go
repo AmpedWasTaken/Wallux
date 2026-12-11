@@ -20,6 +20,8 @@ type Rule struct {
 }
 type Chain struct {
 	Backend, Family, Table, Name, Policy string
+	Hook                                 string `json:",omitempty"`
+	Type                                 string `json:",omitempty"`
 }
 type Inventory struct {
 	Rules    []Rule

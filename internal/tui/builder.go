@@ -16,27 +16,44 @@ type ruleDraft struct {
 	action, protocol, port, peer string
 }
 
+// direction is based on the actual nftables hook, never the chain name.
+func direction(c firewall.Chain) string {
+	if c.Backend == "nftables" {
+		if c.Type == "filter" && (c.Family == "ip" || c.Family == "ip6" || c.Family == "inet") {
+			if c.Hook == "input" || c.Hook == "output" {
+				return c.Hook
+			}
+		}
+		return ""
+	}
+	if c.Backend != "iptables-legacy" && c.Backend != "iptables-nft" && c.Backend != "demo" {
+		return ""
+	}
+	if c.Table != "filter" || (c.Family != "ipv4" && c.Family != "ipv6") {
+		return ""
+	}
+	switch c.Name {
+	case "INPUT":
+		return "input"
+	case "OUTPUT":
+		return "output"
+	}
+	return ""
+}
+
 func eligibleChains(inv firewall.Inventory) []firewall.Chain {
 	out := []firewall.Chain{}
 	for _, c := range inv.Chains {
-		if c.Table != "filter" || (c.Family != "ipv4" && c.Family != "ipv6") {
-			continue
-		}
-		if c.Name == "INPUT" || c.Name == "OUTPUT" {
-			if c.Backend == "iptables-legacy" || c.Backend == "iptables-nft" || c.Backend == "demo" {
-				out = append(out, c)
-			}
+		if direction(c) != "" {
+			out = append(out, c)
 		}
 	}
 	return out
 }
 
 func (d ruleDraft) validate() error {
-	if d.target.Name != "INPUT" && d.target.Name != "OUTPUT" {
-		return fmt.Errorf("select an INPUT or OUTPUT chain")
-	}
-	if d.target.Family != "ipv4" && d.target.Family != "ipv6" {
-		return fmt.Errorf("unsupported address family")
+	if direction(d.target) == "" {
+		return fmt.Errorf("select a supported input or output filter chain")
 	}
 	if d.action != "ACCEPT" && d.action != "DROP" {
 		return fmt.Errorf("select an action")
@@ -49,7 +66,7 @@ func (d ruleDraft) validate() error {
 		return fmt.Errorf("enter one numeric port from 1 to 65535")
 	}
 	prefix, err := netip.ParsePrefix(d.peer)
-	if err != nil || prefix.Addr().Is4In6() || (prefix.Addr().Is4() != (d.target.Family == "ipv4")) {
+	if err != nil || prefix.Addr().Is4In6() || (d.target.Family != "inet" && prefix.Addr().Is4() != (d.target.Family == "ipv4" || d.target.Family == "ip")) {
 		return fmt.Errorf("enter a CIDR matching the address family")
 	}
 	if prefix != prefix.Masked() {
@@ -59,11 +76,11 @@ func (d ruleDraft) validate() error {
 }
 
 func (d ruleDraft) summary() string {
-	direction := "Inbound from"
-	if d.target.Name == "OUTPUT" {
-		direction = "Outbound to"
+	label := "Inbound from"
+	if direction(d.target) == "output" {
+		label = "Outbound to"
 	}
-	return fmt.Sprintf("%s · %s %s · %s/%s", d.action, direction, d.peer, d.port, strings.ToUpper(d.protocol))
+	return fmt.Sprintf("%s · %s %s · %s/%s", d.action, label, d.peer, d.port, strings.ToUpper(d.protocol))
 }
 
 type builder struct {
@@ -71,10 +88,12 @@ type builder struct {
 	target, step, offset int
 	draft                ruleDraft
 	err                  string
+	preset               int
+	editIndex            int
 }
 
 func newBuilder(inv firewall.Inventory, selected string) *builder {
-	b := &builder{chains: eligibleChains(inv), draft: ruleDraft{action: "DROP", protocol: "tcp"}}
+	b := &builder{chains: eligibleChains(inv), draft: ruleDraft{action: "DROP", protocol: "tcp"}, editIndex: -1}
 	for i, c := range b.chains {
 		if fmt.Sprintf("%s/%s/%s/%s", c.Backend, c.Family, c.Table, c.Name) == selected {
 			b.target = i
@@ -98,6 +117,19 @@ func (b *builder) key(v tea.KeyMsg) bool {
 		return true
 	}
 	b.err = ""
+	if b.step == -1 {
+		switch k {
+		case "up", "left":
+			b.preset = (b.preset + len(presets) - 1) % len(presets)
+		case "down", "right":
+			b.preset = (b.preset + 1) % len(presets)
+		case "enter", "tab":
+			p := presets[b.preset]
+			b.draft.action, b.draft.protocol, b.draft.port = p.action, p.protocol, p.port
+			b.step = 0
+		}
+		return true
+	}
 	if k == "shift+tab" && b.step > 0 {
 		b.step--
 		b.offset = 0
@@ -179,13 +211,17 @@ func (b *builder) key(v tea.KeyMsg) bool {
 
 func (b *builder) lines() []string {
 	if len(b.chains) == 0 {
-		return []string{"No supported target chain found.", "", "This version supports existing IPv4/IPv6 iptables filter INPUT and OUTPUT chains only.", "Native nftables draft support is planned.", "Esc returns to the explorer."}
+		return []string{"No supported target chain found.", "", "Select an existing iptables INPUT/OUTPUT or nftables input/output filter base chain.", "Esc returns to the explorer."}
+	}
+	if b.step == -1 {
+		p := presets[b.preset]
+		return []string{"QUICK SETUP", "", "‹ " + p.name + " ›", p.description, "", "Arrow keys choose a preset. Enter continues.", "Every preset requires explicit network and target review."}
 	}
 	d := b.draft
 	rows := []string{fmt.Sprintf("STEP %d OF 6 · %s", b.step+1, builderSteps[b.step]), ""}
 	switch b.step {
 	case 0:
-		rows = append(rows, fmt.Sprintf("‹ %s / %s / %s ›", d.target.Backend, d.target.Family, d.target.Name), "Use arrow keys to choose the existing chain.")
+		rows = append(rows, fmt.Sprintf("‹ %s / %s / %s / %s ›", d.target.Backend, d.target.Family, d.target.Table, d.target.Name), "Use arrow keys to choose the existing chain.")
 	case 1:
 		rows = append(rows, "‹ "+d.action+" ›", "DROP discards matching traffic. ACCEPT permits matching traffic at this rule.")
 	case 2:
@@ -194,12 +230,12 @@ func (b *builder) lines() []string {
 		rows = append(rows, "Destination port: "+d.port+"▏", "Enter one port, 1–65535.")
 	case 4:
 		label := "Source CIDR"
-		if d.target.Name == "OUTPUT" {
+		if direction(d.target) == "output" {
 			label = "Destination CIDR"
 		}
 		rows = append(rows, label+": "+d.peer+"▏", "Enter an explicit network or single-host CIDR.")
 	case 5:
-		rows = append(rows, "DRAFT ONLY — NOT APPLIED", "", d.summary(), "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name, "", "Review rule ordering and existing management access.", "An ACCEPT rule may broaden access; a DROP rule may interrupt legitimate connections.", "No insertion position, effective reachability or rollback has been validated.", "Use Shift+Tab to revise. Esc discards this draft.")
+		rows = append(rows, "DRAFT ONLY — NOT APPLIED", "", d.summary(), "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name, "", "Review rule ordering and existing management access.", "An ACCEPT rule may broaden access; a DROP rule may interrupt legitimate connections.", "No insertion position, effective reachability or rollback has been validated.", "Enter queues the draft. Shift+Tab revises. Esc discards.")
 	}
 	if b.err != "" {
 		rows = append(rows, "", b.err)

@@ -39,7 +39,7 @@ func ParseIPTables(data []byte, family, backend string) (Inventory, error) {
 			if len(f) < 2 {
 				return out, fmt.Errorf("invalid chain")
 			}
-			out.Chains = append(out.Chains, Chain{backend, family, table, strings.TrimPrefix(f[0], ":"), f[1]})
+			out.Chains = append(out.Chains, Chain{Backend: backend, Family: family, Table: table, Name: strings.TrimPrefix(f[0], ":"), Policy: f[1]})
 			continue
 		}
 		raw := line
@@ -97,11 +97,11 @@ func ParseNFT(data []byte) (Inventory, error) {
 	pos := map[string]int{}
 	for _, entry := range doc.NFT {
 		if raw, ok := entry["chain"]; ok {
-			var c struct{ Family, Table, Name, Policy string }
+			var c struct{ Family, Table, Name, Policy, Hook, Type string }
 			if e := json.Unmarshal(raw, &c); e != nil {
 				return out, e
 			}
-			out.Chains = append(out.Chains, Chain{"nftables", c.Family, c.Table, c.Name, c.Policy})
+			out.Chains = append(out.Chains, Chain{Backend: "nftables", Family: c.Family, Table: c.Table, Name: c.Name, Policy: c.Policy, Hook: c.Hook, Type: c.Type})
 		}
 		if raw, ok := entry["rule"]; ok {
 			var n struct {

@@ -43,7 +43,7 @@ Keyboard: 1–6 or Tab / Shift+Tab views, arrows or j/k navigation, / filter, c 
 
 ## Rule builder
 
-Open Rules (2), then press n. Choose an existing IPv4/IPv6 iptables filter INPUT or OUTPUT chain, action, TCP/UDP, destination port and explicit peer CIDR. Review the draft, go back with Shift+Tab or discard with Esc. Drafts are not applied or persisted. Native nftables editing, placement validation and rollback remain future work.
+Open Rules (2), then press n for a custom draft or p for a service preset. Choose an existing iptables filter INPUT/OUTPUT or native nftables ip/ip6/inet filter base chain with an input/output hook. Review action, TCP/UDP, destination port and explicit peer CIDR. Enter queues a validated draft; Shift+Tab goes back. Press w for the session draft queue: e edits, d duplicates, x removes, J/K reorders. Drafts are not applied or persisted. Placement validation, safe application and rollback remain future work.
 
 ## Roadmap
 
