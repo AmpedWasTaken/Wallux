@@ -8,25 +8,25 @@ import (
 	"time"
 	"unicode"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 type collected struct{ result }
 type tick time.Time
 
 type app struct {
-	ctx context.Context
-	s state
+	ctx           context.Context
+	s             state
 	width, height int
-	help bool
-	noColor bool
+	help          bool
+	noColor       bool
 }
 
 func Run(ctx context.Context, demo bool) error {
 	m := &app{
-		ctx: ctx,
-		s: state{demo: demo, loading: true, history: trafficHistory{}},
+		ctx:   ctx,
+		s:     state{demo: demo, loading: true, history: trafficHistory{}},
 		width: 80, height: 24,
 		noColor: os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb",
 	}
@@ -141,19 +141,19 @@ func (m *app) mouse(v tea.MouseMsg) {
 		return
 	}
 	if g.sidebar > 0 && v.X < g.sidebar && v.Y >= 4 && v.Y < 4+len(tabs) {
-		m.setTab(v.Y-4)
+		m.setTab(v.Y - 4)
 		return
 	}
 	if m.s.detail || v.X < g.sidebar || v.X >= g.sidebar+g.main {
 		return
 	}
 	rows := m.s.rows()
-	visible := g.body-2
-	row := v.Y-4
+	visible := g.body - 2
+	row := v.Y - 4
 	if row < 0 || row >= visible {
 		return
 	}
-	index := scrollStart(m.s.selected, len(rows), visible)+row
+	index := scrollStart(m.s.selected, len(rows), visible) + row
 	if index >= 0 && index < len(rows) {
 		m.s.selected = index
 	}
@@ -204,11 +204,11 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	case "q":
 		return tea.Quit
 	case "tab", "right":
-		m.setTab(s.tab+1)
+		m.setTab(s.tab + 1)
 	case "shift+tab", "left":
-		m.setTab(s.tab-1)
+		m.setTab(s.tab - 1)
 	case "1", "2", "3", "4", "5", "6":
-		m.setTab(int(k[0]-'1'))
+		m.setTab(int(k[0] - '1'))
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -221,9 +221,9 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		s.selected, s.detailOffset = 0, 0
 	case "end":
 		if s.detail {
-			s.detailOffset = len(wrapPanel(s.detailLines(), max(1,m.width-4)))
+			s.detailOffset = len(wrapPanel(s.detailLines(), max(1, m.width-4)))
 		} else {
-			s.selected = max(0,len(s.rows())-1)
+			s.selected = max(0, len(s.rows())-1)
 		}
 	case "c":
 		if s.tab == 1 {
@@ -283,7 +283,7 @@ func (m *app) status() string {
 func (m *app) subtitle() string {
 	s := &m.s
 	if s.search {
-		return "Search / "+s.filter+"▏"
+		return "Search / " + s.filter + "▏"
 	}
 	if s.tab == 1 && s.chainPicker {
 		return "Choose a chain · Enter to select"
@@ -293,10 +293,10 @@ func (m *app) subtitle() string {
 		if chain == "" {
 			chain = "All chains"
 		}
-		return chain+" · "+fmt.Sprintf("%d matching rules",len(s.visibleRules()))
+		return chain + " · " + fmt.Sprintf("%d matching rules", len(s.visibleRules()))
 	}
 	if s.filter != "" {
-		return "Filter: "+s.filter
+		return "Filter: " + s.filter
 	}
 	return strings.ToUpper(tabs[s.tab])
 }
