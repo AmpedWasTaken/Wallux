@@ -167,8 +167,13 @@ func (m *app) inspector(width int) []cell {
 func (m *app) mainRows(g layout) ([]cell, string) {
 	s := &m.s
 	title := tabs[s.tab]
+	if m.builder != nil {
+		lines := textCells(m.builder.lines(), g.main-4)
+		offset := max(0, min(m.builder.offset, max(0, len(lines)-(g.body-2))))
+		return lines[offset:], "NEW RULE · DRAFT ONLY"
+	}
 	if m.help {
-		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
+		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
 		return textCells(help, g.main-4), "Keyboard shortcuts"
 	}
 	if s.detail {
@@ -246,7 +251,11 @@ func (m *app) View() string {
 		}
 	}
 	if g.inspector > 0 {
-		right := m.panel("INSPECTOR", m.inspector(g.inspector), g.inspector, g.body)
+		inspector := m.inspector(g.inspector)
+		if m.builder != nil {
+			inspector = textCells([]string{"Rule setup", "Draft only", "", "Choose an existing chain and explicit network.", "Nothing is applied to the firewall."}, g.inspector-4)
+		}
+		right := m.panel("INSPECTOR", inspector, g.inspector, g.body)
 		for i := range main {
 			main[i] += right[i]
 		}
@@ -260,7 +269,7 @@ func (m *app) View() string {
 	}
 	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  r Refresh  ? Help  q Quit"
 	if s.tab == 1 {
-		footer = " Tab Views  ↑↓ Move  c Chains  / Search  Enter Details  ? Help  q Quit"
+		footer = " n New rule  c Chains  / Search  Enter Details  ? Help  q Quit"
 	}
 	if s.search {
 		footer = " Enter Apply  Esc Clear  Ctrl+U Clear input"
@@ -270,6 +279,9 @@ func (m *app) View() string {
 	}
 	if s.detail {
 		footer = " ↑↓ Scroll  Esc Back  ? Help  q Quit"
+	}
+	if m.builder != nil {
+		footer = " Enter Next  Shift+Tab Back  Esc Discard  ↑↓ Choose/Scroll"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(" LOCAL ONLY  ·  No automatic firewall changes", w), "border"))...), "\n")
 }
