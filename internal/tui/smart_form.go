@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"github.com/charmbracelet/lipgloss"
 	"sort"
 	"strings"
 
@@ -93,8 +94,8 @@ func (b *builder) formRows() []formRow {
 		{0, cell{" Target     ‹ " + d.target.Family + " / " + d.target.Name + " ›", ""}},
 		{1, cell{" Action     ‹ " + d.action + " ›", ""}},
 		{2, cell{" Protocol   ‹ " + strings.ToUpper(d.protocol) + " ›", ""}},
-		{3, cell{" Port       " + value(d.port), ""}},
-		{4, cell{" " + peerLabel + "  " + value(d.peer), ""}},
+		{3, cell{" Port       " + value(b.inputValue(3,d.port)), ""}},
+		{4, cell{" " + peerLabel + "  " + value(b.inputValue(4,d.peer)), ""}},
 	}
 	if b.advanced {
 		iface := d.iface
@@ -164,6 +165,7 @@ func (b *builder) formWindow(g layout) ([]formRow, int) {
 }
 
 func (m *app) smartRows(g layout) []cell {
+	if m.builder.menu!=nil{return m.builder.menu.rows(g)}
 	rows, start := m.builder.formWindow(g)
 	out := []cell{}
 	for i := start; i < len(rows) && len(out) < g.body-2; i++ {
@@ -206,6 +208,7 @@ func (b *builder) contextHelp() []string {
 
 func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 	b := m.builder
+	if b.menu!=nil {b.menuMouse(v,g);return}
 	if v.Button == tea.MouseButtonWheelUp {
 		b.offset--
 		return
@@ -217,7 +220,7 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 	rows, start := b.formWindow(g)
 	index := start + v.Y - 4
 	id := noHover
-	if v.X > g.sidebar && v.X < g.sidebar+g.main-1 && v.Y >= 4 && v.Y < 4+g.body-2 && index >= 0 && index < len(rows) {
+	if v.X > g.sidebar && v.X < g.sidebar+g.main-1 && v.Y >= 4 && v.Y < 4+g.body-2 && index >= 0 && index < len(rows) && v.X-g.sidebar-1<lipgloss.Width(rows[index].cell.text) {
 		id = rows[index].id
 	}
 	b.hover = id
@@ -243,9 +246,7 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 	case formPreset:
 		b.step = -1
 	case formInterface:
-		if b.step == formInterface {
-			b.cycleInterface(1)
-		}
+		if b.step == formInterface {b.openSelect()}
 		b.step = formInterface
 	case 5:
 		if b.step == 5 {
@@ -258,9 +259,8 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 		}
 		b.step = 5
 	default:
-		if id == b.step && id <= 2 {
-			b.key(tea.KeyMsg{Type: tea.KeyRight})
-		}
+		if id == b.step && id <= 2 {b.openSelect()}
+		if id!=b.step{b.input.active=false}
 		b.step = id
 	}
 	b.offset = 0
@@ -270,6 +270,13 @@ func (m *app) smartKey(v tea.KeyMsg) {
 	b := m.builder
 	b.hover = noHover
 	k := v.String()
+	if b.menu!=nil{b.menuKey(v,m.layout().body);return}
+	if k==" "||k=="f5" {if b.openSelect(){return}}
+	if b.step==3||b.step==4 {
+		field,allowed:=&b.draft.port,"0123456789"
+		if b.step==4{field,allowed=&b.draft.peer,"0123456789abcdefABCDEF.:/"}
+		if b.input.edit(b.step,field,v,allowed){b.err="";return}
+	}
 	if k == "f2" {
 		b.advanced = !b.advanced
 		if b.step == formInterface {
@@ -324,6 +331,7 @@ func (m *app) smartKey(v tea.KeyMsg) {
 		b.step = formInterface
 	}
 	if old != b.step {
+		b.input.active=false
 		b.offset = 0
 	}
 }
@@ -341,6 +349,7 @@ func (m *app) interfaceAvailable(name string) bool {
 }
 
 func (m *app) builderTitle() string {
+	if m.builder.menu!=nil{return "SELECT · Enter / Esc"}
 	if m.builder.step == -1 {
 		return "QUICK SETUP"
 	}

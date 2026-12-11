@@ -331,7 +331,8 @@ func (m *app) View() string {
 		footer = " v Preview  n New  e Edit  d Copy  x Remove  J/K Reorder  Esc Back"
 	}
 	if m.builder != nil {
-		footer = " Click/Tab Fields  ←→ Change  F2 Mode  F3 Presets  Enter Next/Queue  Esc Cancel"
+		footer = " Tab Fields  Space/F5 Select  F2 Mode  F3 Presets  Enter Next/Queue  Esc Cancel"
+		if m.builder.menu!=nil{footer=" ↑↓ Choose  Enter Confirm  Esc Cancel"}
 	}
 	if m.changePlan != nil {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"

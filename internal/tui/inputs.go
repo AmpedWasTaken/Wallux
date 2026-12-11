@@ -1,0 +1,136 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// selectMenu is a reusable single-choice controller. Navigation never commits
+// a value; Enter or an explicit click commits, Escape cancels.
+type selectMenu struct {
+	field, selected, offset int
+	title string
+	options []string
+}
+func (p *selectMenu) visible(height int) int {return max(1,height-4)}
+func (p *selectMenu) start(height int) int {
+	return max(0,min(p.offset,max(0,len(p.options)-p.visible(height))))
+}
+func (p *selectMenu) move(delta,height int) {
+	p.selected=max(0,min(len(p.options)-1,p.selected+delta))
+	p.offset=min(p.start(height),p.selected)
+	if p.selected>=p.offset+p.visible(height){p.offset=p.selected-p.visible(height)+1}
+}
+func (p *selectMenu) rows(g layout) []cell {
+	out:=[]cell{{" "+p.title,"brand"},{" "+strings.Repeat("─",max(1,g.main-5)),"border"}}
+	start:=p.start(g.body)
+	for i:=start;i<len(p.options)&&i<start+p.visible(g.body);i++{
+		prefix,tone:="  ",""
+		if i==p.selected {prefix,tone="▸ ","selected"}
+		out=append(out,cell{prefix+p.options[i],tone})
+	}
+	return out
+}
+
+func (b *builder) openSelect() bool {
+	p:=&selectMenu{field:b.step}
+	switch b.step {
+	case 0:
+		p.title="Select target chain"
+		p.selected=b.target
+		for _,c:=range b.chains{
+			p.options=append(p.options,fmt.Sprintf("%s / %s / %s / %s",c.Backend,c.Family,c.Table,c.Name))
+		}
+	case 1:
+		p.title="Select action"
+		p.options=[]string{"DROP","ACCEPT","REJECT"}
+		for i,v:=range p.options{if v==b.draft.action{p.selected=i}}
+	case 2:
+		p.title="Select protocol"
+		p.options=[]string{"TCP","UDP"}
+		if b.draft.protocol=="udp"{p.selected=1}
+	case formInterface:
+		p.title="Select local interface"
+		p.options=append([]string(nil),b.interfaces...)
+		for i,v:=range p.options{if v==b.draft.iface{p.selected=i}}
+		if len(p.options)>0{p.options[0]="Any (no restriction)"}
+	default:return false
+	}
+	if len(p.options)==0{return false}
+	p.offset=p.selected
+	b.menu=p
+	return true
+}
+func (b *builder) commitSelect(index int) {
+	p:=b.menu
+	if p==nil||index<0||index>=len(p.options){return}
+	switch p.field{
+	case 0:
+		if index>=len(b.chains){return}
+		b.target=index;b.draft.target=b.chains[index]
+	case 1:b.draft.action=p.options[index]
+	case 2:b.draft.protocol=strings.ToLower(p.options[index])
+	case formInterface:
+		if index==0 {b.draft.iface=""}else{b.draft.iface=p.options[index]}
+	}
+	b.menu=nil;b.err="";b.hover=noHover
+}
+func (b *builder) menuKey(v tea.KeyMsg,height int) {
+	p:=b.menu
+	switch v.String(){
+	case "esc":b.menu=nil
+	case "up","k":p.move(-1,height)
+	case "down","j":p.move(1,height)
+	case "pgup":p.move(-p.visible(height),height)
+	case "pgdown":p.move(p.visible(height),height)
+	case "home":p.move(-len(p.options),height)
+	case "end":p.move(len(p.options),height)
+	case "enter":b.commitSelect(p.selected)
+	}
+}
+func (b *builder) menuMouse(v tea.MouseMsg,g layout) {
+	p:=b.menu
+	switch v.Button{
+	case tea.MouseButtonWheelUp:p.move(-3,g.body);return
+	case tea.MouseButtonWheelDown:p.move(3,g.body);return
+	}
+	row:=v.Y-6
+	if v.Action==tea.MouseActionPress&&v.Button==tea.MouseButtonLeft&&v.X>g.sidebar&&v.X<g.sidebar+g.main-1&&row>=0&&row<p.visible(g.body){
+		b.commitSelect(p.start(g.body)+row)
+	}
+}
+
+// cursorInput operates on ASCII firewall values only. Paste is all-or-nothing
+// so invalid characters cannot silently turn a pasted value into another rule.
+type cursorInput struct {field, pos int; active bool}
+func (c *cursorInput) edit(field int,value *string,v tea.KeyMsg,allowed string) bool{
+	if !c.active||c.field!=field{c.field,c.pos,c.active=field,len(*value),true}
+	c.pos=max(0,min(c.pos,len(*value)))
+	switch v.String(){
+	case "left":c.pos=max(0,c.pos-1)
+	case "right":c.pos=min(len(*value),c.pos+1)
+	case "home","ctrl+a":c.pos=0
+	case "end","ctrl+e":c.pos=len(*value)
+	case "ctrl+u":*value="";c.pos=0
+	case "backspace":
+		if c.pos>0{*value=(*value)[:c.pos-1]+(*value)[c.pos:];c.pos--}
+	case "delete":
+		if c.pos<len(*value){*value=(*value)[:c.pos]+(*value)[c.pos+1:]}
+	default:
+		if v.Type!=tea.KeyRunes{return false}
+		s:=string(v.Runes)
+		if len(*value)+len(s)>64{return true}
+		for _,r:=range s{if !strings.ContainsRune(allowed,r){return true}}
+		*value=(*value)[:c.pos]+s+(*value)[c.pos:]
+		c.pos+=len(s)
+	}
+	return true
+}
+func (b *builder) inputValue(id int,value string) string {
+	if b.step!=id{return value}
+	pos:=len(value)
+	if b.input.active&&b.input.field==id{pos=max(0,min(b.input.pos,len(value)))}
+	return value[:pos]+"▏"+value[pos:]
+}

@@ -76,3 +76,5 @@ Process/service attribution, rule ownership evidence, full configuration semanti
 ### Rule form appearance
 
 New and existing rule editors share bordered controls, reverse-video focus, contextual hover help and a live declarative preview. Larger windows render full single-line box outlines; smaller windows retain compact controls. Review and Queue are separate stages; no changes are applied to the firewall.
+
+Select a choice field and press Space/F5 (or click the focused field again) to open the dropdown. Arrow keys navigate; Enter commits and Esc cancels. Port and CIDR inputs support cursor movement, Home/End, Delete, Backspace and Ctrl+U. Invalid pasted characters are rejected as a whole. Drafts remain staged only.
