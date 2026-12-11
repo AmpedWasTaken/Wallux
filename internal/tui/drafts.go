@@ -98,6 +98,7 @@ func (m *app) editDraft(copyRule bool) {
 		d.existing = changes.Reference{}
 		d.raw = ""
 		d.position = 0
+		d.positionInput=""
 	}
 	b := newBuilder(m.s.inv, "")
 	for i, c := range b.chains {
@@ -109,7 +110,7 @@ func (m *app) editDraft(copyRule bool) {
 				b.chains = []firewall.Chain{c}
 				b.target = 0
 			}
-			b.advanced = d.iface != ""
+			b.advanced = d.iface != "" || d.local!="" || d.positionInput!=""
 			if !copyRule {
 				b.editIndex = m.draftIndex
 			}
