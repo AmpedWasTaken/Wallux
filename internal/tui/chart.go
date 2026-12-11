@@ -188,7 +188,7 @@ func (m *app) trafficRows(g layout) []cell {
 		unit = "Packet rate · packets/s"
 	}
 	rows := []cell{
-		{" ‹ " + iface.Name + " ›   " + unit + "   [u: units]", "selected"},
+		{" ‹ " + iface.Name + " ›   " + unit + "   · " + m.graphMode(), "selected"},
 		{"", ""},
 	}
 	var rate host.Rate
@@ -211,11 +211,16 @@ func (m *app) trafficRows(g layout) []cell {
 	available := g.body - 2 - len(rows)
 	if available >= 9 {
 		rows = append(rows, cell{})
-		h := min(20, max(1, (available-7)/2))
 		scale := chartScale(pts, packets)
-		rows = append(rows, chartCells(pts, g.main-3, h, scale, false, packets)...)
-		rows = append(rows, chartCells(pts, g.main-3, h, scale, true, packets)...)
-		rows = append(rows, cell{fmt.Sprintf(" %d/%d samples · newest at right · shared scale", len(pts), historyLimit), "muted"})
+		if m.trafficGraph == 1 {
+			h := min(20, max(1, (available-7)/2))
+			rows = append(rows, chartCells(pts, g.main-3, h, scale, false, packets)...)
+			rows = append(rows, chartCells(pts, g.main-3, h, scale, true, packets)...)
+			rows = append(rows, cell{fmt.Sprintf(" %d/%d samples · newest at right · shared scale", len(pts), historyLimit), "muted"})
+		} else {
+			h := min(20, max(1, (available-6)/2))
+			rows = append(rows, mirroredCells(pts, g.main-3, h, scale, packets, m.trafficGraph == 2)...)
+		}
 	} else if available >= 2 {
 		rx, tx, _ := graph(pts, max(1, min(32, g.main-8)))
 		if packets {

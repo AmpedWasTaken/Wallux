@@ -292,7 +292,7 @@ func (m *app) View() string {
 		footer = " Tab Views  ↑↓ Scroll  5 Audit  t Theme  r Refresh  q Quit"
 	}
 	if s.tab == 3 {
-		footer = " ↑↓ Interface  u Units  t Theme  Tab Views  q Quit"
+		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
 	}
 	if s.tab == 1 {
 		footer = " n New  p Presets  w Drafts  c Chains  / Search  t Theme  ? Help"

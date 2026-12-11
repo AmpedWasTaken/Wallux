@@ -25,6 +25,7 @@ type app struct {
 	theme           int
 	trafficName     string
 	trafficPackets  bool
+	trafficGraph int
 	builder         *builder
 	drafts          []ruleDraft
 	draftView       bool
@@ -293,6 +294,10 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	switch k {
 	case "t":
 		m.theme = (m.theme + 1) % len(palettes)
+	case "g":
+		if s.tab == 3 {
+			m.trafficGraph = (m.trafficGraph + 1) % 3
+		}
 	case "u":
 		if s.tab == 3 {
 			m.trafficPackets = !m.trafficPackets

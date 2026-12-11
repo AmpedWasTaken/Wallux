@@ -28,11 +28,13 @@ The Mono theme preserves the terminal's own palette; NO_COLOR suppresses styling
 ## Traffic
 
 Use the full content pane for a selected interface. Show measured receive and
-transmit rates, packet rates, separate Braille plots with a shared vertical scale,
+transmit rates, packet rates, mirrored Braille area plots with a shared linear vertical scale,
 and a bounded sample window. The horizontal axis represents sample slots, not
 exact elapsed seconds. Missing/reset samples break lines rather than becoming
 zero. Never sum bridge/virtual interface counters or generate real traffic in
 demo mode. Reduce plot height and fall back to sparklines on compact displays.
+
+The mirrored waveform layout is inspired by [Flow](https://github.com/programmersd21/flow) (MIT). Wallux implements its own renderer using its existing Braille canvas conventions; no Flow source or assets are copied. RX rises above the zero axis; TX extends below it. The optional line and ASCII modes use the same measured samples. Linear interpolation preserves endpoints and gaps, unlike visually smoothed or nonlinear graphs.
 
 ## Further refinement
 
