@@ -34,6 +34,7 @@ func (s *state) visibleRules() []firewall.Rule {
 			out = append(out, r)
 		}
 	}
+	s.sortRules(out)
 	return out
 }
 

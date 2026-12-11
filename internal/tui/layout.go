@@ -323,11 +323,12 @@ func (m *app) View() string {
 		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
 	}
 	if s.tab == 1 {
-		footer = ruleActionFooter()
+		footer = ruleActionFooter()+"  s Sort"
 		if m.draftNotice != "" {
 			filter = m.draftNotice
 		}
 	}
+	if s.tab==2 {footer=" s Sort / click headers  ↑↓ Move  / Search  Enter Details  F6 Save"}
 	if s.search {
 		footer = " Enter Apply  Esc Clear  Ctrl+U Clear input"
 	}
@@ -361,7 +362,8 @@ func (m *app) View() string {
 	}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
-		bottom = " " + m.focusLabel() + "  ·  Ctrl+K Commands  ·  Local only"
+		bottom = " " + m.focusLabel() + "  ·  Ctrl+K Commands  ·  F6 Save settings"
+		if m.settingsNotice!=""{bottom+="  ·  "+m.settingsNotice}
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(bottom, w), "muted"))...), "\n")
 }

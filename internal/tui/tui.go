@@ -25,6 +25,7 @@ type state struct {
 	chain                   string
 	chainPicker             bool
 	history                 trafficHistory
+	ruleSort, socketSort sortChoice
 }
 
 var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History"}
@@ -105,7 +106,7 @@ func (s *state) rows() []string {
 			rows = append(rows, fmt.Sprintf("%3d %-7s %-8s %-12s %8s  %s", r.Position, e.Action, r.Family, r.Chain, counter, strings.Join(e.Details, " · ")))
 		}
 	case 2:
-		for _, v := range s.host.Sockets {
+		for _, v := range s.visibleSockets() {
 			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
 			if match(line, s.filter) {
 				rows = append(rows, line)
@@ -156,7 +157,7 @@ func (s *state) detailLines() []string {
 	}
 	if s.tab == 2 {
 		j := 0
-		for _, v := range s.host.Sockets {
+		for _, v := range s.visibleSockets() {
 			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
 			if !match(line, s.filter) {
 				continue
