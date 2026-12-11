@@ -107,7 +107,9 @@ func (b *builder) formRows() []formRow {
 	if !b.advanced && d.iface != "" {
 		rows = append(rows, formRow{noHover, cell{" Interface restriction: " + d.iface + " (F2 to edit)", "info"}})
 	}
-	rows = append(rows, formRow{5, cell{" [ Review / queue draft ]", "brand"}}, formRow{formCancel, cell{" [ Cancel ]", "muted"}})
+	review := "Review change"
+	if b.step==5 {review="Queue change"}
+	rows = append(rows, formRow{5, cell{" "+review, "brand"}}, formRow{formCancel, cell{" Cancel", "muted"}})
 	if b.step == 5 {
 		rows = append(rows, formRow{noHover, cell{" DRAFT ONLY — NOT APPLIED", "warning"}}, formRow{noHover, cell{" " + d.summary(), "info"}})
 	}
@@ -135,7 +137,7 @@ func (b *builder) formRows() []formRow {
 }
 
 func (b *builder) formWindow(g layout) ([]formRow, int) {
-	rows := b.formRows()
+	rows := b.controlRows(g)
 	focus := 0
 	for i, r := range rows {
 		if (b.step == -1 && r.id == 100+b.preset) || (b.step >= 0 && r.id == b.step) {
@@ -144,7 +146,10 @@ func (b *builder) formWindow(g layout) ([]formRow, int) {
 		}
 	}
 	visible := max(1, g.body-2)
-	start := scrollStart(focus, len(rows), visible)
+	end:=focus
+	for end+1<len(rows)&&rows[end+1].id==rows[focus].id {end++}
+	start := scrollStart(end, len(rows), visible)
+	if end-focus+1<=visible {start=min(start,focus)}
 	if b.step == 5 {
 		start = max(start, min(len(rows)-visible, focus))
 	}
@@ -159,6 +164,7 @@ func (m *app) smartRows(g layout) []cell {
 		out = append(out, rows[i].cell)
 	}
 	if len(out) < g.body-2 && g.inspector == 0 {
+		out = append(out, textCells(m.builder.previewLines(), g.main-4)...)
 		out = append(out, textCells(m.builder.contextHelp(), g.main-4)...)
 	}
 	return out
@@ -335,5 +341,7 @@ func (m *app) builderTitle() string {
 	if m.builder.step == 5 {
 		return "REVIEW · NOT APPLIED"
 	}
-	return fmt.Sprintf("SMART RULE BUILDER · %s", map[bool]string{true: "ADVANCED", false: "BASIC"}[m.builder.advanced])
+	title:="NEW RULE"
+	if m.builder.draft.kind=="replace"{title=fmt.Sprintf("EDIT RULE #%d",m.builder.draft.existing.Position)}
+	return fmt.Sprintf("%s · %s",title,map[bool]string{true:"ADVANCED",false:"BASIC"}[m.builder.advanced])
 }
