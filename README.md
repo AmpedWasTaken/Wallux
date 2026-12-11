@@ -57,6 +57,8 @@ The default Minimal theme uses white text, near-black surfaces, thin borders, re
 
 ## Existing rule editor
 
+Rules and Services use responsive, aligned tables with fixed column headings. The Rules toolbar uses single-line bordered mouse buttons; actions are also available from the shortcut footer. Narrow terminals retain keyboard access to controls that do not fit.
+
 Select a rule in Rules (2). Press e to edit a supported rule, d to copy, x to stage deletion, K/J to stage a move, or click the visible action footer. w opens the session change queue and v previews the ordered result. Edit/copy supports only fully representable simple TCP/UDP rules with explicit peer CIDR, a destination port and ACCEPT/DROP; other syntax stays read-only. Delete/move previews preserve original references. No rule is applied; queue changes are tied to the observed baseline and rejected after drift.
 
 ## Roadmap

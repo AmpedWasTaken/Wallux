@@ -231,6 +231,10 @@ func (m *app) mouse(v tea.MouseMsg) {
 	if m.s.detail || v.X < g.sidebar || v.X >= g.sidebar+g.main {
 		return
 	}
+	if m.tableActive() {
+		m.tableClick(v,g)
+		return
+	}
 	rows := m.s.rows()
 	visible := g.body - 2
 	row := v.Y - 4
