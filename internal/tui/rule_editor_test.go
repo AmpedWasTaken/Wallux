@@ -39,6 +39,7 @@ func TestExistingEditor(t *testing.T) {
 		t.Fatal("complex rule not rejected")
 	}
 	m.selectedRuleAction("delete")
+	m.finishDialog(true)
 	if len(m.drafts) != 2 {
 		t.Fatal(m.draftNotice)
 	}

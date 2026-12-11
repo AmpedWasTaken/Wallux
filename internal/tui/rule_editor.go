@@ -301,6 +301,7 @@ func (m *app) selectedRuleAction(kind string) {
 			m.draftNotice = err.Error()
 			return
 		}
+		if kind=="delete"{m.confirmDeletion(d);return}
 		m.appendDraft(d)
 		m.draftNotice = "Change staged — no firewall changes."
 	}

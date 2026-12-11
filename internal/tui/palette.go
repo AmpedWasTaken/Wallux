@@ -1,0 +1,91 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"unicode"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+type paletteCommand struct {name,key string; tab int}
+type commandPalette struct {query string; selected int}
+
+func (m *app) paletteCommands() []paletteCommand {
+	out:=make([]paletteCommand,0,20)
+	for i,t:=range tabs{out=append(out,paletteCommand{"Open "+t,fmt.Sprint(i+1),i})}
+	out=append(out,paletteCommand{"New rule","n",1},paletteCommand{"Service presets","p",1},paletteCommand{"Change queue","w",1},paletteCommand{"Choose chain","c",1},paletteCommand{"Toggle focus mode","f4",-1},paletteCommand{"Cycle theme","t",-1},paletteCommand{"Cycle graph mode","g",3},paletteCommand{"Switch traffic units","u",3},paletteCommand{"Keyboard shortcuts","?",-1})
+	if m.s.tab==1&&!m.s.detail&&!m.s.chainPicker{
+		out=append(out,paletteCommand{"Edit selected rule","e",-1},paletteCommand{"Duplicate selected rule","d",-1},paletteCommand{"Stage selected rule deletion","x",-1})
+	}
+	return out
+}
+func (m *app) paletteMatches() []paletteCommand {
+	var out []paletteCommand
+	for _,c:=range m.paletteCommands(){
+		ok:=true
+		for _,q:=range strings.Fields(strings.ToLower(m.commands.query)){
+			if !strings.Contains(strings.ToLower(c.name+" "+c.key),q){ok=false;break}
+		}
+		if ok{out=append(out,c)}
+	}
+	return out
+}
+func (m *app) paletteRows(g layout) []cell{
+	p:=m.commands
+	rows:=[]cell{{" Search: "+p.query+"▏","brand"},{" "+strings.Repeat("─",max(1,g.main-5)),"border"}}
+	matches:=m.paletteMatches()
+	visible:=max(1,g.body-4)
+	start:=scrollStart(p.selected,len(matches),visible)
+	for i:=start;i<len(matches)&&i<start+visible;i++{
+		c:=matches[i]
+		tone,prefix:="","  "
+		if i==p.selected{tone,prefix="selected","▸ "}
+		rows=append(rows,cell{prefix+fit(c.name,max(1,g.main-12))+" "+c.key,tone})
+	}
+	if len(matches)==0{rows=append(rows,cell{" No matching commands","muted"})}
+	return rows
+}
+func (m *app) runPalette(index int) tea.Cmd{
+	matches:=m.paletteMatches()
+	if index<0||index>=len(matches){return nil}
+	c:=matches[index]
+	m.commands=nil
+	if c.tab>=0 {m.setTab(c.tab)}
+	if c.key==fmt.Sprint(c.tab+1)&&c.tab>=0{return nil}
+	if c.key=="f4"{m.focusMode=!m.focusMode;return nil}
+	return m.key(tea.KeyMsg{Type:tea.KeyRunes,Runes:[]rune(c.key)})
+}
+func (m *app) paletteKey(v tea.KeyMsg) tea.Cmd {
+	p:=m.commands
+	switch v.String(){
+	case "esc","ctrl+k":m.commands=nil
+	case "enter":return m.runPalette(p.selected)
+	case "up":p.selected--
+	case "down":p.selected++
+	case "pgup":p.selected-=max(1,m.layout().body-4)
+	case "pgdown":p.selected+=max(1,m.layout().body-4)
+	case "ctrl+u":p.query="";p.selected=0
+	case "backspace":
+		r:=[]rune(p.query);if len(r)>0{p.query=string(r[:len(r)-1])};p.selected=0
+	default:
+		if v.Type==tea.KeyRunes||v.Type==tea.KeySpace {
+			for _,r:=range v.Runes{if !unicode.IsControl(r)&&!unicode.In(r,unicode.Cf)&&len([]rune(p.query))<80{p.query+=string(r)}}
+			if v.Type==tea.KeySpace&&len(v.Runes)==0&&len([]rune(p.query))<80{p.query+=" "}
+			p.selected=0
+		}
+	}
+	p.selected=max(0,min(p.selected,len(m.paletteMatches())-1))
+	return nil
+}
+func (m *app) paletteMouse(v tea.MouseMsg,g layout){
+	p:=m.commands
+	matches:=m.paletteMatches()
+	if v.Button==tea.MouseButtonWheelUp{p.selected=max(0,p.selected-3);return}
+	if v.Button==tea.MouseButtonWheelDown{p.selected=max(0,min(len(matches)-1,p.selected+3));return}
+	row:=v.Y-6
+	visible:=max(1,g.body-4)
+	if v.Action==tea.MouseActionPress&&v.Button==tea.MouseButtonLeft&&v.X>g.sidebar&&v.X<g.sidebar+g.main-1&&row>=0&&row<visible{
+		m.runPalette(scrollStart(p.selected,len(matches),visible)+row)
+	}
+}

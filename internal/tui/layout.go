@@ -86,6 +86,7 @@ func scrollStart(selected, total, visible int) int {
 
 func (m *app) layout() layout {
 	g := geometry(m.width, m.height)
+	if m.dialog!=nil||m.commands!=nil {g.main+=g.sidebar+g.inspector;g.sidebar,g.inspector=0,0;return g}
 	if m.focusMode {
 		g.main += g.sidebar + g.inspector
 		g.sidebar, g.inspector = 0, 0
@@ -157,6 +158,8 @@ func (m *app) inspector(width int) []cell {
 func (m *app) mainRows(g layout) ([]cell, string) {
 	s := &m.s
 	title := tabs[s.tab]
+	if m.dialog!=nil{return m.dialogRows(g),"Confirm staged deletion"}
+	if m.commands!=nil{return m.paletteRows(g),"Command palette"}
 	if m.changePlan != nil {
 		rows := textCells(m.planLines(), g.main-4)
 		start := max(0, min(m.planOffset, max(0, len(rows)-(g.body-2))))
@@ -340,9 +343,11 @@ func (m *app) View() string {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
 		footer = " ↑↓ Scroll  b NFT check  r Refresh  Esc Back"
 	}
+	if m.dialog!=nil{footer=" Tab Choose  Enter Confirm  Esc Cancel";filter="REVIEW REQUIRED"}
+	if m.commands!=nil{footer=" Type to filter  ↑↓ Choose  Enter Open  Esc Close";filter="COMMAND PALETTE"}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
-	if m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
-		bottom = " " + m.focusLabel() + "  ·  Local only  ·  No automatic firewall changes"
+	if m.dialog==nil&&m.commands==nil&&m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
+		bottom = " " + m.focusLabel() + "  ·  Ctrl+K Commands  ·  Local only"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(bottom, w), "muted"))...), "\n")
 }
