@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
+	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"os"
 	"path/filepath"
 	"testing"
@@ -24,6 +26,13 @@ func TestCaptureReadme(t *testing.T) {
 	m := demoApp(132, 38)
 	m.noColor = false
 	m.theme = themeIndex("minimal")
+	// Richer, deterministic synthetic documentation fixture; never read host rules.
+	inv, err := firewall.ParseIPTables([]byte("*filter\n:INPUT DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n:FORWARD DROP [0:0]\n[12042:812800] -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n[512:38400] -A INPUT -i lo -j ACCEPT\n[210:16420] -A INPUT -s 192.0.2.0/24 -p tcp --dport 22 -j ACCEPT\n[8612:612000] -A INPUT -p tcp --dport 443 -j ACCEPT\n[1508:91200] -A INPUT -p tcp --dport 80 -j ACCEPT\n[81:6200] -A INPUT -p udp --dport 53 -j ACCEPT\n[18:900] -A INPUT -s 198.51.100.0/24 -p tcp --dport 5432 -j ACCEPT\n[105:7400] -A INPUT -p tcp --dport 23 -j DROP\n[0:0] -A INPUT -p tcp --dport 443 -j ACCEPT\n[392:21500] -A INPUT -j DROP\n[31:1800] -A OUTPUT -o lo -j ACCEPT\n[912:50000] -A OUTPUT -p udp --dport 53 -j ACCEPT\n[827:12000] -A OUTPUT -p tcp --dport 443 -j ACCEPT\nCOMMIT\n"), "ipv4", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv.Sources = []string{"SYNTHETIC DEMO"}
+	m.s.inv = inv
 	save := func(name string) {
 		t.Helper()
 		view := m.View()
@@ -36,12 +45,33 @@ func TestCaptureReadme(t *testing.T) {
 	}
 	save("overview")
 	m.setTab(1)
+	m.s.selected = 3
 	save("rules")
 	m.setTab(3)
 	m.focusMode = true
+	// Explicit synthetic measurements with idle periods and bursts, captured
+	// through the same bounded history and graph renderer as live traffic.
 	m.s.sampled = time.Unix(100, 0)
 	for i := 1; i <= 60; i++ {
-		m.sample(time.Unix(int64(100+i), 0))
+		rx := float64(90000 + (i*137919)%360000)
+		tx := float64(60000 + (i*72391)%220000)
+		if i%13 == 0 || i%13 == 1 {
+			rx += 2200000
+		}
+		if i%19 == 0 || i%19 == 1 {
+			tx += 1300000
+		}
+		if i >= 44 && i <= 47 {
+			rx += 900000
+		}
+		m.s.rates = []host.Rate{{Name: "demo0", RxBPS: rx, TxBPS: tx, RxPPS: rx / 12000, TxPPS: tx / 12000, Valid: true}}
+		m.s.history.record(m.s.rates)
+		for j := range m.s.host.Interfaces {
+			if m.s.host.Interfaces[j].Name == "demo0" {
+				m.s.host.Interfaces[j].RxBytes += uint64(rx / 8)
+				m.s.host.Interfaces[j].TxBytes += uint64(tx / 8)
+			}
+		}
 	}
 	save("traffic")
 	m.focusMode = false

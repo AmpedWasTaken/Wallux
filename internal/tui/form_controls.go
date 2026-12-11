@@ -11,8 +11,8 @@ import (
 // Short terminals keep the compact single-row controls.
 func (b *builder) controlRows(g layout) []formRow {
 	base := b.formRows()
-	width := max(8, g.main-6)
-	tall := g.body >= 27 && g.main >= 45
+	width := min(52, max(8, g.main-6))
+	tall := g.body >= 27 && g.main >= 45 && !b.advanced
 	out := make([]formRow, 0, len(base)*3)
 	for _, r := range base {
 		if r.id == noHover {
@@ -30,18 +30,25 @@ func (b *builder) controlRows(g layout) []formRow {
 		// actionable row has an explicit border and a stable hit target.
 		tone := r.cell.tone
 		borderTone := "muted"
-		if tone == "selected" || tone == "hover" {
-			borderTone = tone
+		if tone == "selected" {
+			borderTone = "brand"
+		} else if tone == "hover" {
+			borderTone = "hover"
 		}
 		n := min(width, max(8, lipgloss.Width(safe(label))+2))
 		if r.id >= 0 && r.id <= 4 || r.id == formInterface || r.id == formLocal || r.id == formPosition {
 			n = width
 		}
-		if tall {
+		boxed := tall && r.id != formMode && r.id != formPreset
+		if boxed {
 			out = append(out, formRow{r.id, cell{" ┌" + strings.Repeat("─", n) + "┐", borderTone}})
 		}
-		out = append(out, formRow{r.id, cell{prefix + "│" + fit(" "+label, n) + "│", tone}})
-		if tall {
+		left, right := "[", "]"
+		if boxed {
+			left, right = "│", "│"
+		}
+		out = append(out, formRow{r.id, cell{prefix + left + fit(" "+label, n) + right, tone}})
+		if boxed {
 			out = append(out, formRow{r.id, cell{" └" + strings.Repeat("─", n) + "┘", borderTone}})
 		}
 	}
@@ -60,7 +67,18 @@ func (b *builder) previewLines() []string {
 			lines = append(lines, "Add rule (append)")
 		}
 	}
-	lines = append(lines, d.summary(), "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
+	peerLabel, localLabel := "Source CIDR: ", "Destination CIDR: "
+	if direction(d.target) == "output" {
+		peerLabel, localLabel = localLabel, peerLabel
+	}
+	lines = append(lines, "Verdict: "+d.action, "Protocol: "+strings.ToUpper(d.protocol), "Destination port: "+d.port, peerLabel+d.peer)
+	if d.local != "" {
+		lines = append(lines, localLabel+d.local)
+	}
+	if d.iface != "" {
+		lines = append(lines, "Interface: "+d.iface)
+	}
+	lines = append(lines, "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
 	if err := d.validate(); err != nil {
 		lines = append(lines, "", "! "+err.Error())
 	} else {
@@ -80,5 +98,5 @@ func (m *app) formInspector(g layout) []cell {
 	if len(help)+len(preview)+1 > limit {
 		help = help[:min(len(help), max(1, limit/3))]
 	}
-	return append(append(help, cell{" " + strings.Repeat("─", max(1, g.inspector-5)), "border"}), preview...)
+	return append(append(preview, cell{" " + strings.Repeat("─", max(1, g.inspector-5)), "border"}), help...)
 }
