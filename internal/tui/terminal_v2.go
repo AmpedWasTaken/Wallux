@@ -1,0 +1,80 @@
+package tui
+
+import (
+ "strings"
+ "unicode"
+
+ tea "charm.land/bubbletea/v2"
+)
+
+// The renderer owns the declarative terminal state. Pointer events normalize
+// the four v2 event variants once, so existing controls share one hit-test path.
+type pointerAction uint8
+const (
+ pointerActionPress pointerAction=iota
+ pointerActionRelease
+ pointerActionMotion
+ pointerActionWheel
+)
+type pointerEvent struct {
+ X,Y int
+ Button tea.MouseButton
+ Action pointerAction
+}
+func normalizePointer(v tea.MouseMsg)pointerEvent{
+ m:=v.Mouse()
+ p:=pointerEvent{X:m.X,Y:m.Y,Button:m.Button}
+ switch v.(type){
+ case tea.MouseReleaseMsg:p.Action=pointerActionRelease
+ case tea.MouseMotionMsg:p.Action=pointerActionMotion
+ case tea.MouseWheelMsg:p.Action=pointerActionWheel
+ default:p.Action=pointerActionPress
+ }
+ return p
+}
+func(m *app) View()tea.View{
+ v:=tea.NewView(m.render())
+ v.AltScreen=true
+ v.MouseMode=tea.MouseModeAllMotion
+ v.ReportFocus=true
+ return v
+}
+
+// Paste is a data event, never a shortcut or command. Invalid pasted content
+// is rejected as a whole; no pasted text can confirm a live transaction.
+func(m *app) paste(text string){
+ m.clearPointer()
+ if len(text)>512{return}
+ for _,r:=range text{if unicode.IsControl(r)||unicode.In(r,unicode.Cf){return}}
+ if m.dialog!=nil||m.changePlan!=nil||m.help{return}
+ if m.commands!=nil{
+  if len([]rune(m.commands.query+text))<=80{m.commands.query+=text;m.commands.selected=0}
+  return
+ }
+ if b:=m.builder;b!=nil{
+  if b.menu!=nil{return}
+  var field *string
+  allowed:="0123456789abcdefABCDEF.:/"
+  switch b.step{
+  case 3:field=&b.draft.port;allowed="0123456789-"
+  case 4:field=&b.draft.peer
+  case formLocal:field=&b.draft.local
+  case formPosition:field=&b.draft.positionInput;allowed="0123456789"
+  default:return
+  }
+  for _,r:=range text{if !strings.ContainsRune(allowed,r){b.err="Invalid pasted characters";return}}
+  if len(*field)+len(text)>64{return}
+  c:=&b.input
+  if !c.active||c.field!=b.step{c.field,c.pos,c.active=b.step,len(*field),true}
+  c.pos=max(0,min(c.pos,len(*field)))
+  *field=(*field)[:c.pos]+text+(*field)[c.pos:]
+  c.pos+=len(text)
+  b.err=""
+  return
+ }
+ if m.s.search&&len([]rune(m.s.filter+text))<=128{
+  ref,ok:=m.cursorRef()
+  m.s.filter+=text
+  if m.s.tab==1{m.restoreCursor(ref,ok)}else{m.s.selected=0}
+ }
+}

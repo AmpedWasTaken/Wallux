@@ -1,0 +1,51 @@
+name: Migrate TUI v2 and regenerate captures
+on:
+  push:
+    branches: [feat/tui-v2]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Migrate and resolve pinned dependencies
+        run: |
+          if [ -f scripts/migrate-tui-v2.py ]; then
+            python3 scripts/migrate-tui-v2.py
+            rm scripts/migrate-tui-v2.py
+            go mod edit -go=1.26.0 -droprequire=github.com/charmbracelet/bubbletea -droprequire=github.com/charmbracelet/lipgloss
+            go get charm.land/bubbletea/v2@v2.2.0 charm.land/lipgloss/v2@v2.1.1
+            go mod tidy
+          fi
+          git ls-files -z '*.go' | xargs -0 gofmt -w
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "refactor: migrate terminal events, render contract and dependencies to v2"
+            git push origin HEAD:refs/heads/feat/tui-v2
+          fi
+      - run: |
+          go test ./...
+          go vet ./...
+          go build -o /tmp/wallux ./cmd/wallux
+      - run: |
+          python3 -m venv /tmp/wallux-capture-venv
+          . /tmp/wallux-capture-venv/bin/activate
+          pip install pyte==0.8.2 Pillow==11.3.0
+          if [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf ]; then
+            sudo apt-get update
+            sudo apt-get install -y fonts-dejavu-core
+          fi
+          sh scripts/capture-readme.sh
+      - run: |
+          git add docs/screenshots/*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: regenerate screenshots with v2 renderer"
+            git push origin HEAD:refs/heads/feat/tui-v2
+          fi
