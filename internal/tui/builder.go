@@ -12,7 +12,7 @@ import (
 
 // A draft is a declarative, local preview. It never executes firewall commands.
 type ruleDraft struct {
-	target firewall.Chain
+	target                       firewall.Chain
 	action, protocol, port, peer string
 }
 
@@ -67,76 +67,109 @@ func (d ruleDraft) summary() string {
 }
 
 type builder struct {
-	chains []firewall.Chain
+	chains               []firewall.Chain
 	target, step, offset int
-	draft ruleDraft
-	err string
+	draft                ruleDraft
+	err                  string
 }
 
 func newBuilder(inv firewall.Inventory, selected string) *builder {
-	b := &builder{chains: eligibleChains(inv), draft: ruleDraft{action:"DROP",protocol:"tcp"}}
+	b := &builder{chains: eligibleChains(inv), draft: ruleDraft{action: "DROP", protocol: "tcp"}}
 	for i, c := range b.chains {
-		if fmt.Sprintf("%s/%s/%s/%s",c.Backend,c.Family,c.Table,c.Name) == selected {
+		if fmt.Sprintf("%s/%s/%s/%s", c.Backend, c.Family, c.Table, c.Name) == selected {
 			b.target = i
 			break
 		}
 	}
-	if len(b.chains)>0 {
-		b.draft.target=b.chains[b.target]
+	if len(b.chains) > 0 {
+		b.draft.target = b.chains[b.target]
 	}
 	return b
 }
 
-var builderSteps = []string{"Target chain","Action","Protocol","Destination port","Peer CIDR","Review draft"}
+var builderSteps = []string{"Target chain", "Action", "Protocol", "Destination port", "Peer CIDR", "Review draft"}
 
 func (b *builder) key(v tea.KeyMsg) bool {
 	k := v.String()
-	if k=="esc" {return false}
-	if len(b.chains)==0 {return true}
-	b.err=""
-	if k=="shift+tab" && b.step>0 {
-		b.step--
-		b.offset=0
+	if k == "esc" {
+		return false
+	}
+	if len(b.chains) == 0 {
 		return true
 	}
-	if b.step==5 {
+	b.err = ""
+	if k == "shift+tab" && b.step > 0 {
+		b.step--
+		b.offset = 0
+		return true
+	}
+	if b.step == 5 {
 		switch k {
-		case "up","k": b.offset=max(0,b.offset-1)
-		case "down","j": b.offset++
-		case "enter": b.err="Preview only. No changes were applied."
+		case "up", "k":
+			b.offset = max(0, b.offset-1)
+		case "down", "j":
+			b.offset++
+		case "enter":
+			b.err = "Preview only. No changes were applied."
 		}
 		return true
 	}
 	switch k {
-	case "left","right","up","down":
-		if b.step==0 {
-			delta:=1
-			if k=="left"||k=="up" {delta=-1}
-			b.target=(b.target+delta+len(b.chains))%len(b.chains)
-			b.draft.target=b.chains[b.target]
-		} else if b.step==1 {
-			if b.draft.action=="DROP" {b.draft.action="ACCEPT"} else {b.draft.action="DROP"}
-		} else if b.step==2 {
-			if b.draft.protocol=="tcp" {b.draft.protocol="udp"} else {b.draft.protocol="tcp"}
+	case "left", "right", "up", "down":
+		if b.step == 0 {
+			delta := 1
+			if k == "left" || k == "up" {
+				delta = -1
+			}
+			b.target = (b.target + delta + len(b.chains)) % len(b.chains)
+			b.draft.target = b.chains[b.target]
+		} else if b.step == 1 {
+			if b.draft.action == "DROP" {
+				b.draft.action = "ACCEPT"
+			} else {
+				b.draft.action = "DROP"
+			}
+		} else if b.step == 2 {
+			if b.draft.protocol == "tcp" {
+				b.draft.protocol = "udp"
+			} else {
+				b.draft.protocol = "tcp"
+			}
 		}
-	case "enter","tab":
-		if b.step==3 {
-			p,e:=strconv.Atoi(b.draft.port)
-			if e!=nil||p<1||p>65535||strconv.Itoa(p)!=b.draft.port {b.err="Enter a valid numeric port.";return true}
+	case "enter", "tab":
+		if b.step == 3 {
+			p, e := strconv.Atoi(b.draft.port)
+			if e != nil || p < 1 || p > 65535 || strconv.Itoa(p) != b.draft.port {
+				b.err = "Enter a valid numeric port."
+				return true
+			}
 		}
-		if b.step==4 {
-			if err:=b.draft.validate();err!=nil {b.err=err.Error();return true}
+		if b.step == 4 {
+			if err := b.draft.validate(); err != nil {
+				b.err = err.Error()
+				return true
+			}
 		}
 		b.step++
-		b.offset=0
+		b.offset = 0
 	default:
 		var field *string
-		if b.step==3 {field=&b.draft.port}
-		if b.step==4 {field=&b.draft.peer}
-		if field!=nil {
-			if k=="backspace"&&len(*field)>0 {*field=(*field)[:len(*field)-1]} else if k=="ctrl+u" {*field=""} else if v.Type==tea.KeyRunes {
-				for _,r:=range v.Runes {
-					if strings.ContainsRune("0123456789abcdefABCDEF.:/",r)&&len(*field)<64 {*field+=string(r)}
+		if b.step == 3 {
+			field = &b.draft.port
+		}
+		if b.step == 4 {
+			field = &b.draft.peer
+		}
+		if field != nil {
+			if k == "backspace" && len(*field) > 0 {
+				*field = (*field)[:len(*field)-1]
+			} else if k == "ctrl+u" {
+				*field = ""
+			} else if v.Type == tea.KeyRunes {
+				for _, r := range v.Runes {
+					if strings.ContainsRune("0123456789abcdefABCDEF.:/", r) && len(*field) < 64 {
+						*field += string(r)
+					}
 				}
 			}
 		}
@@ -145,27 +178,31 @@ func (b *builder) key(v tea.KeyMsg) bool {
 }
 
 func (b *builder) lines() []string {
-	if len(b.chains)==0 {
-		return []string{"No supported target chain found.","","This version supports existing IPv4/IPv6 iptables filter INPUT and OUTPUT chains only.","Native nftables draft support is planned.","Esc returns to the explorer."}
+	if len(b.chains) == 0 {
+		return []string{"No supported target chain found.", "", "This version supports existing IPv4/IPv6 iptables filter INPUT and OUTPUT chains only.", "Native nftables draft support is planned.", "Esc returns to the explorer."}
 	}
-	d:=b.draft
-	rows:=[]string{fmt.Sprintf("STEP %d OF 6 · %s",b.step+1,builderSteps[b.step]),""}
+	d := b.draft
+	rows := []string{fmt.Sprintf("STEP %d OF 6 · %s", b.step+1, builderSteps[b.step]), ""}
 	switch b.step {
 	case 0:
-		rows=append(rows,fmt.Sprintf("‹ %s / %s / %s ›",d.target.Backend,d.target.Family,d.target.Name),"Use arrow keys to choose the existing chain.")
+		rows = append(rows, fmt.Sprintf("‹ %s / %s / %s ›", d.target.Backend, d.target.Family, d.target.Name), "Use arrow keys to choose the existing chain.")
 	case 1:
-		rows=append(rows,"‹ "+d.action+" ›","DROP discards matching traffic. ACCEPT permits matching traffic at this rule.")
+		rows = append(rows, "‹ "+d.action+" ›", "DROP discards matching traffic. ACCEPT permits matching traffic at this rule.")
 	case 2:
-		rows=append(rows,"‹ "+strings.ToUpper(d.protocol)+" ›","Choose the transport protocol.")
+		rows = append(rows, "‹ "+strings.ToUpper(d.protocol)+" ›", "Choose the transport protocol.")
 	case 3:
-		rows=append(rows,"Destination port: "+d.port+"▏","Enter one port, 1–65535.")
+		rows = append(rows, "Destination port: "+d.port+"▏", "Enter one port, 1–65535.")
 	case 4:
-		label:="Source CIDR"
-		if d.target.Name=="OUTPUT" {label="Destination CIDR"}
-		rows=append(rows,label+": "+d.peer+"▏","Enter an explicit network or single-host CIDR.")
+		label := "Source CIDR"
+		if d.target.Name == "OUTPUT" {
+			label = "Destination CIDR"
+		}
+		rows = append(rows, label+": "+d.peer+"▏", "Enter an explicit network or single-host CIDR.")
 	case 5:
-		rows=append(rows,"DRAFT ONLY — NOT APPLIED","",d.summary(),"Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name,"","Review rule ordering and existing management access.","An ACCEPT rule may broaden access; a DROP rule may interrupt legitimate connections.","No insertion position, effective reachability or rollback has been validated.","Use Shift+Tab to revise. Esc discards this draft.")
+		rows = append(rows, "DRAFT ONLY — NOT APPLIED", "", d.summary(), "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name, "", "Review rule ordering and existing management access.", "An ACCEPT rule may broaden access; a DROP rule may interrupt legitimate connections.", "No insertion position, effective reachability or rollback has been validated.", "Use Shift+Tab to revise. Esc discards this draft.")
 	}
-	if b.err!="" {rows=append(rows,"",b.err)}
+	if b.err != "" {
+		rows = append(rows, "", b.err)
+	}
 	return rows
 }
