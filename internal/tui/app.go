@@ -23,8 +23,8 @@ type app struct {
 	help            bool
 	noColor         bool
 	theme           int
-	commands *commandPalette
-	dialog *confirmation
+	commands        *commandPalette
+	dialog          *confirmation
 	focusMode       bool
 	trafficName     string
 	trafficPackets  bool
@@ -160,7 +160,17 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v tea.MouseMsg) {
-	if m.dialog!=nil||m.commands!=nil{g:=m.layout();if g.valid{if m.dialog!=nil{m.dialogMouse(v,g)}else{m.paletteMouse(v,g)}};return}
+	if m.dialog != nil || m.commands != nil {
+		g := m.layout()
+		if g.valid {
+			if m.dialog != nil {
+				m.dialogMouse(v, g)
+			} else {
+				m.paletteMouse(v, g)
+			}
+		}
+		return
+	}
 	if m.changePlan != nil {
 		if v.Button == tea.MouseButtonWheelUp {
 			m.planOffset = max(0, m.planOffset-3)
@@ -261,9 +271,17 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	if k == "ctrl+c" {
 		return tea.Quit
 	}
-	if m.dialog!=nil{m.dialogKey(v);return nil}
-	if m.commands!=nil{return m.paletteKey(v)}
-	if k=="ctrl+k"&&m.builder==nil&&!m.draftView&&m.changePlan==nil&&!m.help&&!s.search {m.commands=&commandPalette{};return nil}
+	if m.dialog != nil {
+		m.dialogKey(v)
+		return nil
+	}
+	if m.commands != nil {
+		return m.paletteKey(v)
+	}
+	if k == "ctrl+k" && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search {
+		m.commands = &commandPalette{}
+		return nil
+	}
 	if m.changePlan != nil {
 		return m.planKey(v)
 	}
