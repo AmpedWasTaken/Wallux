@@ -332,7 +332,9 @@ func (m *app) View() string {
 	}
 	if m.builder != nil {
 		footer = " Tab Fields  Space/F5 Select  F2 Mode  F3 Presets  Enter Next/Queue  Esc Cancel"
-		if m.builder.menu!=nil{footer=" ↑↓ Choose  Enter Confirm  Esc Cancel"}
+		if m.builder.menu != nil {
+			footer = " ↑↓ Choose  Enter Confirm  Esc Cancel"
+		}
 	}
 	if m.changePlan != nil {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"

@@ -24,9 +24,11 @@ func TestSmartFormMouse(t *testing.T) {
 		t.Fatal("click did not focus")
 	}
 	mouse(3, tea.MouseActionPress, tea.MouseButtonLeft)
-	if m.builder.menu==nil{t.Fatal("dropdown did not open")}
-	m.key(tea.KeyMsg{Type:tea.KeyDown})
-	m.key(tea.KeyMsg{Type:tea.KeyEnter})
+	if m.builder.menu == nil {
+		t.Fatal("dropdown did not open")
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyDown})
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
 	if m.builder.draft.action != "ACCEPT" {
 		t.Fatal("action did not change")
 	}
