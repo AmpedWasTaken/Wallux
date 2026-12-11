@@ -281,11 +281,17 @@ func RequestRecovery(id string, keep bool) error {
 	if err != nil {
 		return err
 	}
-	// Exclusive decision file: confirm and rollback cannot both win.
-	f, err := os.OpenFile(filepath.Join(dir, "decision"), os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0600)
+	return publishDecision(dir, keep)
+}
+
+// Publish a fully written decision atomically without replacing an earlier one.
+// The worker must never observe the temporary file or a partial keep decision.
+func publishDecision(dir string, keep bool) error {
+	f, err := os.CreateTemp(dir, ".decision-")
 	if err != nil {
 		return err
 	}
+	defer os.Remove(f.Name())
 	value := "rollback"
 	if keep {
 		value = "keep"
@@ -298,7 +304,18 @@ func RequestRecovery(id string, keep bool) error {
 		f.Close()
 		return err
 	}
-	return f.Close()
+	if err = f.Close(); err != nil {
+		return err
+	}
+	if err = os.Link(f.Name(), filepath.Join(dir, "decision")); err != nil {
+		return err
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return d.Sync()
 }
 
 func RunRecoveryWorker(id string) error {

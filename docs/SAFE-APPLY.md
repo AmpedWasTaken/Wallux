@@ -31,7 +31,7 @@ Incomplete inventory is rejected.
 Use `sudo wallux recovery list` and `sudo wallux recovery status ID` from another
 session. `keep ID` submits confirmation; `rollback ID` submits rollback while
 awaiting a decision. A submitted decision is not a successful outcome until the
-worker reports kept or rolled-back. Inspect the corresponding systemd unit if a
+worker reports kept or rolled-back. Decisions are published atomically and the first decision wins; partial confirmation files are never visible to the worker. Inspect the corresponding systemd unit if a
 worker fails. Do not remove recovery records or stop the service during a transaction.
 
 ## Limitations / release gates
@@ -46,4 +46,4 @@ worker fails. Do not remove recovery records or stop the service during a transa
   its unit, failure of systemd, host reboot, or storage/kernel failure is outside
   that guarantee. /run state is volatile and configuration persistence is absent.
 - Integration tests exercise actual add/check/verify/delete in a disposable network
-  namespace, including timeout, interrupted-state recovery and keep/rollback decisions. Full systemd service restart, SSH disconnect and power-loss tests on a real VM remain mandatory before production use.
+  namespace, including timeout, interrupted-state recovery, abrupt worker-process termination and restart, and keep/rollback decisions. Full systemd service restart, SSH disconnect and power-loss tests on a real VM remain mandatory before production use.
