@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -15,6 +16,9 @@ type ruleDraft struct {
 	target                       firewall.Chain
 	action, protocol, port, peer string
 	iface                        string
+	kind, raw                    string
+	existing                     changes.Reference
+	position                     int
 }
 
 // direction is based on the actual nftables hook, never the chain name.
@@ -77,6 +81,12 @@ func (d ruleDraft) validate() error {
 }
 
 func (d ruleDraft) summary() string {
+	if d.kind == "delete" {
+		return fmt.Sprintf("DELETE #%d · %s", d.existing.Position, d.raw)
+	}
+	if d.kind == "move" {
+		return fmt.Sprintf("MOVE #%d → %d", d.existing.Position, d.position)
+	}
 	label := "Inbound from"
 	if direction(d.target) == "output" {
 		label = "Outbound to"
@@ -84,6 +94,9 @@ func (d ruleDraft) summary() string {
 	result := fmt.Sprintf("%s · %s %s · %s/%s", d.action, label, d.peer, d.port, strings.ToUpper(d.protocol))
 	if d.iface != "" {
 		result += " · interface " + d.iface
+	}
+	if d.kind == "replace" {
+		result = fmt.Sprintf("EDIT #%d · %s", d.existing.Position, result)
 	}
 	return result
 }
@@ -98,6 +111,7 @@ type builder struct {
 	advanced             bool
 	interfaces           []string
 	hover                int
+	sourceBaseline       string
 }
 
 func newBuilder(inv firewall.Inventory, selected string) *builder {

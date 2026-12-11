@@ -2,15 +2,20 @@ package tui
 
 import (
 	"fmt"
-	"strconv"
+	"strings"
 
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 func (m *app) openPlan() {
-	ops := make([]changes.Operation, 0, len(m.drafts))
+	if !m.queueCurrent() {
+		return
+	}
 	for _, d := range m.drafts {
+		if d.kind == "delete" || d.kind == "move" {
+			continue
+		}
 		if err := d.validate(); err != nil {
 			m.draftNotice = err.Error()
 			return
@@ -19,9 +24,8 @@ func (m *app) openPlan() {
 			m.draftNotice = "Draft interface unavailable."
 			return
 		}
-		port, _ := strconv.Atoi(d.port)
-		ops = append(ops, changes.Operation{Kind: "add", Target: changes.ChainTarget(d.target), Spec: changes.Spec{Action: d.action, Protocol: d.protocol, Port: port, Peer: d.peer, Interface: d.iface}})
 	}
+	ops := m.operations()
 	p, err := changes.Build(m.s.inv, ops)
 	if err != nil {
 		m.draftNotice = err.Error()
@@ -55,6 +59,9 @@ func (m *app) planLines() []string {
 	}
 	for _, warning := range p.Warnings {
 		out = append(out, "! "+warning)
+	}
+	for _, op := range p.Operations {
+		out = append(out, fmt.Sprintf(" %s · %s · original #%d · position %d", strings.ToUpper(op.Kind), op.Target, op.Existing.Position, op.Position))
 	}
 	for _, c := range p.Chains {
 		out = append(out, "", c.Target.String()+" · policy "+c.Policy, "BEFORE")

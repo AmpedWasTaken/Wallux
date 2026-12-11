@@ -31,6 +31,7 @@ type app struct {
 	draftView       bool
 	draftIndex      int
 	draftNotice     string
+	draftBaseline   string
 	changePlan      *changes.Plan
 	planOffset      int
 	planChecking    bool
@@ -210,6 +211,10 @@ func (m *app) mouse(v tea.MouseMsg) {
 	if !g.valid {
 		return
 	}
+	if m.s.tab == 1 && !m.s.chainPicker && !m.s.detail && v.Y == m.height-2 {
+		m.ruleFooterClick(v.X)
+		return
+	}
 	if g.sidebar > 0 && v.X < g.sidebar && v.Y >= 4 && v.Y < 4+len(tabs) {
 		m.setTab(v.Y - 4)
 		return
@@ -224,6 +229,10 @@ func (m *app) mouse(v tea.MouseMsg) {
 		return
 	}
 	if m.s.detail || v.X < g.sidebar || v.X >= g.sidebar+g.main {
+		return
+	}
+	if m.tableActive() {
+		m.tableClick(v, g)
 		return
 	}
 	rows := m.s.rows()
@@ -326,6 +335,16 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		} else {
 			s.selected = max(0, len(s.rows())-1)
 		}
+	case "e":
+		m.selectedRuleAction("replace")
+	case "d":
+		m.selectedRuleAction("copy")
+	case "x":
+		m.selectedRuleAction("delete")
+	case "K":
+		m.selectedRuleAction("up")
+	case "J":
+		m.selectedRuleAction("down")
 	case "n":
 		if s.tab == 1 {
 			m.builder = newBuilder(s.inv, s.chain)
