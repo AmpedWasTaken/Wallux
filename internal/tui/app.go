@@ -17,19 +17,19 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
-	ctx           context.Context
-	s             state
-	width, height int
-	help          bool
-	noColor       bool
-	builder       *builder
-	drafts        []ruleDraft
-	draftView     bool
-	draftIndex    int
-	draftNotice   string
-	changePlan    *changes.Plan
-	planOffset    int
-	planChecking bool
+	ctx             context.Context
+	s               state
+	width, height   int
+	help            bool
+	noColor         bool
+	builder         *builder
+	drafts          []ruleDraft
+	draftView       bool
+	draftIndex      int
+	draftNotice     string
+	changePlan      *changes.Plan
+	planOffset      int
+	planChecking    bool
 	planCheckResult string
 }
 
@@ -121,9 +121,9 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case collected:
 		m.applyCollection(v.result)
 	case checkedPlan:
-		if m.changePlan==v.plan {
-			m.planChecking=false
-			m.planCheckResult=v.message
+		if m.changePlan == v.plan {
+			m.planChecking = false
+			m.planCheckResult = v.message
 		}
 	case tick:
 		m.sample(time.Now())

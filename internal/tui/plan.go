@@ -29,8 +29,8 @@ func (m *app) openPlan() {
 	}
 	m.changePlan = &p
 	m.planOffset = 0
-	m.planChecking=false
-	m.planCheckResult=""
+	m.planChecking = false
+	m.planCheckResult = ""
 }
 
 func (m *app) planLines() []string {
@@ -39,8 +39,12 @@ func (m *app) planLines() []string {
 		return nil
 	}
 	out := []string{"PREVIEW ONLY — NOT APPLIED"}
-	if m.planChecking {out=append(out,"Backend check in progress…")}
-	if m.planCheckResult!="" {out=append(out,m.planCheckResult)}
+	if m.planChecking {
+		out = append(out, "Backend check in progress…")
+	}
+	if m.planCheckResult != "" {
+		out = append(out, m.planCheckResult)
+	}
 	if err := p.Check(m.s.inv); err != nil {
 		out = append(out, "STALE: "+err.Error())
 	} else {
@@ -87,17 +91,19 @@ func (m *app) planKey(v tea.KeyMsg) tea.Cmd {
 		m.planOffset = 1 << 30
 	case "b":
 		if !m.planChecking && !m.s.demo && !m.s.loading {
-			m.planChecking=true
-			m.planCheckResult=""
-			plan,ctx:=m.changePlan,m.ctx
+			m.planChecking = true
+			m.planCheckResult = ""
+			plan, ctx := m.changePlan, m.ctx
 			return func() tea.Msg {
-				message:="Native nftables backend check passed (no changes applied)."
-				if err:=changes.CheckNFT(ctx,*plan);err!=nil {message="Backend check unavailable or failed: "+err.Error()}
-				return checkedPlan{plan,message}
+				message := "Native nftables backend check passed (no changes applied)."
+				if err := changes.CheckNFT(ctx, *plan); err != nil {
+					message = "Backend check unavailable or failed: " + err.Error()
+				}
+				return checkedPlan{plan, message}
 			}
 		}
 	case "r":
-		m.planCheckResult=""
+		m.planCheckResult = ""
 		if !m.s.loading {
 			m.s.loading = true
 			return m.collectCmd()
@@ -106,4 +112,7 @@ func (m *app) planKey(v tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-type checkedPlan struct {plan *changes.Plan; message string}
+type checkedPlan struct {
+	plan    *changes.Plan
+	message string
+}
