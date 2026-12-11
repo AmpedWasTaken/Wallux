@@ -217,7 +217,9 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v pointerEvent) {
-	if m.modalPointer(v){return}
+	if m.modalPointer(v) {
+		return
+	}
 	if m.tablePointer(v) {
 		return
 	}

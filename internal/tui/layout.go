@@ -122,7 +122,9 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 			r = rows[i]
 		}
 		content := m.paint(fit(r.text, inner-1), r.tone)
-		if m.tableActive()&&m.builder==nil&&m.commands==nil&&m.dialog==nil&&!m.draftView&&m.changePlan==nil&&i>=m.tableHeaderRows(m.layout())&&(strings.HasPrefix(title,"Rules ·")||strings.HasPrefix(title,"Local services ·")){content=m.paintSearch(fit(r.text,inner-1),r.tone)}
+		if m.tableActive() && m.builder == nil && m.commands == nil && m.dialog == nil && !m.draftView && m.changePlan == nil && i >= m.tableHeaderRows(m.layout()) && (strings.HasPrefix(title, "Rules ·") || strings.HasPrefix(title, "Local services ·")) {
+			content = m.paintSearch(fit(r.text, inner-1), r.tone)
+		}
 		if m.plainTable() && m.s.tab == 1 && strings.HasPrefix(title, "Rules ·") && m.tableHeaderRows(m.layout()) == 5 && i < 3 {
 			content = m.toolbarLine(m.layout(), i)
 		}
@@ -193,7 +195,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	if m.changePlan != nil {
 		rows := textCells(m.planLines(), g.main-4)
 		start := max(0, min(m.planOffset, max(0, len(rows)-(g.body-2))))
-				return rows[start:], "CHANGE PREVIEW"
+		return rows[start:], "CHANGE PREVIEW"
 	}
 	if m.builder != nil {
 		return m.smartRows(g), m.builderTitle()

@@ -33,8 +33,8 @@ func (m *app) paint(v, tone string) string {
 	if m.noColor {
 		return v
 	}
-	match:=strings.HasSuffix(tone,"+match")
-	tone=strings.TrimSuffix(tone,"+match")
+	match := strings.HasSuffix(tone, "+match")
+	tone = strings.TrimSuffix(tone, "+match")
 	p := palettes[m.theme%len(palettes)]
 	style := lipgloss.NewStyle()
 	if p.name == "transparent" {
@@ -60,8 +60,10 @@ func (m *app) paint(v, tone string) string {
 		case "warning", "error", "success":
 			style = style.Bold(true)
 		}
-		if match{style=style.Bold(true).Underline(true)}
-	return style.Render(v)
+		if match {
+			style = style.Bold(true).Underline(true)
+		}
+		return style.Render(v)
 	}
 	if p.name == "mono" {
 		switch tone {
@@ -82,8 +84,10 @@ func (m *app) paint(v, tone string) string {
 		case "muted", "border", "tx", "caption":
 			style = style.Faint(true)
 		}
-		if match{style=style.Bold(true).Underline(true)}
-	return style.Render(v)
+		if match {
+			style = style.Bold(true).Underline(true)
+		}
+		return style.Render(v)
 	}
 	style = style.Foreground(lipgloss.Color(p.text)).Background(lipgloss.Color(p.background))
 	switch tone {
@@ -118,23 +122,30 @@ func (m *app) paint(v, tone string) string {
 	case "surface":
 		style = style.Background(lipgloss.Color(p.surface))
 	}
-	if match{style=style.Bold(true).Underline(true)}
+	if match {
+		style = style.Bold(true).Underline(true)
+	}
 	return style.Render(v)
 }
 
-func(m *app) paintSearch(value,tone string)string{
- q:=[]rune(m.s.filter)
- if len(q)==0||m.noColor{return m.paint(value,tone)}
- r:=[]rune(value)
- var out strings.Builder
- start:=0
- for i:=0;i+len(q)<=len(r);{
-  if strings.EqualFold(string(r[i:i+len(q)]),string(q)){
-   out.WriteString(m.paint(string(r[start:i]),tone))
-   out.WriteString(m.paint(string(r[i:i+len(q)]),tone+"+match"))
-   i+=len(q);start=i
-  }else{i++}
- }
- out.WriteString(m.paint(string(r[start:]),tone))
- return out.String()
+func (m *app) paintSearch(value, tone string) string {
+	q := []rune(m.s.filter)
+	if len(q) == 0 || m.noColor {
+		return m.paint(value, tone)
+	}
+	r := []rune(value)
+	var out strings.Builder
+	start := 0
+	for i := 0; i+len(q) <= len(r); {
+		if strings.EqualFold(string(r[i:i+len(q)]), string(q)) {
+			out.WriteString(m.paint(string(r[start:i]), tone))
+			out.WriteString(m.paint(string(r[i:i+len(q)]), tone+"+match"))
+			i += len(q)
+			start = i
+		} else {
+			i++
+		}
+	}
+	out.WriteString(m.paint(string(r[start:]), tone))
+	return out.String()
 }

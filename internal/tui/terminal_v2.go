@@ -1,10 +1,10 @@
 package tui
 
 import (
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	"strings"
 	"unicode"
-"charm.land/lipgloss/v2"
-"github.com/charmbracelet/x/ansi"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -124,34 +124,52 @@ func (m *app) paste(text string) {
 
 // The virtual caret is placed by the same layout as the field. Turn it into
 // a terminal cursor only when the expected input line is actually visible.
-func(m *app) nativeCursor(v *tea.View){
- if m.dialog!=nil||m.changePlan!=nil||m.help{return}
- lines:=strings.Split(v.Content,"\n")
- row:=-1
- switch{
- case m.commands!=nil:
-  if p,ok:=m.modal();ok{row=p.y+1}
- case m.builder!=nil&&m.builder.menu==nil:
-  b:=m.builder
-  if b.step!=3&&b.step!=4&&b.step!=formLocal&&b.step!=formPosition{return}
-  // Only inspect the main form rows, not text in the inspector.
-  g:=m.layout()
-  for i:=4;i<min(len(lines),4+g.body-2);i++{
-   if strings.Contains(ansi.Strip(lines[i]),"▏"){row=i;break}
-  }
- case m.s.search:row=2
- }
- if row<0||row>=len(lines){return}
- plain:=ansi.Strip(lines[row])
- at:=strings.LastIndex(plain,"▏")
- if at<0{return}
- x:=lipgloss.Width(plain[:at])
- if x>=m.width{return}
- v.Cursor=tea.NewCursor(x,row)
- v.Cursor.Blink=false
- // Preserve the deterministic virtual caret for documentation captures,
- // but do not draw a second caret in the actual terminal frame.
- index:=strings.LastIndex(lines[row],"▏")
- if index>=0{lines[row]=lines[row][:index]+" "+lines[row][index+len("▏"):]}
- v.Content=strings.Join(lines,"\n")
+func (m *app) nativeCursor(v *tea.View) {
+	if m.dialog != nil || m.changePlan != nil || m.help {
+		return
+	}
+	lines := strings.Split(v.Content, "\n")
+	row := -1
+	switch {
+	case m.commands != nil:
+		if p, ok := m.modal(); ok {
+			row = p.y + 1
+		}
+	case m.builder != nil && m.builder.menu == nil:
+		b := m.builder
+		if b.step != 3 && b.step != 4 && b.step != formLocal && b.step != formPosition {
+			return
+		}
+		// Only inspect the main form rows, not text in the inspector.
+		g := m.layout()
+		for i := 4; i < min(len(lines), 4+g.body-2); i++ {
+			if strings.Contains(ansi.Strip(lines[i]), "▏") {
+				row = i
+				break
+			}
+		}
+	case m.s.search:
+		row = 2
+	}
+	if row < 0 || row >= len(lines) {
+		return
+	}
+	plain := ansi.Strip(lines[row])
+	at := strings.LastIndex(plain, "▏")
+	if at < 0 {
+		return
+	}
+	x := lipgloss.Width(plain[:at])
+	if x >= m.width {
+		return
+	}
+	v.Cursor = tea.NewCursor(x, row)
+	v.Cursor.Blink = false
+	// Preserve the deterministic virtual caret for documentation captures,
+	// but do not draw a second caret in the actual terminal frame.
+	index := strings.LastIndex(lines[row], "▏")
+	if index >= 0 {
+		lines[row] = lines[row][:index] + " " + lines[row][index+len("▏"):]
+	}
+	v.Content = strings.Join(lines, "\n")
 }

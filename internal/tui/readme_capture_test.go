@@ -1,13 +1,13 @@
 package tui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
- tea "charm.land/bubbletea/v2"
 
 	"charm.land/lipgloss/v2"
 )
@@ -89,10 +89,10 @@ func TestCaptureReadme(t *testing.T) {
 	m.builder.draft.peer = "192.0.2.0/24"
 	m.builder.step = 3
 	save("builder")
-	m.builder.step=1
+	m.builder.step = 1
 	m.builder.openSelect()
 	save("dropdown")
-	m.builder=nil
-	m.Update(tea.KeyPressMsg{Code:'k',Mod:tea.ModCtrl})
+	m.builder = nil
+	m.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
 	save("palette")
 }
