@@ -11,7 +11,7 @@ import (
 // Short terminals keep the compact single-row controls.
 func (b *builder) controlRows(g layout) []formRow {
 	base := b.formRows()
-	width := min(52,max(8, g.main-6))
+	width := min(52, max(8, g.main-6))
 	tall := g.body >= 27 && g.main >= 45 && !b.advanced
 	out := make([]formRow, 0, len(base)*3)
 	for _, r := range base {
@@ -37,7 +37,7 @@ func (b *builder) controlRows(g layout) []formRow {
 		if r.id >= 0 && r.id <= 4 || r.id == formInterface || r.id == formLocal || r.id == formPosition {
 			n = width
 		}
-		boxed:=tall && r.id!=formMode && r.id!=formPreset
+		boxed := tall && r.id != formMode && r.id != formPreset
 		if boxed {
 			out = append(out, formRow{r.id, cell{" ┌" + strings.Repeat("─", n) + "┐", borderTone}})
 		}
@@ -62,9 +62,13 @@ func (b *builder) previewLines() []string {
 		}
 	}
 	lines = append(lines, "Verdict: "+d.action, "Protocol: "+strings.ToUpper(d.protocol), "Destination port: "+d.port, "Peer: "+d.peer)
-	if d.local!=""{lines=append(lines,"Local: "+d.local)}
-	if d.iface!=""{lines=append(lines,"Interface: "+d.iface)}
-	lines=append(lines,"Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
+	if d.local != "" {
+		lines = append(lines, "Local: "+d.local)
+	}
+	if d.iface != "" {
+		lines = append(lines, "Interface: "+d.iface)
+	}
+	lines = append(lines, "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
 	if err := d.validate(); err != nil {
 		lines = append(lines, "", "! "+err.Error())
 	} else {

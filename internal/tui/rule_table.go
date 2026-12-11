@@ -199,7 +199,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 	return out, fmt.Sprintf("%s · %d records · %s", title, len(rows), order)
 }
 
-func compactMatches(details []string)string{
- repl:=strings.NewReplacer("Protocol: ","","Destination port: ","dport ","Source port: ","sport ","Source: ","src ","Destination: ","dst ","Incoming interface: ","iif ","Outgoing interface: ","oif ","Connection state: ","ct ","Packet match expression; inspect original JSON for operands.","match (see raw)","Counts matching packets and bytes.","counter")
- return repl.Replace(strings.Join(details," · "))
+func compactMatches(details []string) string {
+	repl := strings.NewReplacer("Protocol: ", "", "Destination port: ", "dport ", "Source port: ", "sport ", "Source: ", "src ", "Destination: ", "dst ", "Incoming interface: ", "iif ", "Outgoing interface: ", "oif ", "Connection state: ", "ct ", "Packet match expression; inspect original JSON for operands.", "match (see raw)", "Counts matching packets and bytes.", "counter")
+	return repl.Replace(strings.Join(details, " · "))
 }

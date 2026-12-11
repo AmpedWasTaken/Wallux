@@ -60,8 +60,8 @@ func wrapPanel(lines []string, width int) []string {
 	width = max(1, width)
 	var out []string
 	for _, line := range lines {
-		if lipgloss.Width(safe(line))>width && !strings.HasPrefix(line,"Raw rule:") {
-			out=append(out,wrapWords(safe(line),width)...)
+		if lipgloss.Width(safe(line)) > width && !strings.HasPrefix(line, "Raw rule:") {
+			out = append(out, wrapWords(safe(line), width)...)
 			continue
 		}
 		var b strings.Builder
@@ -99,7 +99,11 @@ func (m *app) layout() layout {
 		g.main += g.sidebar + g.inspector
 		g.sidebar, g.inspector = 0, 0
 	}
-	if m.builder!=nil && g.inspector>0 && m.width>=120 {extra:=min(10,max(0,g.main-60));g.inspector+=extra;g.main-=extra}
+	if m.builder != nil && g.inspector > 0 && m.width >= 120 {
+		extra := min(10, max(0, g.main-60))
+		g.inspector += extra
+		g.main -= extra
+	}
 	if m.builder == nil && !m.draftView && m.changePlan == nil && (m.s.tab == 0 || m.s.tab == 3) {
 		g.main += g.inspector
 		g.inspector = 0
@@ -138,7 +142,9 @@ func (m *app) nav() []cell {
 
 func (m *app) inspector(width int) []cell {
 	lines := m.s.detailLines()
-	if m.s.tab==1&&!m.s.chainPicker&&len(lines)>0{lines=m.s.ruleSummary()}
+	if m.s.tab == 1 && !m.s.chainPicker && len(lines) > 0 {
+		lines = m.s.ruleSummary()
+	}
 	if len(lines) == 0 {
 		switch m.s.tab {
 		case 0:
@@ -397,33 +403,61 @@ func (m *app) View() string {
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(bottom, w), "muted"))...), "\n")
 }
 
-func wrapWords(line string,width int)[]string{
- var out []string
- current:=""
- for _,word:=range strings.Fields(line){
-  if current!=""&&lipgloss.Width(current+" "+word)>width{out=append(out,current);current=""}
-  if lipgloss.Width(word)>width{
-   if current!=""{out=append(out,current);current=""}
-   for _,r:=range word{
-    if lipgloss.Width(current+string(r))>width&&current!=""{out=append(out,current);current=""}
-    if lipgloss.Width(string(r))>width{r='?'}
-    current+=string(r)
-   }
-  }else if current==""{current=word}else{current+=" "+word}
- }
- if current!=""||len(out)==0{out=append(out,current)}
- return out
+func wrapWords(line string, width int) []string {
+	var out []string
+	current := ""
+	for _, word := range strings.Fields(line) {
+		if current != "" && lipgloss.Width(current+" "+word) > width {
+			out = append(out, current)
+			current = ""
+		}
+		if lipgloss.Width(word) > width {
+			if current != "" {
+				out = append(out, current)
+				current = ""
+			}
+			for _, r := range word {
+				if lipgloss.Width(current+string(r)) > width && current != "" {
+					out = append(out, current)
+					current = ""
+				}
+				if lipgloss.Width(string(r)) > width {
+					r = '?'
+				}
+				current += string(r)
+			}
+		} else if current == "" {
+			current = word
+		} else {
+			current += " " + word
+		}
+	}
+	if current != "" || len(out) == 0 {
+		out = append(out, current)
+	}
+	return out
 }
-func(s *state) ruleSummary()[]string{
- rules:=s.visibleRules()
- if s.selected<0||s.selected>=len(rules){return nil}
- r:=rules[s.selected];e:=firewall.Explain(r)
- lines:=[]string{fmt.Sprintf("RULE #%d · %s",r.Position,e.Action),r.Family+" / "+r.Table+" / "+r.Chain,"","MATCH"}
- lines=append(lines,e.Details...)
- if len(e.Details)==0{lines=append(lines,"No interpreted match")}
- lines=append(lines,"","VERDICT",e.Meaning(),"","OWNERSHIP",e.Owner)
- if e.Owner!="Unknown"{lines=append(lines,e.OwnerEvidence)}
- if r.Packets!=nil{lines=append(lines,"",fmt.Sprintf("Packets  %d",*r.Packets))}
- if r.Bytes!=nil{lines=append(lines,fmt.Sprintf("Bytes    %d",*r.Bytes))}
- return append(lines,"","Enter · full rule and raw syntax")
+func (s *state) ruleSummary() []string {
+	rules := s.visibleRules()
+	if s.selected < 0 || s.selected >= len(rules) {
+		return nil
+	}
+	r := rules[s.selected]
+	e := firewall.Explain(r)
+	lines := []string{fmt.Sprintf("RULE #%d · %s", r.Position, e.Action), r.Family + " / " + r.Table + " / " + r.Chain, "", "MATCH"}
+	lines = append(lines, e.Details...)
+	if len(e.Details) == 0 {
+		lines = append(lines, "No interpreted match")
+	}
+	lines = append(lines, "", "VERDICT", e.Meaning(), "", "OWNERSHIP", e.Owner)
+	if e.Owner != "Unknown" {
+		lines = append(lines, e.OwnerEvidence)
+	}
+	if r.Packets != nil {
+		lines = append(lines, "", fmt.Sprintf("Packets  %d", *r.Packets))
+	}
+	if r.Bytes != nil {
+		lines = append(lines, fmt.Sprintf("Bytes    %d", *r.Bytes))
+	}
+	return append(lines, "", "Enter · full rule and raw syntax")
 }

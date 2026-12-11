@@ -236,11 +236,16 @@ func (m *app) trafficRows(g layout) []cell {
 	return rows
 }
 
-func readableBytes(n uint64)string{
- v:=float64(n)
- for _,unit:=range []string{"B","KiB","MiB","GiB","TiB","PiB"}{
-  if v<1024||unit=="PiB"{if unit=="B"{return fmt.Sprintf("%d B",n)};return fmt.Sprintf("%.2f %s",v,unit)}
-  v/=1024
- }
- return fmt.Sprint(n)
+func readableBytes(n uint64) string {
+	v := float64(n)
+	for _, unit := range []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"} {
+		if v < 1024 || unit == "PiB" {
+			if unit == "B" {
+				return fmt.Sprintf("%d B", n)
+			}
+			return fmt.Sprintf("%.2f %s", v, unit)
+		}
+		v /= 1024
+	}
+	return fmt.Sprint(n)
 }
