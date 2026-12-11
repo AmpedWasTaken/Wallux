@@ -117,7 +117,7 @@ func mirroredCells(points []trafficPoint, width, halfHeight int, scale float64, 
 	out = append(out, cell{" " + fit("0", axis) + "┼" + strings.Repeat("─", w), "muted"})
 	appendWave(tx, true, "tx")
 	out = append(out, cell{" TRANSMIT / TX", "brand"})
-	label := historyLabel(points,min(historyLimit,w*2),packets)
+	label := historyLabel(points, min(historyLimit, w*2), packets)
 	out = append(out, cell{label, "muted"})
 	return out
 }
