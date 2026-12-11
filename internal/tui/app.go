@@ -235,6 +235,7 @@ func (m *app) mouse(v pointerEvent) {
 	if m.modalPointer(v) {
 		return
 	}
+	if m.tooltipPointer(v){return}
 	if m.paneMouse(v){return}
 	if m.tablePointer(v) {
 		return
@@ -289,8 +290,9 @@ func (m *app) mouse(v pointerEvent) {
 	if m.help || m.s.search {
 		return
 	}
-	if !m.s.detail && v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.Y == m.height-1 && v.X >= len(m.paneStatus())+3 && v.X < len(m.paneStatus())+3+len(m.focusLabel()) && m.layout().valid {
+	if !m.s.detail && v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.Y == m.height-1 && v.X >= 1 && v.X < 1+len(m.focusLabel()) && m.layout().valid {
 		m.focusMode = !m.focusMode
+		m.paneFocus=m.activePane()
 		return
 	}
 	if v.Button == tea.MouseWheelUp {

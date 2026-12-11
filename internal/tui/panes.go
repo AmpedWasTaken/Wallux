@@ -116,8 +116,8 @@ var buttonHelp=map[string]string{
  "x":"Review staged deletion · x", "K":"Stage move up · K", "J":"Stage move down · J",
  "w":"Open change queue · w","p":"Choose service preset · p",
 }
-func(m *app) tooltip(frame string)string{
- if !m.workspaceActive()||!m.layout().valid{return frame}
+func(m *app) hintLayer()*lipgloss.Layer{
+ if !m.workspaceActive()||!m.layout().valid{return nil}
  msg:=buttonHelp[m.pointer.hoverButton]
  if msg!=""&&m.buttonDisabled(m.pointer.hoverButton){msg="Unavailable: select a rule or wait for refresh"}
  if msg==""&&m.paneHint{
@@ -127,11 +127,26 @@ func(m *app) tooltip(frame string)string{
   default:msg="F7 Switch pane · Ctrl+K Commands · ? Shortcuts"
   }
  }
- if msg==""{return frame}
+ if msg==""{return nil}
  w:=min(m.width-2,max(24,lipgloss.Width(msg)+4))
  // Place tips above the footer, away from the toolbar click targets.
  content:=strings.Join(m.panel("Hint",[]cell{{" "+msg,"info"}},w,3),"\n")
- layer:=lipgloss.NewLayer(content).ID("hint").X(max(0,(m.width-w)/2)).Y(m.height-5).Z(5)
- return lipgloss.NewCompositor(lipgloss.NewLayer(frame).ID("workbench"),layer).Render()
+ return lipgloss.NewLayer(content).ID("hint").X(max(0,(m.width-w)/2)).Y(m.height-5).Z(5)
 }
 func(m *app) paneStatus()string{return fmt.Sprintf(" F7 Pane: %s · F1 Hint",m.paneLabel())}
+
+func(m *app) tooltip(frame string)string{
+ layer:=m.hintLayer()
+ if layer==nil{return frame}
+ return lipgloss.NewCompositor(lipgloss.NewLayer(frame).ID("workbench"),layer).Render()
+}
+func(m *app) tooltipPointer(v pointerEvent)bool{
+ if v.Action!=pointerActionPress&&v.Action!=pointerActionRelease{return false}
+ layer:=m.hintLayer()
+ if layer==nil{return false}
+ if lipgloss.NewCompositor(layer).Hit(v.X,v.Y).ID()!="hint"{return false}
+ // A visible overlay may obscure a row: dismiss it without selecting
+ // or activating whatever happens to be underneath.
+ m.clearPointer()
+ return true
+}

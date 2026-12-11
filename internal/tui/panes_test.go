@@ -24,7 +24,11 @@ func TestPaneFocusIsolation(t *testing.T){
  if got,ok:=m.cursorRef();!ok||got!=ref{t.Fatal("rule cursor changed")}
  m.key(tea.KeyPressMsg{Code:tea.KeyF1})
  if v:=m.render();!strings.Contains(v,"Hint")||lipgloss.Width(v)>132||lipgloss.Height(v)!=38{t.Fatal("tooltip layout")}
- m.Update(tea.WindowSizeMsg{Width:60,Height:18})
+ layer:=m.hintLayer()
+	if layer==nil{t.Fatal("missing hint layer")}
+	m.mouse(pointerEvent{X:layer.GetX()+2,Y:layer.GetY()+1,Action:pointerActionPress,Button:tea.MouseLeft})
+	if m.paneHint||m.activePane()!=paneInspector{t.Fatal("hint click leaked")}
+	m.Update(tea.WindowSizeMsg{Width:60,Height:18})
  if m.activePane()!=paneMain{t.Fatal("hidden pane retained focus")}
 }
 func TestAsyncRecoveryMessages(t *testing.T){

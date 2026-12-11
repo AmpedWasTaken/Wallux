@@ -409,7 +409,7 @@ func (m *app) renderBase() string {
 	}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
-		bottom = m.paneStatus()+" · "+m.focusLabel()+" · Ctrl+K Commands · F6 Save settings"
+		bottom = " "+m.focusLabel()+" ·"+m.paneStatus()+" · Ctrl+K Commands · F6 Save settings"
 		if m.activePane()==paneNav{footer=" ↑↓ Choose view  Enter Open  F7 Next pane  Esc Workspace"}
 		if m.activePane()==paneInspector{footer=" ↑↓ Scroll  PgUp/PgDn  Enter Full details  F7 Next pane  Esc Workspace"}
 		if s.tab == 1 {
