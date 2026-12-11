@@ -18,6 +18,8 @@ type tick time.Time
 
 type app struct {
 	ctx                        context.Context
+	pointer                    pointerState
+	marks                      map[ruleRef]bool
 	s                          state
 	width, height              int
 	help                       bool
@@ -63,7 +65,7 @@ func run(ctx context.Context, demo, managed bool) error {
 	if theme := os.Getenv("WALLUX_THEME"); theme != "" {
 		m.theme = themeIndex(theme)
 	}
-	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
+	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseAllMotion(), tea.WithReportFocus()).Run()
 	return err
 }
 
@@ -79,6 +81,7 @@ func nextTick() tea.Cmd {
 func (m *app) Init() tea.Cmd { return tea.Batch(m.collectCmd(), nextTick()) }
 
 func (m *app) setTab(t int) {
+	m.clearPointer()
 	m.s.tab = (t + len(tabs)) % len(tabs)
 	m.s.selected, m.s.detailOffset = 0, 0
 	m.s.filter = ""
@@ -103,6 +106,13 @@ func (m *app) move(n int) {
 
 func (m *app) applyCollection(v result) {
 	s := &m.s
+	ref, ok := m.cursorRef()
+	same := changes.Baseline(s.inv) == changes.Baseline(v.inv)
+	initial := s.loading && len(s.inv.Sources) == 0
+	m.clearPointer()
+	if !same {
+		m.marks = nil
+	}
 	s.inv, s.host = v.inv, v.host
 	if s.chain != "" {
 		found := false
@@ -124,6 +134,9 @@ func (m *app) applyCollection(v result) {
 	s.history.record(gaps)
 	s.loading = false
 	s.selected = max(0, min(s.selected, len(s.rows())-1))
+	if s.tab == 1 && !s.chainPicker && !initial {
+		m.restoreCursor(ref, ok && same)
+	}
 	s.detail = false
 }
 
@@ -153,7 +166,10 @@ func (m *app) sample(now time.Time) {
 
 func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case tea.BlurMsg:
+		m.clearPointer()
 	case tea.WindowSizeMsg:
+		m.clearPointer()
 		m.width, m.height = max(1, v.Width), max(1, v.Height)
 	case collected:
 		m.applyCollection(v.result)
@@ -178,6 +194,9 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v tea.MouseMsg) {
+	if m.tablePointer(v) {
+		return
+	}
 	if m.dialog != nil || m.commands != nil {
 		g := m.layout()
 		if g.valid {
@@ -284,6 +303,7 @@ func (m *app) mouse(v tea.MouseMsg) {
 }
 
 func (m *app) key(v tea.KeyMsg) tea.Cmd {
+	m.clearPointer()
 	s := &m.s
 	k := v.String()
 	if k == "ctrl+c" {
@@ -322,6 +342,7 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if s.search {
+		ref, ok := m.cursorRef()
 		switch k {
 		case "enter":
 			s.search = false
@@ -344,10 +365,22 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 				}
 			}
 		}
-		s.selected = 0
+		if s.tab == 1 {
+			m.restoreCursor(ref, ok)
+		} else {
+			s.selected = 0
+		}
 		return nil
 	}
 	switch k {
+	case " ":
+		if m.plainTable() && s.tab == 1 {
+			m.toggleMark()
+		}
+	case "ctrl+u":
+		if m.plainTable() && s.tab == 1 {
+			m.marks = nil
+		}
 	case "f6":
 		if err := m.savePreferences(); err != nil {
 			m.settingsNotice = err.Error()
@@ -442,8 +475,13 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		} else if s.detail {
 			s.detail = false
 		} else {
+			ref, ok := m.cursorRef()
 			s.filter = ""
-			s.selected = 0
+			if s.tab == 1 {
+				m.restoreCursor(ref, ok)
+			} else {
+				s.selected = 0
+			}
 		}
 	case "r":
 		if !s.loading {

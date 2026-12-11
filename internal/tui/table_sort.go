@@ -101,6 +101,8 @@ func (m *app) sortBy(key string) {
 	if key == "Match / details" {
 		return
 	}
+	ref, ok := m.cursorRef()
+	m.clearPointer()
 	c := m.currentSort()
 	if c.Key == key {
 		if c.Desc {
@@ -111,9 +113,15 @@ func (m *app) sortBy(key string) {
 	} else {
 		*c = sortChoice{Key: key}
 	}
-	m.s.selected = 0
+	if m.s.tab == 1 {
+		m.restoreCursor(ref, ok)
+	} else {
+		m.s.selected = 0
+	}
 }
 func (m *app) cycleSort() {
+	ref, ok := m.cursorRef()
+	m.clearPointer()
 	cols := m.tableColumns(m.layout())
 	c := m.currentSort()
 	if c.Key != "" && !c.Desc {
@@ -134,7 +142,11 @@ func (m *app) cycleSort() {
 		}
 	}
 	*c = sortChoice{}
-	m.s.selected = 0
+	if m.s.tab == 1 {
+		m.restoreCursor(ref, ok)
+	} else {
+		m.s.selected = 0
+	}
 }
 
 func scrollbar(row, start, total, visible int) string {

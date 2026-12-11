@@ -44,6 +44,11 @@ func TestNavigationSearchAndInspector(t *testing.T) {
 		t.Fatal("filter mismatch")
 	}
 	m.key(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.s.detail {
+		t.Fatal("hidden cursor opened a different rule")
+	}
+	m.key(tea.KeyMsg{Type: tea.KeyDown})
+	m.key(tea.KeyMsg{Type: tea.KeyEnter})
 	if !m.s.detail {
 		t.Fatal("details did not open")
 	}
