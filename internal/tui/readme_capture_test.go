@@ -2,11 +2,11 @@ package tui
 
 import (
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
+	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
-	"github.com/AmpedWasTaken/Wallux/internal/host"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
@@ -51,16 +51,27 @@ func TestCaptureReadme(t *testing.T) {
 	m.focusMode = true
 	// Explicit synthetic measurements with idle periods and bursts, captured
 	// through the same bounded history and graph renderer as live traffic.
-	m.s.sampled=time.Unix(100,0)
-	for i:=1;i<=60;i++{
-		rx:=float64(90000+(i*137919)%360000)
-		tx:=float64(60000+(i*72391)%220000)
-		if i%13==0||i%13==1{rx+=2200000}
-		if i%19==0||i%19==1{tx+=1300000}
-		if i>=44&&i<=47{rx+=900000}
-		m.s.rates=[]host.Rate{{Name:"demo0",RxBPS:rx,TxBPS:tx,RxPPS:rx/12000,TxPPS:tx/12000,Valid:true}}
+	m.s.sampled = time.Unix(100, 0)
+	for i := 1; i <= 60; i++ {
+		rx := float64(90000 + (i*137919)%360000)
+		tx := float64(60000 + (i*72391)%220000)
+		if i%13 == 0 || i%13 == 1 {
+			rx += 2200000
+		}
+		if i%19 == 0 || i%19 == 1 {
+			tx += 1300000
+		}
+		if i >= 44 && i <= 47 {
+			rx += 900000
+		}
+		m.s.rates = []host.Rate{{Name: "demo0", RxBPS: rx, TxBPS: tx, RxPPS: rx / 12000, TxPPS: tx / 12000, Valid: true}}
 		m.s.history.record(m.s.rates)
-		for j:=range m.s.host.Interfaces{if m.s.host.Interfaces[j].Name=="demo0"{m.s.host.Interfaces[j].RxBytes+=uint64(rx/8);m.s.host.Interfaces[j].TxBytes+=uint64(tx/8)}}
+		for j := range m.s.host.Interfaces {
+			if m.s.host.Interfaces[j].Name == "demo0" {
+				m.s.host.Interfaces[j].RxBytes += uint64(rx / 8)
+				m.s.host.Interfaces[j].TxBytes += uint64(tx / 8)
+			}
+		}
 	}
 	save("traffic")
 	m.focusMode = false

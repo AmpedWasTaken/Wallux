@@ -121,13 +121,13 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 		if i < len(rows) {
 			r = rows[i]
 		}
-		content:=m.paint(fit(r.text,inner-1),r.tone)
+		content := m.paint(fit(r.text, inner-1), r.tone)
 		// Form focus belongs to the actual control, not the unused panel width.
-		if m.builder!=nil && r.tone=="selected" && (strings.HasPrefix(r.text,"▸│")||strings.HasPrefix(r.text,"▸[")){
-			visible:=strings.TrimRight(fit(r.text,inner-1)," ")
-			content=m.paint(visible,r.tone)+m.paint(strings.Repeat(" ",max(0,inner-1-lipgloss.Width(visible))),"")
+		if m.builder != nil && r.tone == "selected" && (strings.HasPrefix(r.text, "▸│") || strings.HasPrefix(r.text, "▸[")) {
+			visible := strings.TrimRight(fit(r.text, inner-1), " ")
+			content = m.paint(visible, r.tone) + m.paint(strings.Repeat(" ", max(0, inner-1-lipgloss.Width(visible))), "")
 		}
-		lines=append(lines,border("│")+content+m.paint(" ","")+border("│"))
+		lines = append(lines, border("│")+content+m.paint(" ", "")+border("│"))
 	}
 	lines = append(lines, border("└"+strings.Repeat("─", inner)+"┘"))
 	return lines
