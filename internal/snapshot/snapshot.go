@@ -1,52 +1,118 @@
 package snapshot
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"io"
 	"os"
 	"sort"
 	"time"
+
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
+
+const maxSnapshotSize = 64 << 20
 
 type Snapshot struct {
 	Version   int
 	Created   time.Time
 	Inventory firewall.Inventory
+	Checksum  string `json:",omitempty"`
+}
+
+func (s Snapshot) digest() (string, error) {
+	s.Checksum = ""
+	b, err := json.Marshal(s)
+	if err != nil {
+		return "", err
+	}
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:]), nil
+}
+
+// Integrity reports corruption detection, not authenticity.
+func (s Snapshot) Integrity() string {
+	if s.Version == 1 {
+		return "legacy-unverified"
+	}
+	if s.Version == 2 {
+		h, err := s.digest()
+		if err == nil && h == s.Checksum {
+			return "checksum-verified"
+		}
+	}
+	return "invalid"
 }
 
 func Save(path string, i firewall.Inventory) error {
-	f, e := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if e != nil {
-		return e
+	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i}
+	h, err := s.digest()
+	if err != nil {
+		return err
 	}
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	e = enc.Encode(Snapshot{1, time.Now().UTC(), i})
-	ce := f.Close()
-	if e != nil {
+	s.Checksum = h
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	if len(data)+1 > maxSnapshotSize {
+		return fmt.Errorf("snapshot exceeds size limit")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(append(data, '\n'))
+	if err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err != nil {
 		_ = os.Remove(path)
-		return e
 	}
-	if ce != nil {
-		_ = os.Remove(path)
-	}
-	return ce
+	return err
 }
+
 func Load(path string) (Snapshot, error) {
 	var s Snapshot
-	f, e := os.Open(path)
-	if e != nil {
-		return s, e
+	f, err := os.Open(path)
+	if err != nil {
+		return s, err
 	}
 	defer f.Close()
-	d := json.NewDecoder(io.LimitReader(f, 64<<20))
-	if e = d.Decode(&s); e != nil {
-		return s, e
+	info, err := f.Stat()
+	if err != nil {
+		return s, err
 	}
-	if s.Version != 1 {
+	if !info.Mode().IsRegular() {
+		return s, fmt.Errorf("snapshot must be a regular file")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxSnapshotSize+1))
+	if err != nil {
+		return s, err
+	}
+	if len(data) > maxSnapshotSize {
+		return s, fmt.Errorf("snapshot exceeds size limit")
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if err = d.Decode(&s); err != nil {
+		return s, err
+	}
+	if err = d.Decode(new(any)); err != io.EOF {
+		return s, fmt.Errorf("unexpected trailing snapshot content")
+	}
+	if s.Version != 1 && s.Version != 2 {
 		return s, fmt.Errorf("unsupported snapshot version")
+	}
+	if s.Integrity() == "invalid" {
+		return s, fmt.Errorf("snapshot checksum mismatch")
 	}
 	return s, nil
 }

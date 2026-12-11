@@ -32,7 +32,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch args[0] {
 	case "help", "--help", "-h":
-		fmt.Print("Wallux — Linux Firewall Workbench\n\n  wallux                      interactive read-only TUI\n  wallux demo                 synthetic TUI without root\n  wallux status               firewall inventory (JSON)\n  wallux rules                rules (JSON)\n  wallux audit                evidence-based review (JSON)\n  wallux services             local sockets (JSON)\n  wallux traffic              interface counters (JSON)\n  wallux snapshot create FILE save inventory (0600)\n  wallux diff OLD NEW          compare rule membership\n  wallux version\n")
+		fmt.Print("Wallux — Linux Firewall Workbench\n\n  wallux                      interactive read-only TUI\n  wallux demo                 synthetic TUI without root\n  wallux status               firewall inventory (JSON)\n  wallux rules                rules (JSON)\n  wallux audit                evidence-based review (JSON)\n  wallux services             local sockets (JSON)\n  wallux traffic              interface counters (JSON)\n  wallux snapshot create FILE save inventory (0600)\n  wallux snapshot verify FILE check snapshot integrity\n  wallux diff OLD NEW          compare rules, order and policies\n  wallux version\n")
 		return nil
 	case "version":
 		fmt.Println("wallux 0.1.0-dev")
@@ -58,8 +58,18 @@ func run(ctx context.Context, args []string) error {
 			Sources, Warnings []string
 		}{firewall.Audit(i), i.Sources, i.Warnings})
 	case "snapshot":
+		if len(args) == 3 && args[1] == "verify" {
+			s, err := snapshot.Load(args[2])
+			if err != nil {
+				return err
+			}
+			return printJSON(struct {
+				Integrity string
+				Version   int
+			}{s.Integrity(), s.Version})
+		}
 		if len(args) != 3 || args[1] != "create" {
-			return fmt.Errorf("usage: wallux snapshot create FILE")
+			return fmt.Errorf("usage: wallux snapshot create|verify FILE")
 		}
 		i := firewall.Collect(ctx)
 		if len(i.Sources) == 0 {
@@ -78,11 +88,7 @@ func run(ctx context.Context, args []string) error {
 		if e != nil {
 			return e
 		}
-		return printJSON(struct {
-			Changes                  []snapshot.Change
-			OldWarnings, NewWarnings []string
-			Limitation               string
-		}{snapshot.Diff(a, b), a.Inventory.Warnings, b.Inventory.Warnings, "Membership only; rule ordering, chain policy and named sets not compared."})
+		return printJSON(snapshot.Compare(a, b))
 	default:
 		return fmt.Errorf("unknown command %q; run wallux help", args[0])
 	}
