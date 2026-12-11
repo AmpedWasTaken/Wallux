@@ -101,6 +101,12 @@ Press F6 to save appearance, graph units, focus mode and table sorting. Non-root
 
 The default remains read-only. An opt-in root/systemd management mode supports a restricted native nftables append transaction with independent timeout recovery, conservative socket-port protection and explicit keep/rollback. Read [Safe Apply scope and limitations](docs/SAFE-APPLY.md) before use. Existing rule edits and other backends remain staged only.
 
+### Keyboard pane focus
+
+Use F7 / Shift+F7 to cycle visible panes, F1 for a contextual hint and Esc to return to the workspace. Navigation and inspector focus do not execute rule-edit shortcuts. The inspector scrolls independently.
+
+<img src="docs/screenshots/focus.png" alt="Independent inspector focus and contextual tooltip" width="100%">
+
 ### Floating controls
 
 | Select menu | Command palette |

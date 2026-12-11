@@ -1,6 +1,7 @@
 package tui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"fmt"
 	"time"
 
@@ -9,31 +10,57 @@ import (
 
 type recoveryStarted struct{ id, message string }
 
-func (m *app) pollRecovery() {
-	if m.recoveryID == "" || m.recoveryStatus.Finished() {
+type recoveryPolled struct {
+	id     string
+	status changes.RecoveryStatus
+	err    error
+}
+type recoveryDecided struct{ id, message string }
+
+func (m *app) recoveryPollCmd() tea.Cmd {
+	if m.recoveryID == "" || m.recoveryStatus.Finished() || m.recoveryPollPending {
+		return nil
+	}
+	m.recoveryPollPending = true
+	id := m.recoveryID
+	return func() tea.Msg { status, err := changes.RecoveryState(id); return recoveryPolled{id, status, err} }
+}
+func (m *app) applyRecoveryPoll(v recoveryPolled) {
+	m.recoveryPollPending = false
+	if v.id != m.recoveryID || m.recoveryStatus.Finished() {
 		return
 	}
-	status, err := changes.RecoveryState(m.recoveryID)
-	if err != nil {
-		m.recoveryNotice = err.Error()
+	if v.err != nil {
+		m.recoveryNotice = v.err.Error()
 		return
 	}
-	m.recoveryStatus = status
-	if status.Finished() && status.Phase == "kept" {
+	m.recoveryStatus = v.status
+	if v.status.Finished() && v.status.Phase == "kept" {
 		m.drafts = nil
 		m.draftIndex = 0
 		m.draftBaseline = ""
 	}
 }
-func (m *app) recoveryDecision(keep bool) {
-	if m.recoveryID == "" {
-		return
+func (m *app) recoveryDecision(keep bool) tea.Cmd {
+	if m.recoveryID == "" || m.recoveryDecisionPending || m.recoveryStatus.Finished() {
+		return nil
 	}
-	if err := changes.RequestRecovery(m.recoveryID, keep); err != nil {
-		m.recoveryNotice = err.Error()
-		return
+	id := m.recoveryID
+	m.recoveryDecisionPending = true
+	m.recoveryNotice = "Submitting decision…"
+	return func() tea.Msg {
+		err := changes.RequestRecovery(id, keep)
+		if err != nil {
+			return recoveryDecided{id, err.Error()}
+		}
+		return recoveryDecided{id, "Decision submitted; awaiting independent service verification."}
 	}
-	m.recoveryNotice = "Decision submitted; awaiting independent service verification."
+}
+func (m *app) applyRecoveryDecision(v recoveryDecided) {
+	m.recoveryDecisionPending = false
+	if v.id == m.recoveryID && !m.recoveryStatus.Finished() {
+		m.recoveryNotice = v.message
+	}
 }
 func (m *app) recoveryLines() []string {
 	out := []string{"Experimental apply: operator-owned wallux table, native nft append only."}

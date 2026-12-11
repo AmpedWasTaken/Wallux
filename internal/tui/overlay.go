@@ -55,7 +55,7 @@ func (m *app) modalLayer(p modalSpec) *lipgloss.Layer {
 func (m *app) render() string {
 	p, ok := m.modal()
 	if !ok {
-		return m.renderBase()
+		return m.tooltip(m.renderBase())
 	}
 	// A shallow copy avoids mutating live state while rendering the background.
 	base := *m
