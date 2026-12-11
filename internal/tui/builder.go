@@ -15,7 +15,7 @@ type ruleDraft struct {
 	target                       firewall.Chain
 	action, protocol, port, peer string
 	iface                        string
-	local, positionInput string
+	local, positionInput         string
 	kind, raw                    string
 	existing                     changes.Reference
 	position                     int
@@ -66,12 +66,18 @@ func (d ruleDraft) validate() error {
 	if d.protocol != "tcp" && d.protocol != "udp" {
 		return fmt.Errorf("select TCP or UDP")
 	}
-	if _,_,err:=changes.ParsePorts(d.port);err!=nil{return err}
-	if d.positionInput!=""{
-		n,err:=strconv.Atoi(d.positionInput)
-		if err!=nil||n<1||n>1000000||strconv.Itoa(n)!=d.positionInput||d.kind=="replace"{return fmt.Errorf("enter a valid insertion position for a new rule")}
+	if _, _, err := changes.ParsePorts(d.port); err != nil {
+		return err
 	}
-	if err:=changes.ValidateSpec(d.target,d.operation().Spec);err!=nil{return err}
+	if d.positionInput != "" {
+		n, err := strconv.Atoi(d.positionInput)
+		if err != nil || n < 1 || n > 1000000 || strconv.Itoa(n) != d.positionInput || d.kind == "replace" {
+			return fmt.Errorf("enter a valid insertion position for a new rule")
+		}
+	}
+	if err := changes.ValidateSpec(d.target, d.operation().Spec); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -88,8 +94,12 @@ func (d ruleDraft) summary() string {
 		label = "Outbound to"
 	}
 	result := fmt.Sprintf("%s · %s %s · %s/%s", d.action, label, d.peer, d.port, strings.ToUpper(d.protocol))
-	if d.local!=""{result+=" · local "+d.local}
-	if d.positionInput!=""{result+=" · insert #"+d.positionInput}
+	if d.local != "" {
+		result += " · local " + d.local
+	}
+	if d.positionInput != "" {
+		result += " · insert #" + d.positionInput
+	}
 	if d.iface != "" {
 		result += " · interface " + d.iface
 	}
@@ -198,9 +208,9 @@ func (b *builder) key(v tea.KeyMsg) bool {
 		}
 	case "enter", "tab":
 		if b.step == 3 {
-			_,_,e:=changes.ParsePorts(b.draft.port)
-			if e!=nil {
-				b.err=e.Error()
+			_, _, e := changes.ParsePorts(b.draft.port)
+			if e != nil {
+				b.err = e.Error()
 				return true
 			}
 		}

@@ -186,10 +186,12 @@ func (d ruleDraft) operation() changes.Operation {
 	if kind == "" {
 		kind = "add"
 	}
-	port,end,_:=changes.ParsePorts(d.port)
-	position:=d.position
-	if kind=="add"&&d.positionInput!=""{position,_=strconv.Atoi(d.positionInput)}
-	return changes.Operation{Kind:kind,Target:changes.ChainTarget(d.target),Existing:d.existing,Position:position,Spec:changes.Spec{Action:d.action,Protocol:d.protocol,Port:port,PortEnd:end,Peer:d.peer,Local:d.local,Interface:d.iface}}
+	port, end, _ := changes.ParsePorts(d.port)
+	position := d.position
+	if kind == "add" && d.positionInput != "" {
+		position, _ = strconv.Atoi(d.positionInput)
+	}
+	return changes.Operation{Kind: kind, Target: changes.ChainTarget(d.target), Existing: d.existing, Position: position, Spec: changes.Spec{Action: d.action, Protocol: d.protocol, Port: port, PortEnd: end, Peer: d.peer, Local: d.local, Interface: d.iface}}
 }
 
 func (m *app) queueCurrent() bool {

@@ -65,19 +65,22 @@ func (m *app) tableClick(v tea.MouseMsg, g layout) {
 		}
 		return
 	}
-	if row==m.tableHeaderRows(g)-2 {
-		x:=v.X-g.sidebar-3
-		for _,c:=range m.tableColumns(g){
-			if x>=0&&x<c.width{m.sortBy(c.label);return}
-			x-=c.width+3
+	if row == m.tableHeaderRows(g)-2 {
+		x := v.X - g.sidebar - 3
+		for _, c := range m.tableColumns(g) {
+			if x >= 0 && x < c.width {
+				m.sortBy(c.label)
+				return
+			}
+			x -= c.width + 3
 		}
 		return
 	}
 	row -= m.tableHeaderRows(g)
 	visible := max(1, g.body-2-m.tableHeaderRows(g))
 	total := len(m.s.rows())
-	if row>=0&&row<visible&&v.X==g.sidebar+g.main-3&&total>visible{
-		m.s.selected=row*(total-1)/max(1,visible-1)
+	if row >= 0 && row < visible && v.X == g.sidebar+g.main-3 && total > visible {
+		m.s.selected = row * (total - 1) / max(1, visible-1)
 		return
 	}
 	if row >= 0 && row < visible {
@@ -107,22 +110,30 @@ func tableLine(cols []column, values []string) string {
 }
 
 func (m *app) tableColumns(g layout) []column {
-	width:=max(1,g.main-7)
-	if m.s.tab==2{return []column{{"Proto",6,false},{"Port",6,true},{"Local address",max(5,width-18),false}}}
-	cols:=[]column{{"#",3,true},{"Action",7,false},{"Chain",min(16,max(6,width/4)),false}}
-	if width>=58{cols=append(cols,column{"Family",6,false},column{"Packets",9,true})}
-	used:=3*(len(cols)-1)
-	for _,c:=range cols{used+=c.width}
-	if width-used>=10{cols=append(cols,column{"Match / details",width-used-3,false})}
+	width := max(1, g.main-7)
+	if m.s.tab == 2 {
+		return []column{{"Proto", 6, false}, {"Port", 6, true}, {"Local address", max(5, width-18), false}}
+	}
+	cols := []column{{"#", 3, true}, {"Action", 7, false}, {"Chain", min(16, max(6, width/4)), false}}
+	if width >= 58 {
+		cols = append(cols, column{"Family", 6, false}, column{"Packets", 9, true})
+	}
+	used := 3 * (len(cols) - 1)
+	for _, c := range cols {
+		used += c.width
+	}
+	if width-used >= 10 {
+		cols = append(cols, column{"Match / details", width - used - 3, false})
+	}
 	return cols
 }
-func (m *app) tableRows(g layout) ([]cell,string){
-	s:=&m.s
-	width:=max(1,g.main-7)
-	cols:=m.tableColumns(g)
+func (m *app) tableRows(g layout) ([]cell, string) {
+	s := &m.s
+	width := max(1, g.main-7)
+	cols := m.tableColumns(g)
 	var rows [][]string
-	title:="Rules"
-	if s.tab==1 {
+	title := "Rules"
+	if s.tab == 1 {
 		for _, r := range s.visibleRules() {
 			e := firewall.Explain(r)
 			val := []string{fmt.Sprint(r.Position), e.Action, r.Chain}
@@ -152,9 +163,15 @@ func (m *app) tableRows(g layout) ([]cell,string){
 	}
 	labels := []string{}
 	for _, c := range cols {
-		label:=c.label
-		if m.currentSort().Key==label {if m.currentSort().Desc{label+="↓"}else{label+="↑"}}
-		labels=append(labels,label)
+		label := c.label
+		if m.currentSort().Key == label {
+			if m.currentSort().Desc {
+				label += "↓"
+			} else {
+				label += "↑"
+			}
+		}
+		labels = append(labels, label)
 	}
 	header := tableLine(cols, labels)
 	out = append(out, cell{"  " + header, "brand"}, cell{"  " + strings.Repeat("─", min(width, lipgloss.Width(header))), "border"})
@@ -165,12 +182,19 @@ func (m *app) tableRows(g layout) ([]cell,string){
 		if i == s.selected {
 			prefix, tone = "▸ ", "selected"
 		}
-		out = append(out, cell{fit(prefix+tableLine(cols,rows[i]),g.main-4)+scrollbar(i-start,start,len(rows),visible),tone})
+		out = append(out, cell{fit(prefix+tableLine(cols, rows[i]), g.main-4) + scrollbar(i-start, start, len(rows), visible), tone})
 	}
 	if len(rows) == 0 {
 		out = append(out, cell{"  No matching records", "muted"})
 	}
-	order:="original order"
-	if c:=m.currentSort();c.Key!=""{order="view: "+c.Key;if c.Desc{order+=" ↓"}else{order+=" ↑"}}
-	return out, fmt.Sprintf("%s · %d records · %s",title,len(rows),order)
+	order := "original order"
+	if c := m.currentSort(); c.Key != "" {
+		order = "view: " + c.Key
+		if c.Desc {
+			order += " ↓"
+		} else {
+			order += " ↑"
+		}
+	}
+	return out, fmt.Sprintf("%s · %d records · %s", title, len(rows), order)
 }

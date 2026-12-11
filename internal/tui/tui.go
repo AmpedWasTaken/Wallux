@@ -25,7 +25,7 @@ type state struct {
 	chain                   string
 	chainPicker             bool
 	history                 trafficHistory
-	ruleSort, socketSort sortChoice
+	ruleSort, socketSort    sortChoice
 }
 
 var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History"}

@@ -23,7 +23,7 @@ type app struct {
 	help            bool
 	noColor         bool
 	theme           int
-	settingsNotice string
+	settingsNotice  string
 	commands        *commandPalette
 	dialog          *confirmation
 	focusMode       bool
@@ -50,8 +50,12 @@ func Run(ctx context.Context, demo bool) error {
 		noColor: os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb",
 		theme:   themeIndex(os.Getenv("WALLUX_THEME")),
 	}
-	if err:=m.loadPreferences();err!=nil{m.settingsNotice=err.Error()}
-	if theme:=os.Getenv("WALLUX_THEME");theme!=""{m.theme=themeIndex(theme)}
+	if err := m.loadPreferences(); err != nil {
+		m.settingsNotice = err.Error()
+	}
+	if theme := os.Getenv("WALLUX_THEME"); theme != "" {
+		m.theme = themeIndex(theme)
+	}
 	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
 	return err
 }
@@ -334,9 +338,15 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	}
 	switch k {
 	case "f6":
-		if err:=m.savePreferences();err!=nil{m.settingsNotice=err.Error()}else{m.settingsNotice="Preferences saved"}
+		if err := m.savePreferences(); err != nil {
+			m.settingsNotice = err.Error()
+		} else {
+			m.settingsNotice = "Preferences saved"
+		}
 	case "s":
-		if m.tableActive(){m.cycleSort()}
+		if m.tableActive() {
+			m.cycleSort()
+		}
 	case "f4":
 		m.focusMode = !m.focusMode
 	case "t":

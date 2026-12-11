@@ -15,8 +15,8 @@ const (
 	formPreset    = 11
 	formInterface = 12
 	formCancel    = 13
-	formLocal = 14
-	formPosition = 15
+	formLocal     = 14
+	formPosition  = 15
 	noHover       = -99
 )
 
@@ -105,13 +105,19 @@ func (b *builder) formRows() []formRow {
 			iface = "Any"
 		}
 		rows = append(rows, formRow{formInterface, cell{" Interface  ‹ " + iface + " ›", ""}})
-		localLabel:="Local destination CIDR"
-		if direction(d.target)=="output"{localLabel="Local source CIDR"}
-		rows=append(rows,formRow{formLocal,cell{" "+localLabel+"  "+b.inputValue(formLocal,d.local)," "}})
-		if d.kind!="replace"{rows=append(rows,formRow{formPosition,cell{" Insert position  "+b.inputValue(formPosition,d.positionInput)," "}})}
+		localLabel := "Local destination CIDR"
+		if direction(d.target) == "output" {
+			localLabel = "Local source CIDR"
+		}
+		rows = append(rows, formRow{formLocal, cell{" " + localLabel + "  " + b.inputValue(formLocal, d.local), " "}})
+		if d.kind != "replace" {
+			rows = append(rows, formRow{formPosition, cell{" Insert position  " + b.inputValue(formPosition, d.positionInput), " "}})
+		}
 		rows = append(rows, formRow{noHover, cell{" Backend    " + d.target.Backend + " / " + d.target.Table, "muted"}})
 	}
-	if !b.advanced && (d.local!=""||d.positionInput!=""){rows=append(rows,formRow{noHover,cell{" Advanced restrictions retained (F2 to edit)","info"}})}
+	if !b.advanced && (d.local != "" || d.positionInput != "") {
+		rows = append(rows, formRow{noHover, cell{" Advanced restrictions retained (F2 to edit)", "info"}})
+	}
 	if !b.advanced && d.iface != "" {
 		rows = append(rows, formRow{noHover, cell{" Interface restriction: " + d.iface + " (F2 to edit)", "info"}})
 	}
@@ -204,9 +210,9 @@ func (b *builder) contextHelp() []string {
 	case formInterface:
 		return []string{"Network interface", "Optional local interface restriction. Input matches incoming interface; output matches outgoing interface. Any leaves this unspecified."}
 	case formLocal:
-		return []string{"Local endpoint","Optional second address match: destination for INPUT, source for OUTPUT. Leave empty for any. Same family as peer CIDR."}
+		return []string{"Local endpoint", "Optional second address match: destination for INPUT, source for OUTPUT. Leave empty for any. Same family as peer CIDR."}
 	case formPosition:
-		return []string{"Insertion position","One-based position in the proposed chain. Empty appends. Backend check currently supports append only."}
+		return []string{"Insertion position", "One-based position in the proposed chain. Empty appends. Backend check currently supports append only."}
 	case formCancel:
 		return []string{"Cancel", "Discard this editor's changes. Previously queued drafts stay unchanged."}
 	case 5:
@@ -256,7 +262,7 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 	switch id {
 	case formMode:
 		b.advanced = !b.advanced
-		if b.step == formInterface || b.step==formLocal || b.step==formPosition {
+		if b.step == formInterface || b.step == formLocal || b.step == formPosition {
 			b.step = 4
 		}
 	case formPreset:
@@ -301,13 +307,17 @@ func (m *app) smartKey(v tea.KeyMsg) {
 			return
 		}
 	}
-	if b.step == 3 || b.step == 4 || b.step==formLocal || b.step==formPosition {
+	if b.step == 3 || b.step == 4 || b.step == formLocal || b.step == formPosition {
 		field, allowed := &b.draft.port, "0123456789-"
 		if b.step == 4 {
 			field, allowed = &b.draft.peer, "0123456789abcdefABCDEF.:/"
 		}
-		if b.step==formLocal{field,allowed=&b.draft.local,"0123456789abcdefABCDEF.:/"}
-		if b.step==formPosition{field,allowed=&b.draft.positionInput,"0123456789"}
+		if b.step == formLocal {
+			field, allowed = &b.draft.local, "0123456789abcdefABCDEF.:/"
+		}
+		if b.step == formPosition {
+			field, allowed = &b.draft.positionInput, "0123456789"
+		}
 		if b.input.edit(b.step, field, v, allowed) {
 			b.err = ""
 			return
@@ -315,7 +325,7 @@ func (m *app) smartKey(v tea.KeyMsg) {
 	}
 	if k == "f2" {
 		b.advanced = !b.advanced
-		if b.step == formInterface || b.step==formLocal || b.step==formPosition {
+		if b.step == formInterface || b.step == formLocal || b.step == formPosition {
 			b.step = 4
 		}
 		return
@@ -333,13 +343,30 @@ func (m *app) smartKey(v tea.KeyMsg) {
 		b.offset += max(1, m.height-8)
 		return
 	}
-	if b.step==formLocal||b.step==formPosition{
-		switch k{
-		case "esc":m.builder=nil
-		case "shift+tab":if b.step==formPosition{b.step=formLocal}else{b.step=formInterface}
-		case "tab","enter":if b.step==formLocal&&b.draft.kind!="replace"{b.step=formPosition}else{if err:=b.draft.validate();err!=nil{b.err=err.Error();return};b.step=5}
+	if b.step == formLocal || b.step == formPosition {
+		switch k {
+		case "esc":
+			m.builder = nil
+		case "shift+tab":
+			if b.step == formPosition {
+				b.step = formLocal
+			} else {
+				b.step = formInterface
+			}
+		case "tab", "enter":
+			if b.step == formLocal && b.draft.kind != "replace" {
+				b.step = formPosition
+			} else {
+				if err := b.draft.validate(); err != nil {
+					b.err = err.Error()
+					return
+				}
+				b.step = 5
+			}
 		}
-		b.offset=0;b.input.active=false;return
+		b.offset = 0
+		b.input.active = false
+		return
 	}
 	if b.step == formInterface {
 		switch k {
@@ -359,7 +386,9 @@ func (m *app) smartKey(v tea.KeyMsg) {
 	}
 	if k == "shift+tab" && b.step == 5 && b.advanced {
 		b.step = formPosition
-		if b.draft.kind=="replace"{b.step=formLocal}
+		if b.draft.kind == "replace" {
+			b.step = formLocal
+		}
 		b.offset = 0
 		return
 	}

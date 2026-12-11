@@ -34,7 +34,7 @@ func (b *builder) controlRows(g layout) []formRow {
 			borderTone = tone
 		}
 		n := min(width, max(8, lipgloss.Width(safe(label))+2))
-		if r.id >= 0 && r.id <= 4 || r.id == formInterface || r.id==formLocal || r.id==formPosition {
+		if r.id >= 0 && r.id <= 4 || r.id == formInterface || r.id == formLocal || r.id == formPosition {
 			n = width
 		}
 		if tall {
@@ -54,7 +54,11 @@ func (b *builder) previewLines() []string {
 	if d.kind == "replace" {
 		lines = append(lines, fmt.Sprintf("Replace rule #%d", d.existing.Position), "Original:", d.raw, "", "Proposed:")
 	} else {
-		if d.positionInput!=""{lines=append(lines,"Insert rule #"+d.positionInput)}else{lines=append(lines,"Add rule (append)")}
+		if d.positionInput != "" {
+			lines = append(lines, "Insert rule #"+d.positionInput)
+		} else {
+			lines = append(lines, "Add rule (append)")
+		}
 	}
 	lines = append(lines, d.summary(), "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
 	if err := d.validate(); err != nil {

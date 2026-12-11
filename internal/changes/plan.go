@@ -33,14 +33,18 @@ func ruleTarget(r firewall.Rule) Target {
 type Spec struct {
 	Action, Protocol, Peer, Interface string
 	Port, PortEnd                     int
-	Local string
+	Local                             string
 }
 
 func (s Spec) String() string {
-	port:=strconv.Itoa(s.Port)
-	if s.PortEnd!=0{port+=fmt.Sprintf("-%d",s.PortEnd)}
-	text:=fmt.Sprintf("%s %s/%s peer %s",s.Action,s.Protocol,port,s.Peer)
-	if s.Local!=""{text+=" local "+s.Local}
+	port := strconv.Itoa(s.Port)
+	if s.PortEnd != 0 {
+		port += fmt.Sprintf("-%d", s.PortEnd)
+	}
+	text := fmt.Sprintf("%s %s/%s peer %s", s.Action, s.Protocol, port, s.Peer)
+	if s.Local != "" {
+		text += " local " + s.Local
+	}
 	if s.Interface != "" {
 		text += " interface " + s.Interface
 	}
@@ -102,19 +106,27 @@ func direction(c firewall.Chain) string {
 }
 
 // ParsePorts accepts one canonical decimal port or an inclusive range.
-func ParsePorts(value string)(int,int,error){
-	start,end,hasRange:=strings.Cut(value,"-")
-	parse:=func(v string)(int,error){
-		n,err:=strconv.Atoi(v)
-		if err!=nil||n<1||n>65535||strconv.Itoa(n)!=v{return 0,fmt.Errorf("enter port 1–65535 or a range like 8000-8100")}
-		return n,nil
+func ParsePorts(value string) (int, int, error) {
+	start, end, hasRange := strings.Cut(value, "-")
+	parse := func(v string) (int, error) {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 65535 || strconv.Itoa(n) != v {
+			return 0, fmt.Errorf("enter port 1–65535 or a range like 8000-8100")
+		}
+		return n, nil
 	}
-	lo,err:=parse(start)
-	if err!=nil{return 0,0,err}
-	if !hasRange{return lo,0,nil}
-	hi,err:=parse(end)
-	if err!=nil||hi<=lo{return 0,0,fmt.Errorf("range end must exceed start, at most 65535")}
-	return lo,hi,nil
+	lo, err := parse(start)
+	if err != nil {
+		return 0, 0, err
+	}
+	if !hasRange {
+		return lo, 0, nil
+	}
+	hi, err := parse(end)
+	if err != nil || hi <= lo {
+		return 0, 0, fmt.Errorf("range end must exceed start, at most 65535")
+	}
+	return lo, hi, nil
 }
 func ValidateSpec(c firewall.Chain, s Spec) error {
 	if direction(c) == "" {
@@ -128,7 +140,7 @@ func ValidateSpec(c firewall.Chain, s Spec) error {
 	if s.Protocol != "tcp" && s.Protocol != "udp" {
 		return fmt.Errorf("unsupported protocol")
 	}
-	if s.Port < 1 || s.Port > 65535 || (s.PortEnd!=0&&(s.PortEnd<=s.Port||s.PortEnd>65535)) {
+	if s.Port < 1 || s.Port > 65535 || (s.PortEnd != 0 && (s.PortEnd <= s.Port || s.PortEnd > 65535)) {
 		return fmt.Errorf("port outside 1–65535")
 	}
 	p, e := netip.ParsePrefix(s.Peer)
@@ -138,9 +150,11 @@ func ValidateSpec(c firewall.Chain, s Spec) error {
 	if c.Family != "inet" && p.Addr().Is4() != (c.Family == "ip" || c.Family == "ipv4") {
 		return fmt.Errorf("peer family mismatch")
 	}
-	if s.Local!=""{
-		local,err:=netip.ParsePrefix(s.Local)
-		if err!=nil||local!=local.Masked()||local.Addr().Is4In6()||local.Addr().Is4()!=p.Addr().Is4(){return fmt.Errorf("local CIDR must be canonical and match peer family")}
+	if s.Local != "" {
+		local, err := netip.ParsePrefix(s.Local)
+		if err != nil || local != local.Masked() || local.Addr().Is4In6() || local.Addr().Is4() != p.Addr().Is4() {
+			return fmt.Errorf("local CIDR must be canonical and match peer family")
+		}
 	}
 	if len(s.Interface) > 15 || strings.ContainsAny(s.Interface, " \t\r\n/\\\x00") {
 		return fmt.Errorf("invalid interface name")
