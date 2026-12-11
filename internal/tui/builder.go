@@ -14,7 +14,7 @@ import (
 type ruleDraft struct {
 	target                       firewall.Chain
 	action, protocol, port, peer string
-	iface string
+	iface                        string
 }
 
 // direction is based on the actual nftables hook, never the chain name.
@@ -82,7 +82,9 @@ func (d ruleDraft) summary() string {
 		label = "Outbound to"
 	}
 	result := fmt.Sprintf("%s · %s %s · %s/%s", d.action, label, d.peer, d.port, strings.ToUpper(d.protocol))
-	if d.iface != "" { result += " · interface "+d.iface }
+	if d.iface != "" {
+		result += " · interface " + d.iface
+	}
 	return result
 }
 
@@ -93,9 +95,9 @@ type builder struct {
 	err                  string
 	preset               int
 	editIndex            int
-	advanced bool
-	interfaces []string
-	hover int
+	advanced             bool
+	interfaces           []string
+	hover                int
 }
 
 func newBuilder(inv firewall.Inventory, selected string) *builder {
@@ -162,8 +164,17 @@ func (b *builder) key(v tea.KeyMsg) bool {
 			b.target = (b.target + delta + len(b.chains)) % len(b.chains)
 			b.draft.target = b.chains[b.target]
 		} else if b.step == 1 {
-			actions := []string{"DROP","ACCEPT","REJECT"}
-			for i,a := range actions { if a == b.draft.action { delta:=1; if k=="left" || k=="up" {delta=-1}; b.draft.action=actions[(i+delta+len(actions))%len(actions)]; break } }
+			actions := []string{"DROP", "ACCEPT", "REJECT"}
+			for i, a := range actions {
+				if a == b.draft.action {
+					delta := 1
+					if k == "left" || k == "up" {
+						delta = -1
+					}
+					b.draft.action = actions[(i+delta+len(actions))%len(actions)]
+					break
+				}
+			}
 		} else if b.step == 2 {
 			if b.draft.protocol == "tcp" {
 				b.draft.protocol = "udp"
@@ -202,7 +213,7 @@ func (b *builder) key(v tea.KeyMsg) bool {
 				*field = ""
 			} else if v.Type == tea.KeyRunes {
 				for _, r := range v.Runes {
-					if len(*field) < 64 && ((b.step == 3 && strings.ContainsRune("0123456789",r)) || (b.step == 4 && strings.ContainsRune("0123456789abcdefABCDEF.:/",r))) {
+					if len(*field) < 64 && ((b.step == 3 && strings.ContainsRune("0123456789", r)) || (b.step == 4 && strings.ContainsRune("0123456789abcdefABCDEF.:/", r))) {
 						*field += string(r)
 					}
 				}
