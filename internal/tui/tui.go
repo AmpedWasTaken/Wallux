@@ -101,7 +101,8 @@ func (s *state) rows() []string {
 			if r.Packets != nil {
 				counter = fmt.Sprintf("%d", *r.Packets)
 			}
-			rows = append(rows, fmt.Sprintf("%3d  %-8s %-16s %8s  %s", r.Position, r.Family, r.Chain, counter, r.Raw))
+			e := firewall.Explain(r)
+			rows = append(rows, fmt.Sprintf("%3d %-7s %-8s %-12s %8s  %s", r.Position, e.Action, r.Family, r.Chain, counter, strings.Join(e.Details, " · ")))
 		}
 	case 2:
 		for _, v := range s.host.Sockets {
@@ -146,7 +147,10 @@ func (s *state) detailLines() []string {
 	if s.tab == 1 && !s.chainPicker {
 		for j, r := range s.visibleRules() {
 			if j == s.selected {
-				return []string{"Rule details", r.Context(), fmt.Sprintf("Position: %d", r.Position), "Identity: " + r.Identity, "Raw rule: " + r.Raw, "Identity compares content, not semantic equivalence."}
+				e := firewall.Explain(r)
+				lines := []string{"Rule details", r.Context(), "Action: " + e.Action, e.Meaning(), ""}
+				lines = append(lines, e.Details...)
+				return append(lines, "", "Owner: "+e.Owner, e.OwnerEvidence, fmt.Sprintf("Position: %d", r.Position), "Identity: "+r.Identity, "Raw rule: "+r.Raw, "Identity compares content, not semantic equivalence.")
 			}
 		}
 	}
