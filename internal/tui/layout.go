@@ -170,10 +170,10 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	s := &m.s
 	title := tabs[s.tab]
 	if m.changePlan != nil {
-		rows:=textCells(m.planLines(),g.main-4)
-		start:=max(0,min(m.planOffset,max(0,len(rows)-(g.body-2))))
-		m.planOffset=start
-		return rows[start:],"CHANGE PREVIEW"
+		rows := textCells(m.planLines(), g.main-4)
+		start := max(0, min(m.planOffset, max(0, len(rows)-(g.body-2))))
+		m.planOffset = start
+		return rows[start:], "CHANGE PREVIEW"
 	}
 	if m.builder != nil {
 		return m.smartRows(g), m.builderTitle()
@@ -305,8 +305,8 @@ func (m *app) View() string {
 		footer = " Click/Tab Fields  ←→ Change  F2 Mode  F3 Presets  Enter Next/Queue  Esc Cancel"
 	}
 	if m.changePlan != nil {
-		filter="CHANGE PREVIEW · NO FIREWALL CHANGES"
-		footer=" ↑↓ Scroll  r Refresh inventory  Esc Back"
+		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
+		footer = " ↑↓ Scroll  r Refresh inventory  Esc Back"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(" LOCAL ONLY  ·  No automatic firewall changes", w), "border"))...), "\n")
 }

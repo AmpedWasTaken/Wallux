@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
+	"github.com/AmpedWasTaken/Wallux/internal/host"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -27,8 +27,8 @@ type app struct {
 	draftView     bool
 	draftIndex    int
 	draftNotice   string
-	changePlan *changes.Plan
-	planOffset int
+	changePlan    *changes.Plan
+	planOffset    int
 }
 
 func Run(ctx context.Context, demo bool) error {
@@ -131,8 +131,12 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *app) mouse(v tea.MouseMsg) {
 	if m.changePlan != nil {
-		if v.Button == tea.MouseButtonWheelUp {m.planOffset=max(0,m.planOffset-3)}
-		if v.Button == tea.MouseButtonWheelDown {m.planOffset+=3}
+		if v.Button == tea.MouseButtonWheelUp {
+			m.planOffset = max(0, m.planOffset-3)
+		}
+		if v.Button == tea.MouseButtonWheelDown {
+			m.planOffset += 3
+		}
 		return
 	}
 	if m.builder != nil {
@@ -205,7 +209,9 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	if k == "ctrl+c" {
 		return tea.Quit
 	}
-	if m.changePlan != nil {return m.planKey(v)}
+	if m.changePlan != nil {
+		return m.planKey(v)
+	}
 	if m.builder != nil {
 		m.syncBuilderInterfaces()
 		m.smartKey(v)
