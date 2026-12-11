@@ -166,7 +166,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		return m.draftRows(g), fmt.Sprintf("DRAFT QUEUE · %d", len(m.drafts))
 	}
 	if m.help {
-		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  p    Quick presets", "  w    Draft queue", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
+		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  p    Quick presets", "  w    Change queue", "  e/d  Edit/copy supported existing rule", "  x    Stage deletion", "  K/J  Stage move up/down", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
 		return textCells(help, g.main-4), "Keyboard shortcuts"
 	}
 	if s.detail {
@@ -295,7 +295,8 @@ func (m *app) View() string {
 		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
 	}
 	if s.tab == 1 {
-		footer = " n New  p Presets  w Drafts  c Chains  / Search  t Theme  ? Help"
+		footer = ruleActionFooter()
+		if m.draftNotice!=""{filter=m.draftNotice}
 	}
 	if s.search {
 		footer = " Enter Apply  Esc Clear  Ctrl+U Clear input"

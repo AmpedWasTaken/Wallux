@@ -8,7 +8,7 @@ The inspection build is not a production firewall manager yet.
 | TUI ordered change preview | Implemented for queued additions |
 | Drift check | Observed rules/order, chain metadata, sources and warnings only |
 | Kernel/backend transaction validation | Native nftables append-only check mode; other operations/backends open |
-| Existing rule management UI | Open |
+| Existing rule management UI | Staged edit/copy for a conservative subset, delete and move previews; live application open |
 | Independent management-access recovery | Open |
 | Rollback and full-fidelity capture | Open |
 | Persistence through owning manager | Open |
