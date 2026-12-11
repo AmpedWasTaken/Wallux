@@ -101,6 +101,12 @@ Press F6 to save appearance, graph units, focus mode and table sorting. Non-root
 
 The default remains read-only. An opt-in root/systemd management mode supports a restricted native nftables append transaction with independent timeout recovery, conservative socket-port protection and explicit keep/rollback. Read [Safe Apply scope and limitations](docs/SAFE-APPLY.md) before use. Existing rule edits and other backends remain staged only.
 
+### Floating controls
+
+| Select menu | Command palette |
+| --- | --- |
+| ![Dropdown](docs/screenshots/dropdown.png) | ![Command palette](docs/screenshots/palette.png) |
+
 ### Light theme
 
 <img src="docs/screenshots/light.png" alt="Wallux light theme and independent table interaction states" width="100%">

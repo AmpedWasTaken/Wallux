@@ -95,9 +95,9 @@ func (m *app) paletteKey(v tea.KeyPressMsg) tea.Cmd {
 	case "down":
 		p.selected++
 	case "pgup":
-		p.selected -= max(1, m.layout().body-4)
+		p.selected -= max(1, m.modalHeight()-4)
 	case "pgdown":
-		p.selected += max(1, m.layout().body-4)
+		p.selected += max(1, m.modalHeight()-4)
 	case "ctrl+u":
 		p.query = ""
 		p.selected = 0

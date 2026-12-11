@@ -299,7 +299,7 @@ func (m *app) smartKey(v tea.KeyPressMsg) {
 	b.hover = noHover
 	k := v.String()
 	if b.menu != nil {
-		b.menuKey(v, m.layout().body)
+		b.menuKey(v, m.modalHeight())
 		return
 	}
 	if k == "space" || k == "f5" {

@@ -25,8 +25,10 @@ func TestDeletionConfirmation(t *testing.T) {
 		t.Fatal("stale confirmation accepted")
 	}
 	m.selectedRuleAction("delete")
-	g := m.layout()
-	m.mouse(pointerEvent{X: 15, Y: m.height - 4, Action: pointerActionPress, Button: tea.MouseLeft})
+	p,ok:=m.modal()
+	if !ok{t.Fatal("missing modal")}
+	g:=p.g
+	m.mouse(pointerEvent{X:p.x+15,Y:p.y+g.body-2, Action: pointerActionPress, Button: tea.MouseLeft})
 	if m.dialog != nil || len(m.drafts) != 1 {
 		t.Fatalf("mouse confirmation failed: %v %d %v", g, len(m.drafts), m.dialog)
 	}

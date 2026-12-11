@@ -73,7 +73,7 @@ func (m *app) clearPointer() {
 	}
 }
 func (m *app) plainTable() bool {
-	return m.tableActive() && m.builder == nil && !m.draftView && m.changePlan == nil && m.dialog == nil && m.commands == nil
+	return !m.s.search && m.tableActive() && m.builder == nil && !m.draftView && m.changePlan == nil && m.dialog == nil && m.commands == nil
 }
 func (m *app) toolbarHit(x, y int, g layout) string {
 	if !g.valid || !m.plainTable() || m.s.tab != 1 || m.tableHeaderRows(g) != 5 || y < 4 || y >= 7 {

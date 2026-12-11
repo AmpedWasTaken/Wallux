@@ -19,7 +19,7 @@ var ruleButtons = []toolButton{
 }
 
 func (m *app) tableActive() bool {
-	return !m.s.detail && !m.s.chainPicker && !m.s.search && !m.help && (m.s.tab == 1 || m.s.tab == 2)
+	return !m.s.detail && !m.s.chainPicker && !m.help && (m.s.tab == 1 || m.s.tab == 2)
 }
 func toolbarButtons(width int) []toolButton {
 	used := 0
