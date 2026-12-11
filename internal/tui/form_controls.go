@@ -11,7 +11,7 @@ import (
 // Short terminals keep the compact single-row controls.
 func (b *builder) controlRows(g layout) []formRow {
 	base:=b.formRows()
-	width:=max(8,g.main-5)
+	width:=max(8,g.main-6)
 	tall:=g.body>=27 && g.main>=45
 	out:=make([]formRow,0,len(base)*3)
 	for _,r:=range base {
