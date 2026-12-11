@@ -172,8 +172,11 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		offset := max(0, min(m.builder.offset, max(0, len(lines)-(g.body-2))))
 		return lines[offset:], "NEW RULE · DRAFT ONLY"
 	}
+	if m.draftView {
+		return m.draftRows(g), fmt.Sprintf("DRAFT QUEUE · %d",len(m.drafts))
+	}
 	if m.help {
-		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
+		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  p    Quick presets", "  w    Draft queue", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
 		return textCells(help, g.main-4), "Keyboard shortcuts"
 	}
 	if s.detail {
@@ -255,6 +258,14 @@ func (m *app) View() string {
 		if m.builder != nil {
 			inspector = textCells([]string{"Rule setup", "Draft only", "", "Choose an existing chain and explicit network.", "Nothing is applied to the firewall."}, g.inspector-4)
 		}
+		if m.draftView && m.builder == nil {
+			lines := []string{"Session drafts", "Not applied or persisted."}
+			if len(m.drafts)>0 {
+				d := m.drafts[m.draftIndex]
+				lines = append(lines, "", d.summary(), d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
+			}
+			inspector = textCells(lines,g.inspector-4)
+		}
 		right := m.panel("INSPECTOR", inspector, g.inspector, g.body)
 		for i := range main {
 			main[i] += right[i]
@@ -269,7 +280,7 @@ func (m *app) View() string {
 	}
 	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  r Refresh  ? Help  q Quit"
 	if s.tab == 1 {
-		footer = " n New rule  c Chains  / Search  Enter Details  ? Help  q Quit"
+		footer = " n New  p Presets  w Drafts  c Chains  / Search  ? Help"
 	}
 	if s.search {
 		footer = " Enter Apply  Esc Clear  Ctrl+U Clear input"
@@ -280,8 +291,12 @@ func (m *app) View() string {
 	if s.detail {
 		footer = " ↑↓ Scroll  Esc Back  ? Help  q Quit"
 	}
+	if m.draftView {
+		filter = "DRAFT QUEUE · SESSION ONLY · " + m.draftNotice
+		footer = " n New  e Edit  d Copy  x Remove  J/K Reorder  Esc Back"
+	}
 	if m.builder != nil {
-		footer = " Enter Next  Shift+Tab Back  Esc Discard  ↑↓ Choose/Scroll"
+		footer = " Enter Next/Queue  Shift+Tab Back  Esc Discard  ↑↓ Choose/Scroll"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(" LOCAL ONLY  ·  No automatic firewall changes", w), "border"))...), "\n")
 }
