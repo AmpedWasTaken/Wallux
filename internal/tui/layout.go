@@ -113,8 +113,13 @@ func (m *app) layout() layout {
 
 func (m *app) panel(title string, rows []cell, width, height int) []string {
 	inner := max(1, width-2)
-	focused:=strings.HasPrefix(title,"▸ ")
-	border := func(v string) string {if focused{return m.paint(v,"brand")};return m.paint(v,"border") }
+	focused := strings.HasPrefix(title, "▸ ")
+	border := func(v string) string {
+		if focused {
+			return m.paint(v, "brand")
+		}
+		return m.paint(v, "border")
+	}
 	heading := strings.TrimRight(fit(" "+title+" ", max(1, inner-2)), " ") + " "
 	lines := []string{border("┌─") + m.paint(heading, "brand") + border(strings.Repeat("─", max(0, inner-1-lipgloss.Width(heading)))+"┐")}
 	for i := 0; i < height-2; i++ {
@@ -123,7 +128,7 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 			r = rows[i]
 		}
 		content := m.paint(fit(r.text, inner-1), r.tone)
-		if m.tableActive() && m.builder == nil && m.commands == nil && m.dialog == nil && !m.draftView && m.changePlan == nil && i >= m.tableHeaderRows(m.layout()) && (strings.HasPrefix(strings.TrimPrefix(title,"▸ "), "Rules ·") || strings.HasPrefix(strings.TrimPrefix(title,"▸ "), "Local services ·")) {
+		if m.tableActive() && m.builder == nil && m.commands == nil && m.dialog == nil && !m.draftView && m.changePlan == nil && i >= m.tableHeaderRows(m.layout()) && (strings.HasPrefix(strings.TrimPrefix(title, "▸ "), "Rules ·") || strings.HasPrefix(strings.TrimPrefix(title, "▸ "), "Local services ·")) {
 			content = m.paintSearch(fit(r.text, inner-1), r.tone)
 		}
 		if m.plainTable() && m.s.tab == 1 && strings.HasPrefix(title, "Rules ·") && m.tableHeaderRows(m.layout()) == 5 && i < 3 {
@@ -147,7 +152,10 @@ func (m *app) nav() []cell {
 		if i == m.s.tab {
 			prefix, tone = "▸ ", "activeTab"
 		}
-		if m.activePane()==paneNav&&i==m.navCursor{prefix="› ";tone="cursorhover"}
+		if m.activePane() == paneNav && i == m.navCursor {
+			prefix = "› "
+			tone = "cursorhover"
+		}
 		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, i+1, t), tone})
 	}
 	out = append(out, cell{}, cell{" WORKSPACE", "brand"}, cell{" Local host", "muted"}, cell{" Read-only", "info"}, cell{}, cell{" THEME", "brand"}, cell{" " + palettes[m.theme].name + "  [t]", "muted"})
@@ -311,9 +319,9 @@ func (m *app) renderBase() string {
 		}
 	}
 	rows, title := m.mainRows(g)
-	main := m.panel(m.paneTitle(paneMain,title), rows, g.main, g.body)
+	main := m.panel(m.paneTitle(paneMain, title), rows, g.main, g.body)
 	if g.sidebar > 0 {
-		side := m.panel(m.paneTitle(paneNav,"WORKBENCH"), m.nav(), g.sidebar, g.body)
+		side := m.panel(m.paneTitle(paneNav, "WORKBENCH"), m.nav(), g.sidebar, g.body)
 		for i := range main {
 			main[i] = side[i] + main[i]
 		}
@@ -331,8 +339,11 @@ func (m *app) renderBase() string {
 			}
 			inspector = textCells(lines, g.inspector-4)
 		}
-		if m.workspaceActive(){offset:=max(0,min(m.inspectorOffset,max(0,len(inspector)-(g.body-2))));inspector=inspector[offset:]}
-		right := m.panel(m.paneTitle(paneInspector,"INSPECTOR"), inspector, g.inspector, g.body)
+		if m.workspaceActive() {
+			offset := max(0, min(m.inspectorOffset, max(0, len(inspector)-(g.body-2))))
+			inspector = inspector[offset:]
+		}
+		right := m.panel(m.paneTitle(paneInspector, "INSPECTOR"), inspector, g.inspector, g.body)
 		for i := range main {
 			main[i] += right[i]
 		}
@@ -409,9 +420,13 @@ func (m *app) renderBase() string {
 	}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
-		bottom = " "+m.focusLabel()+" ·"+m.paneStatus()+" · Ctrl+K Commands · F6 Save settings"
-		if m.activePane()==paneNav{footer=" ↑↓ Choose view  Enter Open  F7 Next pane  Esc Workspace"}
-		if m.activePane()==paneInspector{footer=" ↑↓ Scroll  PgUp/PgDn  Enter Full details  F7 Next pane  Esc Workspace"}
+		bottom = " " + m.focusLabel() + " ·" + m.paneStatus() + " · Ctrl+K Commands · F6 Save settings"
+		if m.activePane() == paneNav {
+			footer = " ↑↓ Choose view  Enter Open  F7 Next pane  Esc Workspace"
+		}
+		if m.activePane() == paneInspector {
+			footer = " ↑↓ Scroll  PgUp/PgDn  Enter Full details  F7 Next pane  Esc Workspace"
+		}
 		if s.tab == 1 {
 			bottom += " · " + m.selectionLabel()
 			if m.pointer.hoverButton != "" && m.buttonDisabled(m.pointer.hoverButton) {

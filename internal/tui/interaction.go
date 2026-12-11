@@ -68,7 +68,7 @@ type pointerState struct {
 
 func (m *app) clearPointer() {
 	m.pointer = pointerState{}
-	m.paneHint=false
+	m.paneHint = false
 	if m.builder != nil {
 		m.builder.hover = noHover
 	}

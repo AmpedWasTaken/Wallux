@@ -17,41 +17,41 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
-	ctx                        context.Context
-	paneFocus pane
-	navCursor,inspectorOffset int
-	paneHint bool
-	preferencesPending,recoveryPollPending,recoveryDecisionPending bool
-	samplePending              bool
-	sampleGeneration           uint64
-	pointer                    pointerState
-	marks                      map[ruleRef]bool
-	s                          state
-	width, height              int
-	help                       bool
-	noColor                    bool
-	theme                      int
-	managed                    bool
-	planArmed, planStarting    bool
-	recoveryID, recoveryNotice string
-	recoveryStatus             changes.RecoveryStatus
-	settingsNotice             string
-	commands                   *commandPalette
-	dialog                     *confirmation
-	focusMode                  bool
-	trafficName                string
-	trafficPackets             bool
-	trafficGraph               int
-	builder                    *builder
-	drafts                     []ruleDraft
-	draftView                  bool
-	draftIndex                 int
-	draftNotice                string
-	draftBaseline              string
-	changePlan                 *changes.Plan
-	planOffset                 int
-	planChecking               bool
-	planCheckResult            string
+	ctx                                                              context.Context
+	paneFocus                                                        pane
+	navCursor, inspectorOffset                                       int
+	paneHint                                                         bool
+	preferencesPending, recoveryPollPending, recoveryDecisionPending bool
+	samplePending                                                    bool
+	sampleGeneration                                                 uint64
+	pointer                                                          pointerState
+	marks                                                            map[ruleRef]bool
+	s                                                                state
+	width, height                                                    int
+	help                                                             bool
+	noColor                                                          bool
+	theme                                                            int
+	managed                                                          bool
+	planArmed, planStarting                                          bool
+	recoveryID, recoveryNotice                                       string
+	recoveryStatus                                                   changes.RecoveryStatus
+	settingsNotice                                                   string
+	commands                                                         *commandPalette
+	dialog                                                           *confirmation
+	focusMode                                                        bool
+	trafficName                                                      string
+	trafficPackets                                                   bool
+	trafficGraph                                                     int
+	builder                                                          *builder
+	drafts                                                           []ruleDraft
+	draftView                                                        bool
+	draftIndex                                                       int
+	draftNotice                                                      string
+	draftBaseline                                                    string
+	changePlan                                                       *changes.Plan
+	planOffset                                                       int
+	planChecking                                                     bool
+	planCheckResult                                                  string
 }
 
 func Run(ctx context.Context, demo bool) error { return run(ctx, demo, false) }
@@ -88,8 +88,8 @@ func (m *app) Init() tea.Cmd { return tea.Batch(m.collectCmd(), nextTick()) }
 
 func (m *app) setTab(t int) {
 	m.clearPointer()
-	m.paneFocus=paneMain
-	m.inspectorOffset=0
+	m.paneFocus = paneMain
+	m.inspectorOffset = 0
 	m.s.tab = (t + len(tabs)) % len(tabs)
 	m.s.selected, m.s.detailOffset = 0, 0
 	m.s.filter = ""
@@ -97,7 +97,7 @@ func (m *app) setTab(t int) {
 }
 
 func (m *app) move(n int) {
-	m.inspectorOffset=0
+	m.inspectorOffset = 0
 	if m.s.tab == 3 && !m.s.detail {
 		m.cycleTraffic(n)
 		return
@@ -198,7 +198,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.clearPointer()
 		m.width, m.height = max(1, v.Width), max(1, v.Height)
-		m.paneFocus=m.activePane()
+		m.paneFocus = m.activePane()
 		m.clampInspector()
 	case collected:
 		m.applyCollection(v.result)
@@ -213,14 +213,14 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case trafficSample:
 		m.applySample(v)
 	case preferencesSaved:
-		m.preferencesPending=false
-		m.settingsNotice=v.message
+		m.preferencesPending = false
+		m.settingsNotice = v.message
 	case recoveryPolled:
 		m.applyRecoveryPoll(v)
 	case recoveryDecided:
 		m.applyRecoveryDecision(v)
 	case tick:
-		return m, tea.Batch(nextTick(),m.sampleCmd(),m.recoveryPollCmd())
+		return m, tea.Batch(nextTick(), m.sampleCmd(), m.recoveryPollCmd())
 	case tea.MouseMsg:
 		m.mouse(normalizePointer(v))
 	case tea.PasteMsg:
@@ -235,8 +235,12 @@ func (m *app) mouse(v pointerEvent) {
 	if m.modalPointer(v) {
 		return
 	}
-	if m.tooltipPointer(v){return}
-	if m.paneMouse(v){return}
+	if m.tooltipPointer(v) {
+		return
+	}
+	if m.paneMouse(v) {
+		return
+	}
 	if m.tablePointer(v) {
 		return
 	}
@@ -292,7 +296,7 @@ func (m *app) mouse(v pointerEvent) {
 	}
 	if !m.s.detail && v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.Y == m.height-1 && v.X >= 1 && v.X < 1+len(m.focusLabel()) && m.layout().valid {
 		m.focusMode = !m.focusMode
-		m.paneFocus=m.activePane()
+		m.paneFocus = m.activePane()
 		return
 	}
 	if v.Button == tea.MouseWheelUp {
@@ -331,7 +335,7 @@ func (m *app) mouse(v pointerEvent) {
 		return
 	}
 	if m.tableActive() {
-		m.inspectorOffset=0
+		m.inspectorOffset = 0
 		m.tableClick(v, g)
 		return
 	}
@@ -417,8 +421,10 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if m.paneKey(k){return nil}
-	m.inspectorOffset=0
+	if m.paneKey(k) {
+		return nil
+	}
+	m.inspectorOffset = 0
 	switch k {
 	case "space":
 		if m.plainTable() && s.tab == 1 {
@@ -444,7 +450,7 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		}
 	case "f4":
 		m.focusMode = !m.focusMode
-		m.paneFocus=m.activePane()
+		m.paneFocus = m.activePane()
 	case "t":
 		m.theme = (m.theme + 1) % len(palettes)
 	case "g":
