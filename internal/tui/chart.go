@@ -209,12 +209,12 @@ func (m *app) trafficRows(g layout) []cell {
 	}
 	// Compact screens prioritize current metrics over a clipped graph.
 	available := g.body - 2 - len(rows)
-	if available >= 8 {
+	if available >= 9 {
 		rows = append(rows, cell{})
-		h := min(20, max(1, (available-6)/2))
+		h := min(20, max(1, (available-7)/2))
 		scale := chartScale(pts, packets)
-		rows = append(rows, chartCells(pts, g.main-2, h, scale, false, packets)...)
-		rows = append(rows, chartCells(pts, g.main-2, h, scale, true, packets)...)
+		rows = append(rows, chartCells(pts, g.main-3, h, scale, false, packets)...)
+		rows = append(rows, chartCells(pts, g.main-3, h, scale, true, packets)...)
 		rows = append(rows, cell{fmt.Sprintf(" %d/%d samples · newest at right · shared scale", len(pts), historyLimit), "muted"})
 	} else if available >= 2 {
 		rx, tx, _ := graph(pts, max(1, min(32, g.main-8)))
@@ -227,7 +227,7 @@ func (m *app) trafficRows(g layout) []cell {
 		}
 		rows = append(rows, cell{" RX " + rx, "rx"}, cell{" TX " + tx, "tx"})
 	}
-	rows = append(rows, cell{}, cell{fmt.Sprintf(" Total RX %d B  ·  TX %d B", iface.RxBytes, iface.TxBytes), "muted"})
+	rows = append(rows, cell{fmt.Sprintf(" Total RX %d B  ·  TX %d B", iface.RxBytes, iface.TxBytes), "muted"})
 	for _, w := range m.s.trafficWarnings {
 		rows = append(rows, textCells([]string{"! " + w}, g.main-4)...)
 	}
