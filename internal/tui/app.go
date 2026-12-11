@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -16,16 +17,20 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
-	ctx           context.Context
-	s             state
-	width, height int
-	help          bool
-	noColor       bool
-	builder       *builder
-	drafts        []ruleDraft
-	draftView     bool
-	draftIndex    int
-	draftNotice   string
+	ctx             context.Context
+	s               state
+	width, height   int
+	help            bool
+	noColor         bool
+	builder         *builder
+	drafts          []ruleDraft
+	draftView       bool
+	draftIndex      int
+	draftNotice     string
+	changePlan      *changes.Plan
+	planOffset      int
+	planChecking    bool
+	planCheckResult string
 }
 
 func Run(ctx context.Context, demo bool) error {
@@ -115,6 +120,11 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = max(1, v.Width), max(1, v.Height)
 	case collected:
 		m.applyCollection(v.result)
+	case checkedPlan:
+		if m.changePlan == v.plan {
+			m.planChecking = false
+			m.planCheckResult = v.message
+		}
 	case tick:
 		m.sample(time.Now())
 		return m, nextTick()
@@ -127,6 +137,15 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v tea.MouseMsg) {
+	if m.changePlan != nil {
+		if v.Button == tea.MouseButtonWheelUp {
+			m.planOffset = max(0, m.planOffset-3)
+		}
+		if v.Button == tea.MouseButtonWheelDown {
+			m.planOffset += 3
+		}
+		return
+	}
 	if m.builder != nil {
 		g := geometry(m.width, m.height)
 		if g.valid {
@@ -196,6 +215,9 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	k := v.String()
 	if k == "ctrl+c" {
 		return tea.Quit
+	}
+	if m.changePlan != nil {
+		return m.planKey(v)
 	}
 	if m.builder != nil {
 		m.syncBuilderInterfaces()

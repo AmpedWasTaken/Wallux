@@ -86,6 +86,8 @@ func (m *app) editDraft(copyRule bool) {
 func (m *app) draftKey(v tea.KeyMsg) {
 	m.draftNotice = ""
 	switch v.String() {
+	case "v":
+		m.openPlan()
 	case "esc":
 		m.draftView = false
 	case "up", "k":
