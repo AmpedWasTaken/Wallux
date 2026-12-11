@@ -78,3 +78,7 @@ Process/service attribution, rule ownership evidence, full configuration semanti
 New and existing rule editors share bordered controls, reverse-video focus, contextual hover help and a live declarative preview. Larger windows render full single-line box outlines; smaller windows retain compact controls. Review and Queue are separate stages; no changes are applied to the firewall.
 
 Select a choice field and press Space/F5 (or click the focused field again) to open the dropdown. Arrow keys navigate; Enter commits and Esc cancels. Port and CIDR inputs support cursor movement, Home/End, Delete, Backspace and Ctrl+U. Invalid pasted characters are rejected as a whole. Drafts remain staged only.
+
+### Command palette and confirmation
+
+Ctrl+K opens searchable commands from the explorer. Use arrows, Enter or click a result. Esc cancels. Deleting a selected rule now opens a confirmation with Cancel selected by default; confirming stages the exact original rule only if the collected baseline still matches. No live firewall changes are performed.
