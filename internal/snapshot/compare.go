@@ -13,12 +13,12 @@ type ChainChange struct {
 }
 
 type Comparison struct {
-	RuleChanges                 []Change
-	ChainChanges                []ChainChange
-	OldIntegrity, NewIntegrity  string
-	CoverageComparable          bool
-	OldWarnings, NewWarnings    []string
-	Limitations                 []string
+	RuleChanges                []Change
+	ChainChanges               []ChainChange
+	OldIntegrity, NewIntegrity string
+	CoverageComparable         bool
+	OldWarnings, NewWarnings   []string
+	Limitations                []string
 }
 
 func chainKey(c firewall.Chain) string {
@@ -60,14 +60,14 @@ func sameSources(a, b []string) bool {
 // Compare describes local configuration observations, never a reachability verdict.
 func Compare(a, b Snapshot) Comparison {
 	out := Comparison{
-		RuleChanges: Diff(a, b),
-		ChainChanges: []ChainChange{},
-		OldIntegrity: a.Integrity(),
-		NewIntegrity: b.Integrity(),
+		RuleChanges:        Diff(a, b),
+		ChainChanges:       []ChainChange{},
+		OldIntegrity:       a.Integrity(),
+		NewIntegrity:       b.Integrity(),
 		CoverageComparable: sameSources(a.Inventory.Sources, b.Inventory.Sources) && len(a.Inventory.Warnings) == 0 && len(b.Inventory.Warnings) == 0,
-		OldWarnings: a.Inventory.Warnings,
-		NewWarnings: b.Inventory.Warnings,
-		Limitations: []string{"Observed rules and chain policies only; named sets, hook priorities, namespaces and full rule semantics are not compared.", "Checksums detect corruption, not authenticity or host identity."},
+		OldWarnings:        a.Inventory.Warnings,
+		NewWarnings:        b.Inventory.Warnings,
+		Limitations:        []string{"Observed rules and chain policies only; named sets, hook priorities, namespaces and full rule semantics are not compared.", "Checksums detect corruption, not authenticity or host identity."},
 	}
 	if !out.CoverageComparable {
 		out.Limitations = append(out.Limitations, "Collection sources differ or coverage is incomplete; apparent removals may reflect unavailable data.")

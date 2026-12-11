@@ -65,7 +65,7 @@ func run(ctx context.Context, args []string) error {
 			}
 			return printJSON(struct {
 				Integrity string
-				Version int
+				Version   int
 			}{s.Integrity(), s.Version})
 		}
 		if len(args) != 3 || args[1] != "create" {
