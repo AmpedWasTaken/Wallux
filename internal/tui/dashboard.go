@@ -1,0 +1,51 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
+)
+
+func permissionWarning(w string) bool {
+	w=strings.ToLower(w)
+	return strings.Contains(w,"operation not permitted")||strings.Contains(w,"permission denied")||strings.Contains(w,"you must be root")
+}
+
+func (m *app) dashboard(g layout) []cell {
+	s:=&m.s
+	width:=g.main-4
+	out:=[]cell{{" FIREWALL INVENTORY","brand"},{}}
+	rules,chains:=fmt.Sprint(len(s.inv.Rules)),fmt.Sprint(len(s.inv.Chains))
+	if s.loading||len(s.inv.Sources)==0||(len(s.inv.Rules)==0&&len(s.inv.Warnings)>0){rules,chains="—","—"}
+	if len(s.inv.Warnings)>0 && rules!="—" {rules+="*";chains+="*"}
+	metrics:=[]string{rules+" rules",chains+" chains",fmt.Sprintf("%d local sockets",len(s.host.Sockets)),fmt.Sprintf("%d observations",len(firewall.Audit(s.inv)))}
+	if width>=64 {
+		out=append(out,cell{" "+strings.Join(metrics,"   │   "),"brand"})
+	}else {
+		out=append(out,cell{" "+metrics[0]+"   ·   "+metrics[1],"brand"},cell{" "+metrics[2]+"   ·   "+metrics[3],"brand"})
+	}
+	out=append(out,cell{},cell{" COLLECTION STATUS","brand"})
+	status:="Collected; not a security verdict."
+	if s.loading {status="Collecting firewall inventory…"}else if len(s.inv.Warnings)>0||len(s.inv.Sources)==0{status="Incomplete firewall inventory. Coverage is unknown."}
+	for _,v:=range wrapPanel([]string{status},width){out=append(out,cell{" "+v,"info"})}
+	if len(s.inv.Warnings)>0||len(s.inv.Sources)==0 {
+		denied:=false
+		for _,w:=range s.inv.Warnings{denied=denied||permissionWarning(w)}
+		if denied {out=append(out,textCells([]string{"Permission denied. Run Wallux with sudo in the Linux environment, or use wallux demo without root."},width)...)}
+		out=append(out,textCells([]string{"Open Audit (5) for full collector diagnostics. Observed counts may be partial."},width)...)
+	}
+	out=append(out,cell{},cell{" DATA SOURCES","brand"})
+	if len(s.inv.Sources)==0 {out=append(out,cell{" No successful firewall source","muted"})}
+	for _,source:=range s.inv.Sources{out=append(out,cell{" · "+source,""})}
+	out=append(out,cell{},cell{" CHAIN POLICIES","brand"})
+	if len(s.inv.Chains)==0 {out=append(out,cell{" No chain policies observed","muted"})}
+	for _,c:=range s.inv.Chains{out=append(out,cell{" "+c.Family+" / "+c.Table+" / "+c.Name+"    "+c.Policy,""})}
+	return out
+}
+
+func (m *app) dashboardWindow(g layout) []cell {
+	rows:=m.dashboard(g)
+	start:=max(0,min(m.s.selected,max(0,len(rows)-(g.body-2))))
+	return rows[start:]
+}

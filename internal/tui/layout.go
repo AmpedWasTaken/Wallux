@@ -19,11 +19,11 @@ func geometry(w, h int) layout {
 		return g
 	}
 	if w >= 80 {
-		g.sidebar = 21
+		g.sidebar = 18
 		g.main -= g.sidebar
 	}
-	if w >= 122 {
-		g.inspector = 37
+	if w >= 100 {
+		g.inspector = 32
 		g.main -= g.inspector
 	}
 	return g
@@ -84,36 +84,20 @@ func scrollStart(selected, total, visible int) int {
 	return max(0, min(selected-visible+1, max(0, total-visible)))
 }
 
-func (m *app) paint(v, tone string) string {
-	if m.noColor {
-		return v
+func (m *app) layout() layout {
+	g:=geometry(m.width,m.height)
+	if m.builder==nil && !m.draftView && m.changePlan==nil && (m.s.tab==0 || m.s.tab==3) {
+		g.main+=g.inspector
+		g.inspector=0
 	}
-	style := lipgloss.NewStyle()
-	switch tone {
-	case "brand":
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#3F6212", Dark: "#BEF264"}).Bold(true)
-	case "selected":
-		style = style.Foreground(lipgloss.Color("#ECFCCB")).Background(lipgloss.Color("#34451F")).Bold(true)
-	case "hover":
-		style = style.Foreground(lipgloss.Color("#E2E8F0")).Background(lipgloss.Color("#253247"))
-	case "border":
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#94A3B8", Dark: "#3B4656"})
-	case "warning":
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#92400E", Dark: "#FBBF24"})
-	case "muted":
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#475569", Dark: "#94A3B8"})
-	case "info":
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#075985", Dark: "#7DD3FC"})
-	default:
-		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#1E293B", Dark: "#E2E8F0"})
-	}
-	return style.Render(v)
+	return g
 }
 
 func (m *app) panel(title string, rows []cell, width, height int) []string {
 	inner := max(1, width-2)
 	border := func(v string) string { return m.paint(v, "border") }
-	lines := []string{border("╭") + m.paint(fit(" "+title+" ", inner), "brand") + border("╮")}
+	heading:=strings.TrimRight(fit(" "+title+" ",inner)," ")
+	lines := []string{border("╭")+m.paint(heading,"brand")+border(strings.Repeat("─",max(0,inner-lipgloss.Width(heading)))+"╮")}
 	for i := 0; i < height-2; i++ {
 		r := cell{}
 		if i < len(rows) {
@@ -134,7 +118,7 @@ func (m *app) nav() []cell {
 		}
 		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, i+1, t), tone})
 	}
-	out = append(out, cell{}, cell{" WORKSPACE", "brand"}, cell{" Local host", "muted"}, cell{" Read-only", "info"})
+	out = append(out, cell{}, cell{" WORKSPACE", "brand"}, cell{" Local host", "muted"}, cell{" Read-only", "info"}, cell{}, cell{" THEME", "brand"}, cell{" "+palettes[m.theme].name+"  [t]", "muted"})
 	return out
 }
 
@@ -190,6 +174,8 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		offset := max(0, min(s.detailOffset, max(0, len(lines)-(g.body-2))))
 		return textCells(lines[offset:], g.main-4), "Details · Esc back"
 	}
+	if s.tab==0 {return m.dashboardWindow(g),"Overview"}
+	if s.tab==3 {return m.trafficRows(g),"Network activity"}
 	rows := s.rows()
 	if len(rows) == 0 {
 		msg := "No matching records."
@@ -202,6 +188,10 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	out := make([]cell, 0, g.body-2)
 	for i := start; i < len(rows) && len(out) < g.body-2; i++ {
 		line := rows[i]
+		if s.tab==4 {
+			// Long collector output belongs to the inspector / detail view.
+			if cut:=strings.Index(line," — ");cut>=0 {line=line[:cut]}
+		}
 		tone, prefix := "", "  "
 		if strings.HasPrefix(line, "[REVIEW]") || strings.HasPrefix(line, "[UNKNOWN]") || strings.HasPrefix(strings.TrimSpace(line), "!") {
 			tone = "warning"
@@ -230,12 +220,12 @@ func textCells(lines []string, width int) []cell {
 
 func (m *app) View() string {
 	w, h := m.width, m.height
-	g := geometry(w, h)
+	g := m.layout()
 	if !g.valid {
 		return m.paint(fit("Wallux · enlarge terminal (38×12)", w), "brand")
 	}
 	s := &m.s
-	brand := " WALLUX  /  FIREWALL WORKBENCH"
+	brand := " WALLUX  /  Firewall workbench"
 	status := "READ ONLY · " + m.status() + " "
 	brandWidth := w - lipgloss.Width(status)
 	var header string
@@ -244,7 +234,8 @@ func (m *app) View() string {
 	} else {
 		header = m.paint(fit(brand, brandWidth), "brand") + m.paint(status, "muted")
 	}
-	metrics := fmt.Sprintf(" %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(firewall.Audit(s.inv)))
+	metrics := fmt.Sprintf(" Observed: %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(firewall.Audit(s.inv)))
+	if !s.loading && (len(s.inv.Sources)==0 || len(s.inv.Warnings)>0) {metrics=fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations",len(s.host.Sockets),len(firewall.Audit(s.inv)))}
 	if s.loading {
 		metrics = " Collecting local inventory…"
 	}
@@ -284,9 +275,11 @@ func (m *app) View() string {
 	if s.demo {
 		filter = "DEMO · " + filter
 	}
-	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  r Refresh  ? Help  q Quit"
+	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  t Theme  r Refresh  ? Help" 
+	if s.tab==0 {footer=" Tab Views  ↑↓ Scroll  5 Audit  t Theme  r Refresh  q Quit"}
+	if s.tab==3 {footer=" ↑↓ Interface  u Units  t Theme  Tab Views  q Quit"}
 	if s.tab == 1 {
-		footer = " n New  p Presets  w Drafts  c Chains  / Search  ? Help"
+		footer = " n New  p Presets  w Drafts  c Chains  / Search  t Theme  ? Help"
 	}
 	if s.search {
 		footer = " Enter Apply  Esc Clear  Ctrl+U Clear input"

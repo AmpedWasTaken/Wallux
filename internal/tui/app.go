@@ -22,6 +22,9 @@ type app struct {
 	width, height   int
 	help            bool
 	noColor         bool
+	theme int
+	trafficName string
+	trafficPackets bool
 	builder         *builder
 	drafts          []ruleDraft
 	draftView       bool
@@ -39,6 +42,7 @@ func Run(ctx context.Context, demo bool) error {
 		s:     state{demo: demo, loading: true, history: trafficHistory{}},
 		width: 80, height: 24,
 		noColor: os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb",
+		theme:themeIndex(os.Getenv("WALLUX_THEME")),
 	}
 	_, err := tea.NewProgram(m, tea.WithContext(ctx), tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
 	return err
@@ -63,6 +67,8 @@ func (m *app) setTab(t int) {
 }
 
 func (m *app) move(n int) {
+	if m.s.tab==3 && !m.s.detail {m.cycleTraffic(n);return}
+	if m.s.tab==0 && !m.s.detail {m.s.selected=max(0,min(m.s.selected+n,max(0,len(m.dashboard(m.layout()))-(m.layout().body-2))));return}
 	if m.s.detail {
 		m.s.detailOffset = max(0, m.s.detailOffset+n)
 	} else {
@@ -85,6 +91,10 @@ func (m *app) applyCollection(v result) {
 	s.sampled = time.Now()
 	s.updated = s.sampled
 	s.rates = nil
+	// A refresh interrupts the sampling interval; do not draw through it.
+	gaps:=make([]host.Rate,0,len(s.host.Interfaces))
+	for _,v:=range s.host.Interfaces{gaps=append(gaps,host.Rate{Name:v.Name})}
+	s.history.record(gaps)
 	s.loading = false
 	s.selected = max(0, min(s.selected, len(s.rows())-1))
 	s.detail = false
@@ -147,7 +157,7 @@ func (m *app) mouse(v tea.MouseMsg) {
 		return
 	}
 	if m.builder != nil {
-		g := geometry(m.width, m.height)
+		g := m.layout()
 		if g.valid {
 			m.syncBuilderInterfaces()
 			m.builderMouse(v, g)
@@ -155,7 +165,7 @@ func (m *app) mouse(v tea.MouseMsg) {
 		return
 	}
 	if m.draftView {
-		g := geometry(m.width, m.height)
+		g := m.layout()
 		if !g.valid {
 			return
 		}
@@ -187,7 +197,7 @@ func (m *app) mouse(v tea.MouseMsg) {
 	if v.Action != tea.MouseActionPress || v.Button != tea.MouseButtonLeft {
 		return
 	}
-	g := geometry(m.width, m.height)
+	g := m.layout()
 	if !g.valid {
 		return
 	}
@@ -195,6 +205,11 @@ func (m *app) mouse(v tea.MouseMsg) {
 		m.setTab(v.Y - 4)
 		return
 	}
+	if m.s.tab==3 {
+		if v.Y==4 && v.X>g.sidebar && v.X<g.sidebar+g.main-1 {m.cycleTraffic(1)}
+		return
+	}
+	if m.s.tab==0 {return}
 	if m.s.detail || v.X < g.sidebar || v.X >= g.sidebar+g.main {
 		return
 	}
@@ -264,6 +279,10 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	switch k {
+	case "t":
+		m.theme=(m.theme+1)%len(palettes)
+	case "u":
+		if s.tab==3 {m.trafficPackets=!m.trafficPackets}
 	case "q":
 		return tea.Quit
 	case "tab", "right":
