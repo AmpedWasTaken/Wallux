@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 func TestMirroredArea(t *testing.T) {
@@ -47,8 +47,8 @@ func TestGraphModeSwitch(t *testing.T) {
 	m := demoApp(115, 32)
 	m.setTab(3)
 	for _, mode := range []string{"Line", "ASCII", "Area"} {
-		m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
-		if m.graphMode() != mode || !strings.Contains(m.View(), mode) {
+		m.key(tea.KeyPressMsg{Text: "g"})
+		if m.graphMode() != mode || !strings.Contains(m.render(), mode) {
 			t.Fatalf("missing mode %s", mode)
 		}
 	}

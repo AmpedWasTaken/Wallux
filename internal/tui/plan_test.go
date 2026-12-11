@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestChangePreview(t *testing.T) {
@@ -15,7 +15,7 @@ func TestChangePreview(t *testing.T) {
 	m.builder.draft.peer = "192.0.2.0/24"
 	m.builder.step = 5
 	m.queueDraft()
-	m.draftKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("v")})
+	m.draftKey(tea.KeyPressMsg{Text: "v"})
 	if m.changePlan == nil || !strings.Contains(strings.Join(m.planLines(), " "), "AFTER (proposed)") {
 		t.Fatal("missing change preview")
 	}
@@ -23,7 +23,7 @@ func TestChangePreview(t *testing.T) {
 	if !strings.Contains(strings.Join(m.planLines(), " "), "STALE") {
 		t.Fatal("missing stale warning")
 	}
-	m.planKey(tea.KeyMsg{Type: tea.KeyEsc})
+	m.planKey(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if m.changePlan != nil || len(m.drafts) != 1 {
 		t.Fatal("closing preview altered drafts")
 	}

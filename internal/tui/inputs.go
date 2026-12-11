@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // selectMenu is a reusable single-choice controller. Navigation never commits
@@ -110,7 +110,7 @@ func (b *builder) commitSelect(index int) {
 	b.err = ""
 	b.hover = noHover
 }
-func (b *builder) menuKey(v tea.KeyMsg, height int) {
+func (b *builder) menuKey(v tea.KeyPressMsg, height int) {
 	p := b.menu
 	switch v.String() {
 	case "esc":
@@ -131,18 +131,18 @@ func (b *builder) menuKey(v tea.KeyMsg, height int) {
 		b.commitSelect(p.selected)
 	}
 }
-func (b *builder) menuMouse(v tea.MouseMsg, g layout) {
+func (b *builder) menuMouse(v pointerEvent, g layout) {
 	p := b.menu
 	switch v.Button {
-	case tea.MouseButtonWheelUp:
+	case tea.MouseWheelUp:
 		p.move(-3, g.body)
 		return
-	case tea.MouseButtonWheelDown:
+	case tea.MouseWheelDown:
 		p.move(3, g.body)
 		return
 	}
 	row := v.Y - 6
-	if v.Action == tea.MouseActionPress && v.Button == tea.MouseButtonLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && row >= 0 && row < p.visible(g.body) {
+	if v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.X > g.sidebar && v.X < g.sidebar+g.main-1 && row >= 0 && row < p.visible(g.body) {
 		b.commitSelect(p.start(g.body) + row)
 	}
 }
@@ -154,7 +154,7 @@ type cursorInput struct {
 	active     bool
 }
 
-func (c *cursorInput) edit(field int, value *string, v tea.KeyMsg, allowed string) bool {
+func (c *cursorInput) edit(field int, value *string, v tea.KeyPressMsg, allowed string) bool {
 	if !c.active || c.field != field {
 		c.field, c.pos, c.active = field, len(*value), true
 	}
@@ -181,10 +181,10 @@ func (c *cursorInput) edit(field int, value *string, v tea.KeyMsg, allowed strin
 			*value = (*value)[:c.pos] + (*value)[c.pos+1:]
 		}
 	default:
-		if v.Type != tea.KeyRunes {
+		if v.Text == "" {
 			return false
 		}
-		s := string(v.Runes)
+		s := string(v.Text)
 		if len(*value)+len(s) > 64 {
 			return true
 		}

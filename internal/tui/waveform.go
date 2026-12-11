@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"fmt"
 	"math"
 	"strings"
 )
@@ -118,7 +117,7 @@ func mirroredCells(points []trafficPoint, width, halfHeight int, scale float64, 
 	out = append(out, cell{" " + fit("0", axis) + "┼" + strings.Repeat("─", w), "muted"})
 	appendWave(tx, true, "tx")
 	out = append(out, cell{" TRANSMIT / TX", "brand"})
-	label := fmt.Sprintf(" %d/%d samples · newest at right · shared scale", len(points), historyLimit)
+	label := historyLabel(points, min(historyLimit, w*2), packets)
 	out = append(out, cell{label, "muted"})
 	return out
 }

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestPlotDimensionsAndGap(t *testing.T) {
@@ -47,23 +47,23 @@ func TestTrafficViewAndTheme(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		m.s.history.record(m.s.rates)
 	}
-	view := m.View()
+	view := m.render()
 	for _, v := range []string{"RECEIVE", "TRANSMIT", "1.00 Mbps", "20 pps", "shared scale"} {
 		if !strings.Contains(view, v) {
 			t.Fatalf("missing %s", v)
 		}
 	}
-	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("u")})
-	if !strings.Contains(m.View(), "Packet rate") {
+	m.key(tea.KeyPressMsg{Text: "u"})
+	if !strings.Contains(m.render(), "Packet rate") {
 		t.Fatal("units not changed")
 	}
-	m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("t")})
+	m.key(tea.KeyPressMsg{Text: "t"})
 	if palettes[m.theme].name != "dracula" {
 		t.Fatal("theme not changed")
 	}
 	for _, size := range [][2]int{{38, 12}, {60, 18}, {100, 30}, {180, 50}} {
 		m.width, m.height = size[0], size[1]
-		if lipgloss.Width(m.View()) > size[0] || lipgloss.Height(m.View()) != size[1] {
+		if lipgloss.Width(m.render()) > size[0] || lipgloss.Height(m.render()) != size[1] {
 			t.Fatal("layout overflow")
 		}
 	}
@@ -74,7 +74,7 @@ func TestDashboardIncomplete(t *testing.T) {
 	m.s.inv.Rules = nil
 	m.s.inv.Chains = nil
 	m.s.inv.Warnings = []string{"nft: Operation not permitted"}
-	v := m.View()
+	v := m.render()
 	if !strings.Contains(v, "Permission denied") || !strings.Contains(v, "— rules") || strings.Contains(v, "0 rules") {
 		t.Fatal("misleading coverage display")
 	}

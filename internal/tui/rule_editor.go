@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 // Only losslessly representable, simple rules enter the form. Unknown
@@ -346,7 +346,7 @@ func (m *app) ruleFooterClick(x int) {
 	pos := 1
 	for _, a := range ruleActions {
 		if x >= pos && x < pos+len(a.label) {
-			m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(a.key)})
+			m.key(tea.KeyPressMsg{Text: a.key})
 			return
 		}
 		pos += len(a.label) + 2

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestPreferenceRoundTrip(t *testing.T) {
@@ -50,7 +50,7 @@ func TestViewSortKeepsOriginalPositions(t *testing.T) {
 		t.Fatal("original sort not restored")
 	}
 	g := m.layout()
-	m.mouse(tea.MouseMsg{X: g.sidebar + 7, Y: 4 + m.tableHeaderRows(g) - 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m.mouse(pointerEvent{X: g.sidebar + 7, Y: 4 + m.tableHeaderRows(g) - 2, Action: pointerActionPress, Button: tea.MouseLeft})
 	if m.s.ruleSort.Key != "#" {
 		t.Fatal("header click failed")
 	}

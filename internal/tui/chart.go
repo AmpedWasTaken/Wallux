@@ -213,7 +213,7 @@ func (m *app) trafficRows(g layout) []cell {
 			h := min(20, max(1, (available-7)/2))
 			rows = append(rows, chartCells(pts, g.main-3, h, scale, false, packets)...)
 			rows = append(rows, chartCells(pts, g.main-3, h, scale, true, packets)...)
-			rows = append(rows, cell{fmt.Sprintf(" %d/%d samples · newest at right · shared scale", len(pts), historyLimit), "muted"})
+			rows = append(rows, cell{historyLabel(pts, min(historyLimit, max(1, (g.main-16)*2)), packets), "muted"})
 		} else {
 			h := min(20, max(1, (available-6)/2))
 			rows = append(rows, mirroredCells(pts, g.main-3, h, scale, packets, m.trafficGraph == 2)...)
@@ -248,4 +248,29 @@ func readableBytes(n uint64) string {
 		v /= 1024
 	}
 	return fmt.Sprint(n)
+}
+
+func historyLabel(points []trafficPoint, span int, packets bool) string {
+	var rx, tx float64
+	valid := 0
+	for _, p := range points {
+		if !p.valid {
+			continue
+		}
+		a, b := p.rx, p.tx
+		if packets {
+			a, b = p.rxPPS, p.txPPS
+		}
+		if !finiteRate(a) || !finiteRate(b) {
+			continue
+		}
+		valid++
+		rx = max(rx, a)
+		tx = max(tx, b)
+	}
+	peaks := "peaks —"
+	if valid > 0 {
+		peaks = "peak RX " + chartValue(rx, packets) + " / TX " + chartValue(tx, packets)
+	}
+	return fmt.Sprintf(" Last %ds · %d valid · %s · shared scale", span, valid, peaks)
 }

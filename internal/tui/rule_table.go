@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Table layout and mouse hit testing use the same dimensions.
@@ -19,7 +19,7 @@ var ruleButtons = []toolButton{
 }
 
 func (m *app) tableActive() bool {
-	return !m.s.detail && !m.s.chainPicker && !m.s.search && !m.help && (m.s.tab == 1 || m.s.tab == 2)
+	return !m.s.detail && !m.s.chainPicker && !m.help && (m.s.tab == 1 || m.s.tab == 2)
 }
 func toolbarButtons(width int) []toolButton {
 	used := 0
@@ -51,14 +51,14 @@ func (m *app) tableHeaderRows(g layout) int {
 	}
 	return 2
 }
-func (m *app) tableClick(v tea.MouseMsg, g layout) {
+func (m *app) tableClick(v pointerEvent, g layout) {
 	row := v.Y - 4
 	if m.s.tab == 1 && m.tableHeaderRows(g) == 5 && row >= 0 && row < 3 {
 		x := v.X - g.sidebar - 2
 		for _, b := range toolbarButtons(g.main - 4) {
 			n := len(b.label) + 4
 			if x >= 0 && x < n {
-				m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(b.key)})
+				m.key(tea.KeyPressMsg{Text: b.key})
 				return
 			}
 			x -= n + 1

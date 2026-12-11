@@ -1,12 +1,12 @@
 package tui
 
 import (
+	"charm.land/lipgloss/v2"
 	"fmt"
-	"github.com/charmbracelet/lipgloss"
 	"sort"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // Rows and hit testing share the same model. Each control occupies one terminal row.
@@ -225,17 +225,17 @@ func (b *builder) contextHelp() []string {
 	return copy.helpLines()
 }
 
-func (m *app) builderMouse(v tea.MouseMsg, g layout) {
+func (m *app) builderMouse(v pointerEvent, g layout) {
 	b := m.builder
 	if b.menu != nil {
 		b.menuMouse(v, g)
 		return
 	}
-	if v.Button == tea.MouseButtonWheelUp {
+	if v.Button == tea.MouseWheelUp {
 		b.offset--
 		return
 	}
-	if v.Button == tea.MouseButtonWheelDown {
+	if v.Button == tea.MouseWheelDown {
 		b.offset++
 		return
 	}
@@ -246,7 +246,7 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 		id = rows[index].id
 	}
 	b.hover = id
-	if v.Action != tea.MouseActionPress || v.Button != tea.MouseButtonLeft || id == noHover {
+	if v.Action != pointerActionPress || v.Button != tea.MouseLeft || id == noHover {
 		return
 	}
 	if id == formCancel {
@@ -255,7 +255,7 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 	}
 	if id >= 100 && id < 100+len(presets) {
 		b.preset = id - 100
-		b.key(tea.KeyMsg{Type: tea.KeyEnter})
+		b.key(tea.KeyPressMsg{Code: tea.KeyEnter})
 		b.offset = 0
 		return
 	}
@@ -294,15 +294,15 @@ func (m *app) builderMouse(v tea.MouseMsg, g layout) {
 	b.offset = 0
 }
 
-func (m *app) smartKey(v tea.KeyMsg) {
+func (m *app) smartKey(v tea.KeyPressMsg) {
 	b := m.builder
 	b.hover = noHover
 	k := v.String()
 	if b.menu != nil {
-		b.menuKey(v, m.layout().body)
+		b.menuKey(v, m.modalHeight())
 		return
 	}
-	if k == " " || k == "f5" {
+	if k == "space" || k == "f5" {
 		if b.openSelect() {
 			return
 		}

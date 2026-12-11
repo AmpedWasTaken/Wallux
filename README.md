@@ -8,7 +8,7 @@ A terminal-first Linux firewall workbench.<br>
 Inspect rules, understand policies, monitor traffic and prepare changes — from one TUI.
 
 [![CI](https://github.com/AmpedWasTaken/Wallux/actions/workflows/ci.yml/badge.svg)](https://github.com/AmpedWasTaken/Wallux/actions/workflows/ci.yml)
-![Go](https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Linux-ededed?logo=linux&logoColor=black)
 ![Status](https://img.shields.io/badge/status-development-555555)
 
@@ -22,7 +22,7 @@ Inspect rules, understand policies, monitor traffic and prepare changes — from
 
 ## Quick start
 
-Requires Linux, Go 1.23+ and the local firewall utilities for live inspection.
+Requires Linux, Go 1.26+ and the local firewall utilities for live inspection.
 
 ```bash
 git clone https://github.com/AmpedWasTaken/Wallux.git
@@ -88,7 +88,7 @@ Space marks a rule for inspection; Ctrl+U clears marks. Marks never trigger bulk
 
 ## Themes & settings
 
-Minimal is the default: white and gray typography, thin single-line borders, blue hover accents and semantic status colors. Dracula, Catppuccin, Mono and Transparent are also available.
+Minimal is the default: white and gray typography, thin single-line borders, blue hover accents and semantic status colors. Dracula, Catppuccin, Mono, Transparent and Light are also available.
 
 ```bash
 WALLUX_THEME=transparent ./wallux demo
@@ -100,6 +100,18 @@ Press F6 to save appearance, graph units, focus mode and table sorting. Non-root
 ## Experimental Safe Apply
 
 The default remains read-only. An opt-in root/systemd management mode supports a restricted native nftables append transaction with independent timeout recovery, conservative socket-port protection and explicit keep/rollback. Read [Safe Apply scope and limitations](docs/SAFE-APPLY.md) before use. Existing rule edits and other backends remain staged only.
+
+### Floating controls
+
+| Select menu | Command palette |
+| --- | --- |
+| ![Dropdown](docs/screenshots/dropdown.png) | ![Command palette](docs/screenshots/palette.png) |
+
+### Light theme
+
+<img src="docs/screenshots/light.png" alt="Wallux light theme and independent table interaction states" width="100%">
+
+Press `y` in Rules to request copying the original displayed rule through OSC 52 (terminal support varies). Bracketed paste is accepted only as text in supported fields. Traffic now collects interface counters outside the UI update handler, with bounded one-second history slots and explicit peaks.
 
 ## CLI
 

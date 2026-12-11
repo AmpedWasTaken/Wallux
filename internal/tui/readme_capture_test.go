@@ -1,6 +1,7 @@
 package tui
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"os"
@@ -8,8 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	"charm.land/lipgloss/v2"
 )
 
 // Capture real View output, with synthetic and deterministic demo inventory.
@@ -22,7 +22,6 @@ func TestCaptureReadme(t *testing.T) {
 	if !filepath.IsAbs(dir) {
 		t.Fatal("capture directory must be absolute")
 	}
-	lipgloss.SetColorProfile(termenv.TrueColor)
 	m := demoApp(132, 38)
 	m.noColor = false
 	m.theme = themeIndex("minimal")
@@ -35,7 +34,7 @@ func TestCaptureReadme(t *testing.T) {
 	m.s.inv = inv
 	save := func(name string) {
 		t.Helper()
-		view := m.View()
+		view := m.render()
 		if lipgloss.Height(view) != 38 || lipgloss.Width(view) > 132 {
 			t.Fatal("invalid capture dimensions")
 		}
@@ -52,6 +51,9 @@ func TestCaptureReadme(t *testing.T) {
 	m.pointer.rowHover = true
 	m.pointer.hoverRow = 4
 	save("rules")
+	m.theme = themeIndex("light")
+	save("light")
+	m.theme = themeIndex("minimal")
 	m.setTab(3)
 	m.focusMode = true
 	// Explicit synthetic measurements with idle periods and bursts, captured
@@ -87,4 +89,10 @@ func TestCaptureReadme(t *testing.T) {
 	m.builder.draft.peer = "192.0.2.0/24"
 	m.builder.step = 3
 	save("builder")
+	m.builder.step = 1
+	m.builder.openSelect()
+	save("dropdown")
+	m.builder = nil
+	m.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
+	save("palette")
 }

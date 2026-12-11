@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
-	"github.com/charmbracelet/lipgloss"
 )
 
 type layout struct {
@@ -122,6 +122,9 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 			r = rows[i]
 		}
 		content := m.paint(fit(r.text, inner-1), r.tone)
+		if m.tableActive() && m.builder == nil && m.commands == nil && m.dialog == nil && !m.draftView && m.changePlan == nil && i >= m.tableHeaderRows(m.layout()) && (strings.HasPrefix(title, "Rules ·") || strings.HasPrefix(title, "Local services ·")) {
+			content = m.paintSearch(fit(r.text, inner-1), r.tone)
+		}
 		if m.plainTable() && m.s.tab == 1 && strings.HasPrefix(title, "Rules ·") && m.tableHeaderRows(m.layout()) == 5 && i < 3 {
 			content = m.toolbarLine(m.layout(), i)
 		}
@@ -192,7 +195,6 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	if m.changePlan != nil {
 		rows := textCells(m.planLines(), g.main-4)
 		start := max(0, min(m.planOffset, max(0, len(rows)-(g.body-2))))
-		m.planOffset = start
 		return rows[start:], "CHANGE PREVIEW"
 	}
 	if m.builder != nil {
@@ -274,7 +276,7 @@ func (m *app) focusLabel() string {
 	return "[F4 Focus]"
 }
 
-func (m *app) View() string {
+func (m *app) renderBase() string {
 	w := m.width
 	g := m.layout()
 	if !g.valid {
@@ -347,7 +349,7 @@ func (m *app) View() string {
 		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
 	}
 	if s.tab == 1 {
-		footer = ruleActionFooter() + "  s Sort  Space Mark  Ctrl+U Clear marks"
+		footer = ruleActionFooter() + "  s Sort  Space Mark  Ctrl+U Clear marks  y Copy raw"
 		if m.draftNotice != "" {
 			filter = m.draftNotice
 		}

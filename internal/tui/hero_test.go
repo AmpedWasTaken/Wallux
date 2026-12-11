@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 func TestMeterGlyphs(t *testing.T) {
@@ -27,14 +27,14 @@ func TestFocusAndHero(t *testing.T) {
 	m := demoApp(115, 34)
 	m.setTab(3)
 	m.s.rates = []host.Rate{{Name: "demo0", RxBPS: 1000000, TxBPS: 100000, RxPPS: 20, TxPPS: 10, Valid: true}}
-	if !strings.Contains(m.View(), "█") {
+	if !strings.Contains(m.render(), "█") {
 		t.Fatal("large meters missing")
 	}
-	m.key(tea.KeyMsg{Type: tea.KeyF4})
-	if !m.focusMode || m.layout().sidebar != 0 || m.layout().main != 115 || strings.Contains(m.View(), "WORKBENCH") {
+	m.key(tea.KeyPressMsg{Code: tea.KeyF4})
+	if !m.focusMode || m.layout().sidebar != 0 || m.layout().main != 115 || strings.Contains(m.render(), "WORKBENCH") {
 		t.Fatal("focus did not hide sidebars")
 	}
-	m.mouse(tea.MouseMsg{X: 3, Y: m.height - 1, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m.mouse(pointerEvent{X: 3, Y: m.height - 1, Action: pointerActionPress, Button: tea.MouseLeft})
 	if m.focusMode {
 		t.Fatal("focus button did not exit")
 	}
@@ -43,7 +43,7 @@ func TestFocusAndHero(t *testing.T) {
 		m.focusMode = true
 		for tab := 0; tab < len(tabs); tab++ {
 			m.setTab(tab)
-			v := m.View()
+			v := m.render()
 			if lipgloss.Width(v) > size[0] || lipgloss.Height(v) != size[1] {
 				t.Fatalf("overflow %v tab %d", size, tab)
 			}

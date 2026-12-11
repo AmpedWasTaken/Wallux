@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestExtendedDraft(t *testing.T) {
@@ -26,11 +26,11 @@ func TestExtendedDraft(t *testing.T) {
 	}
 	b.advanced = true
 	b.step = formLocal
-	m.smartKey(tea.KeyMsg{Type: tea.KeyTab})
+	m.smartKey(tea.KeyPressMsg{Code: tea.KeyTab})
 	if b.step != formPosition {
 		t.Fatal("position not reachable")
 	}
-	m.smartKey(tea.KeyMsg{Type: tea.KeyEnter})
+	m.smartKey(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m.queueDraft()
 	m.openPlan()
 	if m.changePlan == nil || m.changePlan.Chains[0].After[1].Draft.PortEnd != 8100 || !strings.Contains(strings.Join(m.planLines(), " "), "198.51.100.10/32") {
