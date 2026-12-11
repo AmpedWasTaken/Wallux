@@ -1,0 +1,50 @@
+# Experimental Safe Apply
+
+The default TUI remains read-only. The first live-write path is opt-in via
+`sudo wallux manage`, on a systemd-based Linux host in PID 1's network namespace.
+Install the binary in a root-owned, non-group/other-writable path before using it.
+
+## Supported scope
+
+Only native nftables **append** operations in an existing, exclusively operator-owned
+table named `wallux` are eligible. Wallux does not create that table, claim ownership
+from its name alone, modify another manager's tables, flush the ruleset, or persist
+firewall rules. Explicit uppercase confirmation asserts that the operator owns
+the table. Existing-rule edits, inserts, deletes, moves and iptables remain previews.
+Incomplete inventory is rejected.
+
+## Recovery lifecycle
+
+1. Fresh observed baseline and typed validation; reject incompatible operations.
+2. Reject restrictive output changes and restrictive inbound changes intersecting
+   any local TCP/UDP socket port for that protocol, regardless of CIDR.
+3. Save a private request and status under /run/wallux-safe-apply; start a transient
+   system service. No live rule writes are made by the TUI.
+4. The service repeats validation and nft check mode, records an armed state,
+   and appends uniquely tagged rules in one nft transaction.
+5. Verify the tags, their target chains and the remaining observed baseline.
+6. Operator tests access through an independent connection/console. Confirm within
+   the 90-second window, or request rollback; timeout triggers rollback.
+7. Recovery deletes only the transaction's uniquely tagged rules and verifies
+   their absence. An interrupted worker restarts into recovery, not reapplication.
+
+Use `sudo wallux recovery list` and `sudo wallux recovery status ID` from another
+session. `keep ID` submits confirmation; `rollback ID` submits rollback while
+awaiting a decision. A submitted decision is not a successful outcome until the
+worker reports kept or rolled-back. Inspect the corresponding systemd unit if a
+worker fails. Do not remove recovery records or stop the service during a transaction.
+
+## Limitations / release gates
+
+- This is not a complete SSH reachability simulator. Socket checks do not prove
+  VPN, routing, other hooks, future connection attempts or external access.
+- Only use an exclusive table with no concurrent writer. There is no atomic
+  compare-and-swap of the entire host firewall. Concurrent modifications to tags
+  or handles may require manual recovery; missing tags cannot distinguish removal
+  from comment stripping. Rollback never recreates pre-existing rules.
+- The worker is independent of SSH and restarts on failure under systemd; stopping
+  its unit, failure of systemd, host reboot, or storage/kernel failure is outside
+  that guarantee. /run state is volatile and configuration persistence is absent.
+- Integration tests exercise actual add/check/verify/delete in a disposable network
+  namespace. Full systemd service restart, SSH disconnect, timeout and power-loss
+  tests on a real VM remain mandatory before production use.

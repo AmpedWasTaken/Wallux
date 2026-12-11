@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"encoding/json"
 	"fmt"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
@@ -32,11 +33,25 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch args[0] {
 	case "help", "--help", "-h":
-		fmt.Print("Wallux — Linux Firewall Workbench\n\n  wallux                      interactive read-only TUI\n  wallux demo                 synthetic TUI without root\n  wallux status               firewall inventory (JSON)\n  wallux rules                rules (JSON)\n  wallux audit                evidence-based review (JSON)\n  wallux services             local sockets (JSON)\n  wallux traffic              interface counters (JSON)\n  wallux snapshot create FILE save inventory (0600)\n  wallux snapshot verify FILE check snapshot integrity\n  wallux diff OLD NEW          compare rules, order and policies\n  wallux version\n")
+		fmt.Print("Wallux — Linux Firewall Workbench\n\n  wallux                      interactive read-only TUI\n  wallux demo                 synthetic TUI without root\n  wallux manage               experimental managed nft append (root/systemd)\n  wallux recovery list        independent transaction statuses\n  wallux recovery status ID   inspect transaction\n  wallux recovery keep ID     confirm after independent access test\n  wallux recovery rollback ID request scoped rollback\n  wallux status               firewall inventory (JSON)\n  wallux rules                rules (JSON)\n  wallux audit                evidence-based review (JSON)\n  wallux services             local sockets (JSON)\n  wallux traffic              interface counters (JSON)\n  wallux snapshot create FILE save inventory (0600)\n  wallux snapshot verify FILE check snapshot integrity\n  wallux diff OLD NEW          compare rules, order and policies\n  wallux version\n")
 		return nil
 	case "version":
 		fmt.Println("wallux 0.1.0-dev")
 		return nil
+	case "manage":
+		if len(args)!=1||os.Geteuid()!=0{return fmt.Errorf("usage: sudo wallux manage (experimental)")}
+		return tui.RunManaged(ctx)
+	case "recovery":
+		if len(args)==2&&args[1]=="list"{v,e:=changes.ListRecovery();if e!=nil{return e};return printJSON(v)}
+		if len(args)!=3{return fmt.Errorf("usage: wallux recovery list|status ID|keep ID|rollback ID")}
+		switch args[1]{
+		case "status":v,e:=changes.RecoveryState(args[2]);if e!=nil{return e};return printJSON(v)
+		case "keep","rollback":return changes.RequestRecovery(args[2],args[1]=="keep")
+		default:return fmt.Errorf("unknown recovery operation")
+		}
+	case "recovery-worker":
+		if len(args)!=2{return fmt.Errorf("invalid recovery worker invocation")}
+		return changes.RunRecoveryWorker(args[1])
 	case "demo":
 		return tui.Run(ctx, true)
 	case "services":

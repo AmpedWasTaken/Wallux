@@ -35,6 +35,9 @@ func (m *app) openPlan() {
 	m.planOffset = 0
 	m.planChecking = false
 	m.planCheckResult = ""
+	m.planArmed=false
+	m.recoveryID,m.recoveryNotice="",""
+	m.recoveryStatus=changes.RecoveryStatus{}
 }
 
 func (m *app) planLines() []string {
@@ -43,6 +46,8 @@ func (m *app) planLines() []string {
 		return nil
 	}
 	out := []string{"PREVIEW ONLY — NOT APPLIED"}
+	if m.managed{out=append(out,m.recoveryLines()...)}
+	if m.recoveryID!=""{out[0]="EXPERIMENTAL LIVE TRANSACTION"}
 	if m.planChecking {
 		out = append(out, "Backend check in progress…")
 	}
@@ -81,8 +86,28 @@ func (m *app) planLines() []string {
 }
 
 func (m *app) planKey(v tea.KeyMsg) tea.Cmd {
+	if m.planStarting{return nil}
+	if m.recoveryID!=""&&!m.recoveryStatus.Finished(){
+		switch v.String(){
+		case "C":m.recoveryDecision(true)
+		case "z":m.recoveryDecision(false)
+		case "up","k":m.planOffset=max(0,m.planOffset-1)
+		case "down","j":m.planOffset++
+		case "q":return tea.Quit
+		}
+		return nil
+	}
 	switch v.String() {
+	case "a":
+		if m.managed&&!m.s.demo&&!m.s.loading&&!m.planChecking&&m.recoveryID==""{m.planArmed=true;m.planOffset=0}
+	case "A":
+		if m.planArmed&&m.managed&&!m.s.demo&&!m.s.loading&&!m.planChecking&&m.recoveryID==""{
+			m.planArmed=false;m.planStarting=true
+			plan,ctx:=*m.changePlan,m.ctx
+			return func()tea.Msg{id,err:=changes.StartRecovery(ctx,plan);msg:="Independent service requested";if err!=nil{msg=err.Error()};return recoveryStarted{id,msg}}
+		}
 	case "esc":
+		if m.planArmed{m.planArmed=false;return nil}
 		m.changePlan = nil
 	case "up", "k":
 		m.planOffset = max(0, m.planOffset-1)

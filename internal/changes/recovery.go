@@ -206,3 +206,16 @@ func RunRecoveryWorker(id string)error{
  }
  return recoverRules("Confirmation timeout")
 }
+
+func ListRecovery()([]RecoveryStatus,error){
+ if err:=ensureRecoveryRoot();err!=nil{return nil,err}
+ entries,err:=os.ReadDir(recoveryRoot);if err!=nil{return nil,err}
+ if len(entries)>1024{return nil,fmt.Errorf("recovery history limit")}
+ out:=[]RecoveryStatus{}
+ for _,e:=range entries{
+  if !e.IsDir(){continue}
+  s,err:=RecoveryState(e.Name());if err!=nil{return out,err}
+  out=append(out,s)
+ }
+ return out,nil
+}

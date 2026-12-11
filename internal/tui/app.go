@@ -23,6 +23,10 @@ type app struct {
 	help            bool
 	noColor         bool
 	theme           int
+	managed bool
+	planArmed, planStarting bool
+	recoveryID, recoveryNotice string
+	recoveryStatus changes.RecoveryStatus
 	settingsNotice  string
 	commands        *commandPalette
 	dialog          *confirmation
@@ -42,9 +46,12 @@ type app struct {
 	planCheckResult string
 }
 
-func Run(ctx context.Context, demo bool) error {
+func Run(ctx context.Context,demo bool)error{return run(ctx,demo,false)}
+func RunManaged(ctx context.Context)error{return run(ctx,false,true)}
+func run(ctx context.Context, demo,managed bool) error {
 	m := &app{
 		ctx:   ctx,
+		managed:managed,
 		s:     state{demo: demo, loading: true, history: trafficHistory{}},
 		width: 80, height: 24,
 		noColor: os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb",
@@ -155,7 +162,11 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.planChecking = false
 			m.planCheckResult = v.message
 		}
+	case recoveryStarted:
+		m.planStarting=false
+		m.recoveryID,m.recoveryNotice=v.id,v.message
 	case tick:
+		m.pollRecovery()
 		m.sample(time.Now())
 		return m, nextTick()
 	case tea.MouseMsg:
