@@ -39,7 +39,15 @@ func (m *app) paint(v, tone string) string {
 		switch tone {
 		case "brand", "rx":
 			style = style.Bold(true)
-		case "selected":
+		case "activeTab":
+			style=style.Bold(true).Underline(true)
+		case "cursor":
+			style=style.Bold(true)
+		case "cursorhover","rowhover":
+			style=style.Underline(true).Bold(tone=="cursorhover")
+		case "disabled":
+			style=style.Faint(true)
+		case "pressed","selected":
 			style = style.Reverse(true).Bold(true)
 		case "hover":
 			style = style.Underline(true).Foreground(lipgloss.AdaptiveColor{Light: "#0055aa", Dark: "#83b9ff"})
@@ -54,7 +62,15 @@ func (m *app) paint(v, tone string) string {
 		switch tone {
 		case "brand", "warning", "error", "success", "info", "rx":
 			style = style.Bold(true)
-		case "selected":
+		case "activeTab":
+			style=style.Bold(true).Underline(true)
+		case "cursor":
+			style=style.Bold(true)
+		case "cursorhover","rowhover":
+			style=style.Underline(true).Bold(tone=="cursorhover")
+		case "disabled":
+			style=style.Faint(true)
+		case "pressed","selected":
 			style = style.Reverse(true).Bold(true)
 		case "hover":
 			style = style.Underline(true)
@@ -75,10 +91,18 @@ func (m *app) paint(v, tone string) string {
 		style = style.Foreground(lipgloss.Color(p.error)).Bold(true)
 	case "success":
 		style = style.Foreground(lipgloss.Color(p.success))
-	case "selected":
+	case "activeTab":
+			style=style.Bold(true).Underline(true)
+		case "cursor":
+			style=style.Bold(true)
+		case "cursorhover","rowhover":
+			style=style.Background(lipgloss.Color(p.surface)).Bold(tone=="cursorhover")
+		case "disabled":
+			style=style.Foreground(lipgloss.Color(p.muted))
+		case "pressed","selected":
 		style = style.Foreground(lipgloss.Color(p.primary)).Reverse(true).Bold(true)
 	case "hover":
-		style = style.Foreground(lipgloss.Color(p.accent)).Underline(true)
+		style = style.Background(lipgloss.Color(p.surface)).Underline(true)
 	case "border":
 		style = style.Foreground(lipgloss.Color(p.border))
 	case "muted", "tx":

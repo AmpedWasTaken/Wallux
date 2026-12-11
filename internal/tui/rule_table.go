@@ -67,6 +67,7 @@ func (m *app) tableClick(v tea.MouseMsg, g layout) {
 	}
 	if row == m.tableHeaderRows(g)-2 {
 		x := v.X - g.sidebar - 3
+		if m.s.tab==1{x-=4}
 		for _, c := range m.tableColumns(g) {
 			if x >= 0 && x < c.width {
 				m.sortBy(c.label)
@@ -111,6 +112,7 @@ func tableLine(cols []column, values []string) string {
 
 func (m *app) tableColumns(g layout) []column {
 	width := max(1, g.main-7)
+	if m.s.tab==1{width=max(1,width-4)}
 	if m.s.tab == 2 {
 		return []column{{"Proto", 6, false}, {"Port", 6, true}, {"Local address", max(5, width-18), false}}
 	}
@@ -130,6 +132,7 @@ func (m *app) tableColumns(g layout) []column {
 func (m *app) tableRows(g layout) ([]cell, string) {
 	s := &m.s
 	width := max(1, g.main-7)
+	if m.s.tab==1{width=max(1,width-4)}
 	cols := m.tableColumns(g)
 	var rows [][]string
 	title := "Rules"
@@ -174,14 +177,20 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 		labels = append(labels, label)
 	}
 	header := tableLine(cols, labels)
-	out = append(out, cell{"  " + header, "brand"}, cell{"  " + strings.Repeat("─", min(width, lipgloss.Width(header))), "border"})
+	prefix:="  "
+	if s.tab==1{prefix="      "}
+	out=append(out,cell{prefix+header,"brand"},cell{prefix+strings.Repeat("─",min(width,lipgloss.Width(header))),"border"})
 	visible := max(1, g.body-2-len(out))
 	start := scrollStart(s.selected, len(rows), visible)
+	var rules []firewall.Rule
+	if s.tab==1{rules=s.visibleRules()}
 	for i := start; i < len(rows) && i < start+visible; i++ {
 		prefix, tone := "  ", ""
 		if i == s.selected {
-			prefix, tone = "▸ ", "selected"
+			prefix, tone = "▸ ", "cursor"
 		}
+		if s.tab==1{mark:="[ ] ";if m.marks[refOf(rules[i])]{mark="[x] "};prefix+=mark}
+		if m.pointer.rowHover&&m.pointer.hoverRow==i{if i==s.selected{tone="cursorhover"}else{tone="rowhover"}}
 		out = append(out, cell{fit(prefix+tableLine(cols, rows[i]), g.main-4) + scrollbar(i-start, start, len(rows), visible), tone})
 	}
 	if len(rows) == 0 {
@@ -196,6 +205,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 			order += " ↑"
 		}
 	}
+	if s.tab==1{title+=" · "+m.selectionLabel()}
 	return out, fmt.Sprintf("%s · %d records · %s", title, len(rows), order)
 }
 

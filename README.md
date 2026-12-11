@@ -84,6 +84,8 @@ Create a draft from scratch or start with a service preset. Select a chain, verd
 
 Use arrow keys, Home/End, Page Up/Down, mouse clicks and wheel scrolling. Mouse hover depends on terminal support.
 
+Space marks a rule for inspection; Ctrl+U clears marks. Marks never trigger bulk firewall changes. The keyboard cursor and hover remain independent, including when sorting.
+
 ## Themes & settings
 
 Minimal is the default: white and gray typography, thin single-line borders, blue hover accents and semantic status colors. Dracula, Catppuccin, Mono and Transparent are also available.

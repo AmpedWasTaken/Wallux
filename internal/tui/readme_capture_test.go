@@ -45,7 +45,12 @@ func TestCaptureReadme(t *testing.T) {
 	}
 	save("overview")
 	m.setTab(1)
-	m.s.selected = 3
+	m.s.selected=2
+	m.toggleMark()
+	m.s.selected=3
+	m.toggleMark()
+	m.pointer.rowHover=true
+	m.pointer.hoverRow=4
 	save("rules")
 	m.setTab(3)
 	m.focusMode = true
