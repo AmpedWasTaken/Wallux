@@ -26,6 +26,7 @@ sudo wallux audit
 wallux services
 wallux traffic
 sudo wallux snapshot create before.json
+wallux snapshot verify before.json
 wallux diff before.json after.json
 ```
 
@@ -35,14 +36,14 @@ wallux diff before.json after.json
 - Separate backend/family context and conservative duplicate-content fingerprints.
 - Six terminal tabs, chain picker, search, rule details, audit advice and explicit refresh.
 - Readable IPv4/IPv6 socket inventory and live per-interface rates, bounded RX/TX sample charts, and cumulative counters.
-- Local snapshots with exclusive creation and rule membership diff.
+- Local snapshots with exclusive creation, SHA-256 integrity checks, chain policy and pure rule-reordering comparisons. Legacy snapshots remain readable but unverified. Incomplete collection is explicitly flagged.
 - CI tests and Linux executable build.
 
 Keyboard: 1–6 or Tab / Shift+Tab views, arrows or j/k navigation, / filter, c chain picker (Rules), Enter details, Esc back, r refresh, q quit.
 
 ## Roadmap
 
-Responsive multi-panel TUI, process/service attribution, rule ownership evidence, full configuration and ordering diffs, verified snapshots, mouse support, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
+Responsive multi-panel TUI, process/service attribution, rule ownership evidence, full configuration semantics and persistent snapshot browsing, mouse support, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.
 
 ## Upstream references
 

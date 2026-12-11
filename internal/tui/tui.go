@@ -166,7 +166,7 @@ func (s *state) rows() []string {
 			}
 		}
 	case 5:
-		rows = append(rows, "  Save an explicit local snapshot:", "  wallux snapshot create FILE", "", "  Compare rule membership:", "  wallux diff OLD NEW", "", "  Interactive history and policy/order diffs are planned.")
+		rows = append(rows, "  Save an explicit local snapshot:", "  wallux snapshot create FILE", "", "  Compare rules, order and chain policies:", "  wallux diff OLD NEW", "", "  Verify checksum: wallux snapshot verify FILE")
 	}
 	return rows
 }
