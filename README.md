@@ -47,6 +47,8 @@ Open Rules (2), then press n for a custom draft or p for a service preset. Choos
 
 The smart form supports mouse focus, hover help (when the terminal reports mouse motion), click-to-cycle options, F2 Basic/Advanced, F3 presets and optional local interface selection. Review and queue remain session-only; no firewall mutation.
 
+Press v in the draft queue to review the observed before/after chain order. The preview is append-only from the UI; the internal change model also supports replace, delete and move. Press r in the preview to refresh the inventory and check for observed configuration drift. No backend execution or complete semantic validation is implemented.
+
 ## Roadmap
 
 Process/service attribution, rule ownership evidence, full configuration semantics and persistent snapshot browsing, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.

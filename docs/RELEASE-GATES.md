@@ -1,0 +1,22 @@
+# Firewall management release gates
+
+The inspection build is not a production firewall manager yet.
+
+| Gate | State |
+| --- | --- |
+| Typed add, replace, delete and move model | Implemented for previews of supported filter chains |
+| TUI ordered change preview | Implemented for queued additions |
+| Drift check | Observed rules/order, chain metadata, sources and warnings only |
+| Kernel/backend transaction validation | Open |
+| Existing rule management UI | Open |
+| Independent management-access recovery | Open |
+| Rollback and full-fidelity capture | Open |
+| Persistence through owning manager | Open |
+| Isolated Linux integration tests | Open |
+
+Do not treat snapshots as restorable firewall configurations. Do not overwrite
+manager-owned chains or apply a plan based on partial inventory. Before enabling
+live writes, require actual backend validation, a fresh configuration baseline,
+explicit user confirmation, isolated recovery tests and a recovery channel that
+does not depend on the session being modified. Verify independently before
+claiming success.
