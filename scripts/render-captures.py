@@ -42,6 +42,12 @@ def capture(source, destination):
     image = Image.new("RGB", (COLS * CELL_W + PADDING * 2,
                               ROWS * CELL_H + PADDING * 2), "#0a0a0a")
     draw = ImageDraw.Draw(image)
+    # Exact terminal-cell geometry, independent of font coverage.
+    dots = ((0, 0, 1), (0, 1, 2), (0, 2, 4), (0, 3, 64),
+            (1, 0, 8), (1, 1, 16), (1, 2, 32), (1, 3, 128))
+    strokes = {"─": "lr", "│": "ud", "┌": "rd", "┐": "ld",
+               "└": "ru", "┘": "lu", "┼": "lrud", "├": "rud",
+               "┤": "lud", "┬": "lrd", "┴": "lru"}
     for y in range(ROWS):
         for x in range(COLS):
             char = screen.buffer[y][x]
@@ -51,8 +57,26 @@ def capture(source, destination):
                 fg, bg = bg, fg
             px, py = PADDING + x * CELL_W, PADDING + y * CELL_H
             draw.rectangle((px, py, px + CELL_W - 1, py + CELL_H - 1), fill=bg)
-            if char.data.strip():
-                draw.text((px, py + 1), char.data, font=BOLD if char.bold else FONT, fill=fg)
+            glyph = char.data
+            if len(glyph) == 1 and 0x2800 <= ord(glyph) <= 0x28ff:
+                mask = ord(glyph) - 0x2800
+                for dx, dy, bit in dots:
+                    if mask & bit:
+                        cx = px + (2 * dx + 1) * CELL_W // 4
+                        cy = py + (2 * dy + 1) * CELL_H // 8
+                        draw.ellipse((cx-1, cy-1, cx+1, cy+1), fill=fg)
+            elif glyph in strokes:
+                cx, cy = px + CELL_W // 2, py + CELL_H // 2
+                endpoints = {"l": (px, cy), "r": (px+CELL_W-1, cy),
+                             "u": (cx, py), "d": (cx, py+CELL_H-1)}
+                for direction in strokes[glyph]:
+                    draw.line(((cx, cy), endpoints[direction]), fill=fg)
+            elif glyph in ("█", "▀", "▄"):
+                y0 = py + (CELL_H // 2 if glyph == "▄" else 0)
+                y1 = py + (CELL_H // 2 - 1 if glyph == "▀" else CELL_H - 1)
+                draw.rectangle((px, y0, px+CELL_W-1, y1), fill=fg)
+            elif glyph.strip():
+                draw.text((px, py + 1), glyph, font=BOLD if char.bold else FONT, fill=fg)
             if char.underscore:
                 draw.line((px, py + CELL_H - 2, px + CELL_W - 1, py + CELL_H - 2), fill=fg)
     image.save(destination, optimize=True)

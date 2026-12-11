@@ -25,7 +25,9 @@ func (m *app) dashboard(g layout) []cell {
 		chains += "*"
 	}
 	metrics := []string{rules + " rules", chains + " chains", fmt.Sprintf("%d local sockets", len(s.host.Sockets)), fmt.Sprintf("%d observations", len(firewall.Audit(s.inv)))}
-	if width >= 64 {
+	if width >= 76 && g.body>=18 && !s.loading && len(s.inv.Warnings)==0 && len(s.inv.Sources)>0 {
+		out=append(out,metricCards(width,[]string{rules,chains,fmt.Sprint(len(s.host.Sockets)),fmt.Sprint(len(firewall.Audit(s.inv)))})...)
+	} else if width >= 64 {
 		out = append(out, cell{" " + strings.Join(metrics, "   │   "), "brand"})
 	} else {
 		out = append(out, cell{" " + metrics[0] + "   ·   " + metrics[1], "brand"}, cell{" " + metrics[2] + "   ·   " + metrics[3], "brand"})
@@ -61,8 +63,16 @@ func (m *app) dashboard(g layout) []cell {
 	if len(s.inv.Chains) == 0 {
 		out = append(out, cell{" No chain policies observed", "muted"})
 	}
-	for _, c := range s.inv.Chains {
-		out = append(out, cell{" " + c.Family + " / " + c.Table + " / " + c.Name + "    " + c.Policy, ""})
+	if width>=65&&len(s.inv.Chains)>0{
+		out=append(out,cell{" "+fit("FAMILY",8)+" │ "+fit("TABLE",16)+" │ "+fit("CHAIN",19)+" │ POLICY","muted"},cell{" "+strings.Repeat("─",min(width-1,65)),"border"})
+		for _,c:=range s.inv.Chains{out=append(out,cell{" "+fit(c.Family,8)+" │ "+fit(c.Table,16)+" │ "+fit(c.Name,19)+" │ "+c.Policy,""})}
+	}else{
+		for _,c:=range s.inv.Chains{out=append(out,cell{" "+c.Family+" / "+c.Table+" / "+c.Name+"    "+c.Policy,""})}
+	}
+	findings:=firewall.Audit(s.inv)
+	if len(findings)>0 && g.body>=18{
+		out=append(out,cell{},cell{" AUDIT SUMMARY · 5 to inspect","brand"})
+		for _,f:=range findings{out=append(out,cell{" "+fit(f.Level,8)+" │ "+f.Title,"info"})}
 	}
 	return out
 }
@@ -71,4 +81,18 @@ func (m *app) dashboardWindow(g layout) []cell {
 	rows := m.dashboard(g)
 	start := max(0, min(m.s.selected, max(0, len(rows)-(g.body-2))))
 	return rows[start:]
+}
+
+func metricCards(width int,values []string)[]cell{
+ labels:=[]string{"RULES","CHAINS","LOCAL SOCKETS","OBSERVATIONS"}
+ w:=(width-12)/4
+ rows:=make([]string,4)
+ for i,label:=range labels{
+  if i>0{for j:=range rows{rows[j]+=" "}}
+  rows[0]+="┌"+strings.Repeat("─",w)+"┐"
+  rows[1]+="│"+fit(" "+label,w)+"│"
+  rows[2]+="│"+fit(" "+values[i],w)+"│"
+  rows[3]+="└"+strings.Repeat("─",w)+"┘"
+ }
+ return []cell{{" "+rows[0],"border"},{" "+rows[1],"muted"},{" "+rows[2],"brand"},{" "+rows[3],"border"}}
 }

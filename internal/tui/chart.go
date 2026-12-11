@@ -188,7 +188,7 @@ func (m *app) trafficRows(g layout) []cell {
 		unit = "Packet rate · packets/s"
 	}
 	rows := []cell{
-		{" ‹ " + iface.Name + " ›   " + unit + "   · " + m.graphMode(), "selected"},
+		{" ‹ " + iface.Name + " ›   │   " + unit + "   │   " + m.graphMode(), "brand"},
 		{"", ""},
 	}
 	var rate host.Rate
@@ -229,9 +229,18 @@ func (m *app) trafficRows(g layout) []cell {
 		}
 		rows = append(rows, cell{" RX " + rx, "rx"}, cell{" TX " + tx, "tx"})
 	}
-	rows = append(rows, cell{fmt.Sprintf(" Total RX %d B  ·  TX %d B", iface.RxBytes, iface.TxBytes), "muted"})
+	rows = append(rows, cell{fmt.Sprintf(" Total RX %s  ·  TX %s", readableBytes(iface.RxBytes), readableBytes(iface.TxBytes)), "muted"})
 	for _, w := range m.s.trafficWarnings {
 		rows = append(rows, textCells([]string{"! " + w}, g.main-4)...)
 	}
 	return rows
+}
+
+func readableBytes(n uint64)string{
+ v:=float64(n)
+ for _,unit:=range []string{"B","KiB","MiB","GiB","TiB","PiB"}{
+  if v<1024||unit=="PiB"{if unit=="B"{return fmt.Sprintf("%d B",n)};return fmt.Sprintf("%.2f %s",v,unit)}
+  v/=1024
+ }
+ return fmt.Sprint(n)
 }

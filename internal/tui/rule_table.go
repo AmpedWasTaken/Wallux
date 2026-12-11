@@ -114,9 +114,9 @@ func (m *app) tableColumns(g layout) []column {
 	if m.s.tab == 2 {
 		return []column{{"Proto", 6, false}, {"Port", 6, true}, {"Local address", max(5, width-18), false}}
 	}
-	cols := []column{{"#", 3, true}, {"Action", 7, false}, {"Chain", min(16, max(6, width/4)), false}}
+	cols := []column{{"#", 3, true}, {"Action", 7, false}, {"Chain", min(10, max(6, width/6)), false}}
 	if width >= 58 {
-		cols = append(cols, column{"Family", 6, false}, column{"Packets", 9, true})
+		cols = append(cols, column{"Family", 6, false}, column{"Packets", 8, true})
 	}
 	used := 3 * (len(cols) - 1)
 	for _, c := range cols {
@@ -145,7 +145,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 				val = append(val, r.Family, packets)
 			}
 			if len(val) < len(cols) {
-				val = append(val, strings.Join(e.Details, " · "))
+				val = append(val, compactMatches(e.Details))
 			}
 			rows = append(rows, val)
 		}
@@ -197,4 +197,9 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 		}
 	}
 	return out, fmt.Sprintf("%s · %d records · %s", title, len(rows), order)
+}
+
+func compactMatches(details []string)string{
+ repl:=strings.NewReplacer("Protocol: ","","Destination port: ","dport ","Source port: ","sport ","Source: ","src ","Destination: ","dst ","Incoming interface: ","iif ","Outgoing interface: ","oif ","Connection state: ","ct ","Packet match expression; inspect original JSON for operands.","match (see raw)","Counts matching packets and bytes.","counter")
+ return repl.Replace(strings.Join(details," · "))
 }

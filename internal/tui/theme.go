@@ -11,7 +11,7 @@ type palette struct {
 }
 
 var palettes = []palette{
-	{name: "minimal", background: "#0a0a0a", text: "#ededed", primary: "#ffffff", secondary: "#888888", muted: "#555555", border: "#2a2a2a", surface: "#1a1a1a", accent: "#0070f3", success: "#00c853", warning: "#f5a623", error: "#ee0000"},
+	{name: "minimal", background: "#0a0a0a", text: "#ededed", primary: "#ffffff", secondary: "#a3a3a3", muted: "#555555", border: "#595959", surface: "#1a1a1a", accent: "#0070f3", success: "#00c853", warning: "#f5a623", error: "#ee0000"},
 	{name: "dracula", background: "#282A36", text: "#F8F8F2", primary: "#FFFFFF", secondary: "#A5ACCA", muted: "#7782A6", border: "#6272A4", surface: "#44475A", accent: "#BD93F9", success: "#50FA7B", warning: "#FFB86C", error: "#FF5555"},
 	{name: "catppuccin", background: "#1E1E2E", text: "#CDD6F4", primary: "#FFFFFF", secondary: "#A6ADC8", muted: "#7F849C", border: "#585B70", surface: "#313244", accent: "#89B4FA", success: "#A6E3A1", warning: "#FAB387", error: "#F38BA8"},
 	{name: "mono"},
