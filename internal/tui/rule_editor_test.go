@@ -41,7 +41,7 @@ func TestExistingEditor(t *testing.T){
 }
 func TestMoveAndMouse(t *testing.T){
 	m:=editorFixture(t)
-	m.mouse(tea.MouseMsg{X:7,Y:m.height-2,Action:tea.MouseActionPress,Button:tea.MouseButtonLeft})
+	m.mouse(tea.MouseMsg{X:8,Y:m.height-2,Action:tea.MouseActionPress,Button:tea.MouseButtonLeft})
 	if m.builder==nil{t.Fatal("footer edit not clickable")}
 	m.builder=nil
 	m.s.selected=1
