@@ -108,8 +108,10 @@ func (b *builder) formRows() []formRow {
 		rows = append(rows, formRow{noHover, cell{" Interface restriction: " + d.iface + " (F2 to edit)", "info"}})
 	}
 	review := "Review change"
-	if b.step==5 {review="Queue change"}
-	rows = append(rows, formRow{5, cell{" "+review, "brand"}}, formRow{formCancel, cell{" Cancel", "muted"}})
+	if b.step == 5 {
+		review = "Queue change"
+	}
+	rows = append(rows, formRow{5, cell{" " + review, "brand"}}, formRow{formCancel, cell{" Cancel", "muted"}})
 	if b.step == 5 {
 		rows = append(rows, formRow{noHover, cell{" DRAFT ONLY — NOT APPLIED", "warning"}}, formRow{noHover, cell{" " + d.summary(), "info"}})
 	}
@@ -146,10 +148,14 @@ func (b *builder) formWindow(g layout) ([]formRow, int) {
 		}
 	}
 	visible := max(1, g.body-2)
-	end:=focus
-	for end+1<len(rows)&&rows[end+1].id==rows[focus].id {end++}
+	end := focus
+	for end+1 < len(rows) && rows[end+1].id == rows[focus].id {
+		end++
+	}
 	start := scrollStart(end, len(rows), visible)
-	if end-focus+1<=visible {start=min(start,focus)}
+	if end-focus+1 <= visible {
+		start = min(start, focus)
+	}
 	if b.step == 5 {
 		start = max(start, min(len(rows)-visible, focus))
 	}
@@ -341,7 +347,9 @@ func (m *app) builderTitle() string {
 	if m.builder.step == 5 {
 		return "REVIEW · NOT APPLIED"
 	}
-	title:="NEW RULE"
-	if m.builder.draft.kind=="replace"{title=fmt.Sprintf("EDIT RULE #%d",m.builder.draft.existing.Position)}
-	return fmt.Sprintf("%s · %s",title,map[bool]string{true:"ADVANCED",false:"BASIC"}[m.builder.advanced])
+	title := "NEW RULE"
+	if m.builder.draft.kind == "replace" {
+		title = fmt.Sprintf("EDIT RULE #%d", m.builder.draft.existing.Position)
+	}
+	return fmt.Sprintf("%s · %s", title, map[bool]string{true: "ADVANCED", false: "BASIC"}[m.builder.advanced])
 }
