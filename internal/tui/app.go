@@ -22,10 +22,10 @@ type app struct {
 	help          bool
 	noColor       bool
 	builder       *builder
-	drafts []ruleDraft
-	draftView bool
-	draftIndex int
-	draftNotice string
+	drafts        []ruleDraft
+	draftView     bool
+	draftIndex    int
+	draftNotice   string
 }
 
 func Run(ctx context.Context, demo bool) error {

@@ -88,8 +88,8 @@ type builder struct {
 	target, step, offset int
 	draft                ruleDraft
 	err                  string
-	preset int
-	editIndex int
+	preset               int
+	editIndex            int
 }
 
 func newBuilder(inv firewall.Inventory, selected string) *builder {

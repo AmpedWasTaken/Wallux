@@ -173,7 +173,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		return lines[offset:], "NEW RULE · DRAFT ONLY"
 	}
 	if m.draftView {
-		return m.draftRows(g), fmt.Sprintf("DRAFT QUEUE · %d",len(m.drafts))
+		return m.draftRows(g), fmt.Sprintf("DRAFT QUEUE · %d", len(m.drafts))
 	}
 	if m.help {
 		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  p    Quick presets", "  w    Draft queue", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
@@ -260,11 +260,11 @@ func (m *app) View() string {
 		}
 		if m.draftView && m.builder == nil {
 			lines := []string{"Session drafts", "Not applied or persisted."}
-			if len(m.drafts)>0 {
+			if len(m.drafts) > 0 {
 				d := m.drafts[m.draftIndex]
 				lines = append(lines, "", d.summary(), d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
 			}
-			inspector = textCells(lines,g.inspector-4)
+			inspector = textCells(lines, g.inspector-4)
 		}
 		right := m.panel("INSPECTOR", inspector, g.inspector, g.body)
 		for i := range main {
