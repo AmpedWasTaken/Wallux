@@ -59,7 +59,7 @@ func (m *app) runPalette(index int) tea.Cmd{
 func (m *app) paletteKey(v tea.KeyMsg) tea.Cmd {
 	p:=m.commands
 	switch v.String(){
-	case "esc","ctrl+k":m.commands=nil
+	case "esc","ctrl+k":m.commands=nil;return nil
 	case "enter":return m.runPalette(p.selected)
 	case "up":p.selected--
 	case "down":p.selected++
