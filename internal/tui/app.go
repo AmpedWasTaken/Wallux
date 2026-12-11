@@ -23,7 +23,7 @@ type app struct {
 	help            bool
 	noColor         bool
 	theme           int
-	focusMode bool
+	focusMode       bool
 	trafficName     string
 	trafficPackets  bool
 	trafficGraph    int

@@ -35,13 +35,18 @@ func (m *app) paint(v, tone string) string {
 	style := lipgloss.NewStyle()
 	if p.name == "transparent" {
 		// Deliberately never set a background: the terminal owns opacity/blur.
-		style = style.Foreground(lipgloss.AdaptiveColor{Light:"#292929",Dark:"#ededed"})
+		style = style.Foreground(lipgloss.AdaptiveColor{Light: "#292929", Dark: "#ededed"})
 		switch tone {
-		case "brand","rx":style=style.Bold(true)
-		case "selected":style=style.Reverse(true).Bold(true)
-		case "hover":style=style.Underline(true).Foreground(lipgloss.AdaptiveColor{Light:"#0055aa",Dark:"#83b9ff"})
-		case "muted","border","tx","caption":style=style.Foreground(lipgloss.AdaptiveColor{Light:"#666666",Dark:"#aaaaaa"})
-		case "warning","error","success":style=style.Bold(true)
+		case "brand", "rx":
+			style = style.Bold(true)
+		case "selected":
+			style = style.Reverse(true).Bold(true)
+		case "hover":
+			style = style.Underline(true).Foreground(lipgloss.AdaptiveColor{Light: "#0055aa", Dark: "#83b9ff"})
+		case "muted", "border", "tx", "caption":
+			style = style.Foreground(lipgloss.AdaptiveColor{Light: "#666666", Dark: "#aaaaaa"})
+		case "warning", "error", "success":
+			style = style.Bold(true)
 		}
 		return style.Render(v)
 	}

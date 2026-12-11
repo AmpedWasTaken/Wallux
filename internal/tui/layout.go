@@ -236,7 +236,9 @@ func textCells(lines []string, width int) []cell {
 }
 
 func (m *app) focusLabel() string {
-	if m.focusMode {return "[F4 Exit focus]"}
+	if m.focusMode {
+		return "[F4 Exit focus]"
+	}
 	return "[F4 Focus]"
 }
 
@@ -265,7 +267,9 @@ func (m *app) View() string {
 	}
 	if g.sidebar == 0 {
 		metrics = fmt.Sprintf(" [%d/%d] %s  ·  %s", s.tab+1, len(tabs), tabs[s.tab], m.status())
-		if m.focusMode {metrics += " · Focus mode"}
+		if m.focusMode {
+			metrics += " · Focus mode"
+		}
 	}
 	rows, title := m.mainRows(g)
 	main := m.panel(title, rows, g.main, g.body)
@@ -335,7 +339,7 @@ func (m *app) View() string {
 	}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
 	if m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
-		bottom = " "+m.focusLabel()+"  ·  Local only  ·  No automatic firewall changes"
+		bottom = " " + m.focusLabel() + "  ·  Local only  ·  No automatic firewall changes"
 	}
 	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(bottom, w), "muted"))...), "\n")
 }
