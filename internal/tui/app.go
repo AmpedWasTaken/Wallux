@@ -18,8 +18,8 @@ type tick time.Time
 
 type app struct {
 	ctx                        context.Context
-	pointer pointerState
-	marks map[ruleRef]bool
+	pointer                    pointerState
+	marks                      map[ruleRef]bool
 	s                          state
 	width, height              int
 	help                       bool
@@ -106,11 +106,13 @@ func (m *app) move(n int) {
 
 func (m *app) applyCollection(v result) {
 	s := &m.s
-	ref,ok:=m.cursorRef()
-	same:=changes.Baseline(s.inv)==changes.Baseline(v.inv)
-	initial:=s.loading&&len(s.inv.Sources)==0
+	ref, ok := m.cursorRef()
+	same := changes.Baseline(s.inv) == changes.Baseline(v.inv)
+	initial := s.loading && len(s.inv.Sources) == 0
 	m.clearPointer()
-	if !same{m.marks=nil}
+	if !same {
+		m.marks = nil
+	}
 	s.inv, s.host = v.inv, v.host
 	if s.chain != "" {
 		found := false
@@ -132,7 +134,9 @@ func (m *app) applyCollection(v result) {
 	s.history.record(gaps)
 	s.loading = false
 	s.selected = max(0, min(s.selected, len(s.rows())-1))
-	if s.tab==1&&!s.chainPicker&&!initial{m.restoreCursor(ref,ok&&same)}
+	if s.tab == 1 && !s.chainPicker && !initial {
+		m.restoreCursor(ref, ok && same)
+	}
 	s.detail = false
 }
 
@@ -190,7 +194,9 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v tea.MouseMsg) {
-	if m.tablePointer(v){return}
+	if m.tablePointer(v) {
+		return
+	}
 	if m.dialog != nil || m.commands != nil {
 		g := m.layout()
 		if g.valid {
@@ -336,7 +342,7 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if s.search {
-		ref,ok:=m.cursorRef()
+		ref, ok := m.cursorRef()
 		switch k {
 		case "enter":
 			s.search = false
@@ -359,14 +365,22 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 				}
 			}
 		}
-		if s.tab==1{m.restoreCursor(ref,ok)}else{s.selected=0}
+		if s.tab == 1 {
+			m.restoreCursor(ref, ok)
+		} else {
+			s.selected = 0
+		}
 		return nil
 	}
 	switch k {
 	case " ":
-		if m.plainTable()&&s.tab==1{m.toggleMark()}
+		if m.plainTable() && s.tab == 1 {
+			m.toggleMark()
+		}
 	case "ctrl+u":
-		if m.plainTable()&&s.tab==1{m.marks=nil}
+		if m.plainTable() && s.tab == 1 {
+			m.marks = nil
+		}
 	case "f6":
 		if err := m.savePreferences(); err != nil {
 			m.settingsNotice = err.Error()
@@ -461,9 +475,13 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 		} else if s.detail {
 			s.detail = false
 		} else {
-			ref,ok:=m.cursorRef()
+			ref, ok := m.cursorRef()
 			s.filter = ""
-			if s.tab==1{m.restoreCursor(ref,ok)}else{s.selected=0}
+			if s.tab == 1 {
+				m.restoreCursor(ref, ok)
+			} else {
+				s.selected = 0
+			}
 		}
 	case "r":
 		if !s.loading {

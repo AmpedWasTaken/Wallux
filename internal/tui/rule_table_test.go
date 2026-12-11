@@ -18,8 +18,10 @@ func TestTableToolbar(t *testing.T) {
 		}
 	}
 	m.mouse(tea.MouseMsg{X: g.sidebar + 2 + 8, Y: 5, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if m.builder!=nil{t.Fatal("action fired on press")}
-	m.mouse(tea.MouseMsg{X:g.sidebar+2+8,Y:5,Action:tea.MouseActionRelease,Button:tea.MouseButtonLeft})
+	if m.builder != nil {
+		t.Fatal("action fired on press")
+	}
+	m.mouse(tea.MouseMsg{X: g.sidebar + 2 + 8, Y: 5, Action: tea.MouseActionRelease, Button: tea.MouseButtonLeft})
 	if m.builder == nil || m.builder.draft.kind != "replace" {
 		t.Fatal("edit button did not open existing rule")
 	}

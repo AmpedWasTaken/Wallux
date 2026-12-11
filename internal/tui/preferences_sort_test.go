@@ -36,8 +36,10 @@ func TestViewSortKeepsOriginalPositions(t *testing.T) {
 	if m.s.visibleRules()[0].Position != 2 || m.s.inv.Rules[0].Position != 1 {
 		t.Fatal("inventory reordered")
 	}
-	if m.s.visibleRules()[m.s.selected].Position!=1{t.Fatal("sort moved cursor to another rule")}
-	m.s.selected=0
+	if m.s.visibleRules()[m.s.selected].Position != 1 {
+		t.Fatal("sort moved cursor to another rule")
+	}
+	m.s.selected = 0
 	m.selectedRuleAction("delete")
 	if m.dialog == nil || m.dialog.draft.existing.Position != 2 {
 		t.Fatal("wrong original selected")

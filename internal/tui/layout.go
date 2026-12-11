@@ -122,7 +122,9 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 			r = rows[i]
 		}
 		content := m.paint(fit(r.text, inner-1), r.tone)
-		if m.plainTable()&&m.s.tab==1&&strings.HasPrefix(title,"Rules ·")&&m.tableHeaderRows(m.layout())==5&&i<3{content=m.toolbarLine(m.layout(),i)}
+		if m.plainTable() && m.s.tab == 1 && strings.HasPrefix(title, "Rules ·") && m.tableHeaderRows(m.layout()) == 5 && i < 3 {
+			content = m.toolbarLine(m.layout(), i)
+		}
 		// Form focus belongs to the actual control, not the unused panel width.
 		if m.builder != nil && r.tone == "selected" && (strings.HasPrefix(r.text, "▸│") || strings.HasPrefix(r.text, "▸[")) {
 			visible := strings.TrimRight(fit(r.text, inner-1), " ")
@@ -403,9 +405,14 @@ func (m *app) View() string {
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
 		bottom = " " + m.focusLabel() + "  ·  Ctrl+K Commands  ·  F6 Save settings"
-		if s.tab==1{bottom+=" · "+m.selectionLabel()
-			if m.pointer.hoverButton!=""&&m.buttonDisabled(m.pointer.hoverButton){bottom+=" · Select a rule first (or wait for refresh)"}
-			if s.selected<0&&!s.chainPicker{filter+=" · ↑↓ choose a rule"}
+		if s.tab == 1 {
+			bottom += " · " + m.selectionLabel()
+			if m.pointer.hoverButton != "" && m.buttonDisabled(m.pointer.hoverButton) {
+				bottom += " · Select a rule first (or wait for refresh)"
+			}
+			if s.selected < 0 && !s.chainPicker {
+				filter += " · ↑↓ choose a rule"
+			}
 		}
 		if m.settingsNotice != "" {
 			bottom += "  ·  " + m.settingsNotice
