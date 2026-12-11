@@ -112,6 +112,8 @@ type builder struct {
 	interfaces           []string
 	hover                int
 	sourceBaseline       string
+	menu                 *selectMenu
+	input                cursorInput
 }
 
 func newBuilder(inv firewall.Inventory, selected string) *builder {
