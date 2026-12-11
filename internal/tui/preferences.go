@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+ tea "charm.land/bubbletea/v2"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -158,4 +159,21 @@ func (m *app) savePreferences() error {
 		return err
 	}
 	return writePreferences(path, preferences{Version: 1, Theme: palettes[m.theme].name, Graph: m.trafficGraph, Packets: m.trafficPackets, Focus: m.focusMode, RuleSort: m.s.ruleSort, SocketSort: m.s.socketSort})
+}
+
+type preferencesSaved struct{message string}
+func(m *app) preferenceSnapshot()preferences{
+ return preferences{Version:1,Theme:palettes[m.theme].name,Graph:m.trafficGraph,Packets:m.trafficPackets,Focus:m.focusMode,RuleSort:m.s.ruleSort,SocketSort:m.s.socketSort}
+}
+func(m *app) savePreferencesCmd()tea.Cmd{
+ if m.preferencesPending{return nil}
+ m.preferencesPending=true
+ m.settingsNotice="Saving preferences…"
+ p:=m.preferenceSnapshot()
+ return func()tea.Msg{
+  path,err:=preferencesPath()
+  if err==nil{err=writePreferences(path,p)}
+  if err!=nil{return preferencesSaved{err.Error()}}
+  return preferencesSaved{"Preferences saved"}
+ }
 }

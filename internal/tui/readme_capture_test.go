@@ -51,6 +51,11 @@ func TestCaptureReadme(t *testing.T) {
 	m.pointer.rowHover = true
 	m.pointer.hoverRow = 4
 	save("rules")
+	m.paneFocus=paneInspector
+	m.paneHint=true
+	save("focus")
+	m.paneFocus=paneMain
+	m.paneHint=false
 	m.theme = themeIndex("light")
 	save("light")
 	m.theme = themeIndex("minimal")

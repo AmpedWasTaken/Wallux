@@ -96,9 +96,9 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	if m.recoveryID != "" && !m.recoveryStatus.Finished() {
 		switch v.String() {
 		case "C":
-			m.recoveryDecision(true)
+			return m.recoveryDecision(true)
 		case "z":
-			m.recoveryDecision(false)
+			return m.recoveryDecision(false)
 		case "up", "k":
 			m.planOffset = max(0, m.planOffset-1)
 		case "down", "j":
