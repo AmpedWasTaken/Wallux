@@ -262,7 +262,9 @@ func (m *app) View() string {
 	s := &m.s
 	brand := " WALLUX  /  Firewall workbench"
 	status := "READ ONLY · " + m.status() + " "
-	if m.managed{status="EXPERIMENTAL MANAGE · "+m.status()+" "}
+	if m.managed {
+		status = "EXPERIMENTAL MANAGE · " + m.status() + " "
+	}
 	brandWidth := w - lipgloss.Width(status)
 	var header string
 	if brandWidth < 14 {
@@ -354,10 +356,22 @@ func (m *app) View() string {
 	if m.changePlan != nil {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
 		footer = " ↑↓ Scroll  b NFT check  r Refresh  Esc Back"
-		if m.managed{footer=" a Review apply  b NFT check  r Refresh  Esc Back";filter="EXPERIMENTAL MANAGE · EXPLICIT CONFIRMATION"}
-		if m.planArmed{footer=" A Confirm ownership & start  Esc Cancel"}
-		if m.planStarting{footer=" Starting independent service…"}
-		if m.recoveryID!=""{footer=" C Keep after access test  z Rollback  q Quit";if m.recoveryStatus.Finished(){footer=" Esc Back  ·  Refresh before next plan"}}
+		if m.managed {
+			footer = " a Review apply  b NFT check  r Refresh  Esc Back"
+			filter = "EXPERIMENTAL MANAGE · EXPLICIT CONFIRMATION"
+		}
+		if m.planArmed {
+			footer = " A Confirm ownership & start  Esc Cancel"
+		}
+		if m.planStarting {
+			footer = " Starting independent service…"
+		}
+		if m.recoveryID != "" {
+			footer = " C Keep after access test  z Rollback  q Quit"
+			if m.recoveryStatus.Finished() {
+				footer = " Esc Back  ·  Refresh before next plan"
+			}
+		}
 	}
 	if m.dialog != nil {
 		footer = " Tab Choose  Enter Confirm  Esc Cancel"

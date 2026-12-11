@@ -1,221 +1,426 @@
 package changes
 
 import (
- "context"
- "crypto/rand"
- "encoding/hex"
- "encoding/json"
- "fmt"
- "io"
- "os"
- "os/exec"
- "path/filepath"
- "strings"
- "syscall"
- "time"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
 
- "github.com/AmpedWasTaken/Wallux/internal/firewall"
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
 
 // The production recovery worker is an independent system service, not a
 // goroutine of the terminal process. Its durable armed state is written before
 // any nft write. On restart after an interruption it rolls back, never reapplies.
-const recoveryRoot="/run/wallux-safe-apply"
-const recoveryWindow=90*time.Second
-type RecoveryStatus struct{
- ID,Phase,Message string
- Deadline time.Time
-}
-func (s RecoveryStatus) Finished()bool{
- return s.Phase=="kept"||s.Phase=="rolled-back"||s.Phase=="failed"
-}
-type recoveryRequest struct{ID string;Plan Plan}
+const recoveryRoot = "/run/wallux-safe-apply"
+const recoveryWindow = 90 * time.Second
 
-func requireHostRoot()error{
- if os.Geteuid()!=0{return fmt.Errorf("experimental management requires root")}
- a,err:=os.Stat("/proc/self/ns/net");if err!=nil{return err}
- b,err:=os.Stat("/proc/1/ns/net");if err!=nil{return err}
- if !os.SameFile(a,b){return fmt.Errorf("system recovery requires the PID 1 network namespace")}
- return nil
+type RecoveryStatus struct {
+	ID, Phase, Message string
+	Deadline           time.Time
 }
-func rootDir(path string)error{
- info,err:=os.Lstat(path);if err!=nil{return err}
- st,ok:=info.Sys().(*syscall.Stat_t)
- if !ok||st.Uid!=0||!info.IsDir()||info.Mode().Perm()&0077!=0{return fmt.Errorf("unsafe recovery directory")}
- return nil
+
+func (s RecoveryStatus) Finished() bool {
+	return s.Phase == "kept" || s.Phase == "rolled-back" || s.Phase == "failed"
 }
-func ensureRecoveryRoot()error{
- if err:=requireHostRoot();err!=nil{return err}
- if err:=os.Mkdir(recoveryRoot,0700);err!=nil&&!os.IsExist(err){return err}
- return rootDir(recoveryRoot)
+
+type recoveryRequest struct {
+	ID   string
+	Plan Plan
 }
-func jobDir(id string)(string,error){
- if len(id)!=32{return "",fmt.Errorf("invalid recovery ID")}
- if _,err:=hex.DecodeString(id);err!=nil||id!=strings.ToLower(id){return "",fmt.Errorf("invalid recovery ID")}
- if err:=ensureRecoveryRoot();err!=nil{return "",err}
- dir:=filepath.Join(recoveryRoot,id)
- if err:=rootDir(dir);err!=nil{return "",err}
- return dir,nil
+
+func requireHostRoot() error {
+	if os.Geteuid() != 0 {
+		return fmt.Errorf("experimental management requires root")
+	}
+	a, err := os.Stat("/proc/self/ns/net")
+	if err != nil {
+		return err
+	}
+	b, err := os.Stat("/proc/1/ns/net")
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(a, b) {
+		return fmt.Errorf("system recovery requires the PID 1 network namespace")
+	}
+	return nil
 }
-func writeRecovery(path string,value any)error{
- f,err:=os.CreateTemp(filepath.Dir(path),".state-");if err!=nil{return err}
- defer os.Remove(f.Name())
- if err=json.NewEncoder(f).Encode(value);err!=nil{f.Close();return err}
- if err=f.Sync();err!=nil{f.Close();return err}
- if err=f.Close();err!=nil{return err}
- if err=os.Rename(f.Name(),path);err!=nil{return err}
- dir,err:=os.Open(filepath.Dir(path));if err!=nil{return err}
- defer dir.Close()
- return dir.Sync()
+func rootDir(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != 0 || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
+		return fmt.Errorf("unsafe recovery directory")
+	}
+	return nil
 }
-func readRecovery(path string,dst any)error{
- f,err:=os.OpenFile(path,os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK,0)
- if err!=nil{return err};defer f.Close()
- info,err:=f.Stat();if err!=nil{return err}
- st,ok:=info.Sys().(*syscall.Stat_t)
- if !ok||st.Uid!=0||!info.Mode().IsRegular()||info.Mode().Perm()&0077!=0||info.Size()>16<<20{return fmt.Errorf("unsafe recovery record")}
- d:=json.NewDecoder(io.LimitReader(f,16<<20+1));d.DisallowUnknownFields()
- if err=d.Decode(dst);err!=nil{return err}
- if d.Decode(new(any))!=io.EOF{return fmt.Errorf("invalid recovery record")}
- return nil
+func ensureRecoveryRoot() error {
+	if err := requireHostRoot(); err != nil {
+		return err
+	}
+	if err := os.Mkdir(recoveryRoot, 0700); err != nil && !os.IsExist(err) {
+		return err
+	}
+	return rootDir(recoveryRoot)
 }
-func RecoveryState(id string)(RecoveryStatus,error){
- var s RecoveryStatus
- dir,err:=jobDir(id);if err!=nil{return s,err}
- err=readRecovery(filepath.Join(dir,"status.json"),&s)
- if err==nil&&s.ID!=id{err=fmt.Errorf("recovery ID mismatch")}
- return s,err
+func jobDir(id string) (string, error) {
+	if len(id) != 32 {
+		return "", fmt.Errorf("invalid recovery ID")
+	}
+	if _, err := hex.DecodeString(id); err != nil || id != strings.ToLower(id) {
+		return "", fmt.Errorf("invalid recovery ID")
+	}
+	if err := ensureRecoveryRoot(); err != nil {
+		return "", err
+	}
+	dir := filepath.Join(recoveryRoot, id)
+	if err := rootDir(dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+func writeRecovery(path string, value any) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".state-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if err = json.NewEncoder(f).Encode(value); err != nil {
+		f.Close()
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	if err = os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	dir, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return dir.Sync()
+}
+func readRecovery(path string, dst any) error {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != 0 || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 16<<20 {
+		return fmt.Errorf("unsafe recovery record")
+	}
+	d := json.NewDecoder(io.LimitReader(f, 16<<20+1))
+	d.DisallowUnknownFields()
+	if err = d.Decode(dst); err != nil {
+		return err
+	}
+	if d.Decode(new(any)) != io.EOF {
+		return fmt.Errorf("invalid recovery record")
+	}
+	return nil
+}
+func RecoveryState(id string) (RecoveryStatus, error) {
+	var s RecoveryStatus
+	dir, err := jobDir(id)
+	if err != nil {
+		return s, err
+	}
+	err = readRecovery(filepath.Join(dir, "status.json"), &s)
+	if err == nil && s.ID != id {
+		err = fmt.Errorf("recovery ID mismatch")
+	}
+	return s, err
 }
 
 // Require a root-installed executable so systemd never runs a binary from an
 // untrusted build directory or a sudo caller's writable home.
-func installedBinary()(string,error){
- path,err:=os.Executable();if err!=nil{return "",err}
- path,err=filepath.EvalSymlinks(path);if err!=nil{return "",err}
- if !filepath.IsAbs(path){return "",fmt.Errorf("absolute installed executable required")}
- for p:=path;;p=filepath.Dir(p){
-  info,e:=os.Lstat(p);if e!=nil{return "",e}
-  st,ok:=info.Sys().(*syscall.Stat_t)
-  if !ok||st.Uid!=0||info.Mode().Perm()&0022!=0||info.Mode()&os.ModeSymlink!=0{return "",fmt.Errorf("install Wallux in a root-owned non-writable executable path")}
-  if p==path&&!info.Mode().IsRegular(){return "",fmt.Errorf("invalid executable")}
-  if p=="/"{break}
- }
- return path,nil
+func installedBinary() (string, error) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	path, err = filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("absolute installed executable required")
+	}
+	for p := path; ; p = filepath.Dir(p) {
+		info, e := os.Lstat(p)
+		if e != nil {
+			return "", e
+		}
+		st, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || st.Uid != 0 || info.Mode().Perm()&0022 != 0 || info.Mode()&os.ModeSymlink != 0 {
+			return "", fmt.Errorf("install Wallux in a root-owned non-writable executable path")
+		}
+		if p == path && !info.Mode().IsRegular() {
+			return "", fmt.Errorf("invalid executable")
+		}
+		if p == "/" {
+			break
+		}
+	}
+	return path, nil
 }
-func StartRecovery(ctx context.Context,p Plan)(string,error){
- if err:=ensureRecoveryRoot();err!=nil{return "",err}
- if err:=managedPlan(p);err!=nil{return "",err}
- executable,err:=installedBinary();if err!=nil{return "",err}
- runner,err:=trustedTool("systemd-run");if err!=nil{return "",err}
- lock,err:=os.OpenFile(filepath.Join(recoveryRoot,"lock"),os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW,0600)
- if err!=nil{return "",err};defer lock.Close()
- if err=syscall.Flock(int(lock.Fd()),syscall.LOCK_EX|syscall.LOCK_NB);err!=nil{return "",fmt.Errorf("another recovery request is being prepared")}
- entries,err:=os.ReadDir(recoveryRoot);if err!=nil{return "",err}
- if len(entries)>1024{return "",fmt.Errorf("recovery history limit; archive finished records before proceeding")}
- for _,entry:=range entries{
-  if !entry.IsDir(){continue}
-  s,e:=RecoveryState(entry.Name())
-  if e!=nil||!s.Finished(){return "",fmt.Errorf("unfinished recovery %s; resolve it first",entry.Name())}
- }
- inv:=firewall.Collect(ctx)
- if err=preflightManaged(inv,p);err!=nil{return "",err}
- // Store only the typed operation list and baseline, never executable input.
- p,err=Build(inv,p.Operations);if err!=nil{return "",err}
- var raw [16]byte
- if _,err=rand.Read(raw[:]);err!=nil{return "",err}
- id:=hex.EncodeToString(raw[:])
- dir:=filepath.Join(recoveryRoot,id)
- if err=os.Mkdir(dir,0700);err!=nil{return "",err}
- if err=writeRecovery(filepath.Join(dir,"request.json"),recoveryRequest{id,p});err!=nil{return "",err}
- if err=writeRecovery(filepath.Join(dir,"status.json"),RecoveryStatus{ID:id,Phase:"pending",Message:"Waiting for independent recovery service"});err!=nil{return "",err}
- ctx,cancel:=context.WithTimeout(ctx,10*time.Second);defer cancel()
- cmd:=exec.CommandContext(ctx,runner,"--system","--no-block","--unit=wallux-recovery-"+id,
-  "--property=Restart=on-failure","--property=RestartSec=2s","--property=StartLimitIntervalSec=0",
-  "--property=UMask=0077","--property=KillMode=control-group",executable,"recovery-worker",id)
- cmd.Env=[]string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin","LC_ALL=C"}
- var diag boundedDiagnostic;cmd.Stderr=&diag;cmd.Stdout=io.Discard
- if err=cmd.Run();err!=nil{
-  // Ambiguous service launch: do not mark failed or remove recovery records.
-  return id,fmt.Errorf("service start uncertain; inspect recovery status: %w: %s",err,diag.data)
- }
- return id,nil
-}
-
-func RequestRecovery(id string,keep bool)error{
- s,err:=RecoveryState(id);if err!=nil{return err}
- if s.Phase!="awaiting"{return fmt.Errorf("recovery not awaiting a decision")}
- if !time.Now().Before(s.Deadline){return fmt.Errorf("confirmation window expired")}
- dir,err:=jobDir(id);if err!=nil{return err}
- // Exclusive decision file: confirm and rollback cannot both win.
- f,err:=os.OpenFile(filepath.Join(dir,"decision"),os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW,0600)
- if err!=nil{return err}
- value:="rollback";if keep{value="keep"}
- if _,err=f.WriteString(value);err!=nil{f.Close();return err}
- if err=f.Sync();err!=nil{f.Close();return err}
- return f.Close()
-}
-
-func RunRecoveryWorker(id string)error{
- dir,err:=jobDir(id);if err!=nil{return err}
- lock,err:=os.OpenFile(filepath.Join(dir,"worker.lock"),os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW,0600)
- if err!=nil{return err};defer lock.Close()
- if err=syscall.Flock(int(lock.Fd()),syscall.LOCK_EX|syscall.LOCK_NB);err!=nil{return err}
- var req recoveryRequest
- if err=readRecovery(filepath.Join(dir,"request.json"),&req);err!=nil{return err}
- if req.ID!=id{return fmt.Errorf("request ID mismatch")}
- if err=managedPlan(req.Plan);err!=nil{return err}
- s,err:=RecoveryState(id);if err!=nil{return err}
- save:=func(phase,message string)error{
-  s.Phase,s.Message=phase,message
-  return writeRecovery(filepath.Join(dir,"status.json"),s)
- }
- recoverRules:=func(reason string)error{
-  if err:=save("rolling-back",reason);err!=nil{return err}
-  if err:=rollbackTagged(context.Background(),req.Plan,id);err!=nil{
-   _=save("rollback-failed",err.Error())
-   return err // systemd retries on failure
-  }
-  return save("rolled-back","Transaction-tagged rules removed; unrelated rules were not restored or replaced")
- }
- if s.Finished(){return nil}
- if s.Phase!="pending"{return recoverRules("Recovery service restarted or interrupted")}
- ctx:=context.Background()
- inv:=firewall.Collect(ctx)
- if err=preflightManaged(inv,req.Plan);err!=nil{return save("failed",err.Error())}
- data,err:=taggedTransaction(inv,req.Plan,id);if err!=nil{return save("failed",err.Error())}
- existing,err:=taggedRules(ctx,req.Plan,id)
- if err!=nil||len(existing)!=0{return save("failed","Cannot establish unused transaction tags")}
- if _,err=nftCommand(ctx,data,"--check","--json","--file","-");err!=nil{return save("failed",err.Error())}
- if err=preflightManaged(firewall.Collect(ctx),req.Plan);err!=nil{return save("failed",err.Error())}
- s.Deadline=time.Now().Add(recoveryWindow)
- if err=save("armed","Independent recovery armed before applying");err!=nil{return err}
- if _,err=nftCommand(ctx,data,"--json","--file","-");err!=nil{return recoverRules("Apply failed or uncertain: "+err.Error())}
- if err=verifyTagged(ctx,req.Plan,id);err!=nil{return recoverRules("Post-apply verification failed: "+err.Error())}
- if err=save("awaiting","Test management access independently before confirming");err!=nil{return recoverRules("Cannot record verification")}
- for time.Now().Before(s.Deadline){
-  decision,err:=os.ReadFile(filepath.Join(dir,"decision"))
-  if err==nil{
-   if string(decision)=="keep"&&time.Now().Before(s.Deadline){
-    if err=verifyTagged(ctx,req.Plan,id);err!=nil{return recoverRules("Final verification failed: "+err.Error())}
-    if time.Now().Before(s.Deadline){return save("kept","Operator confirmed; live transaction retained (not persisted across reboot)")}
-   }
-   return recoverRules("Rollback requested or decision expired")
-  }
-  if !os.IsNotExist(err){return recoverRules("Decision unavailable")}
-  time.Sleep(250*time.Millisecond)
- }
- return recoverRules("Confirmation timeout")
+func StartRecovery(ctx context.Context, p Plan) (string, error) {
+	if err := ensureRecoveryRoot(); err != nil {
+		return "", err
+	}
+	if err := managedPlan(p); err != nil {
+		return "", err
+	}
+	executable, err := installedBinary()
+	if err != nil {
+		return "", err
+	}
+	runner, err := trustedTool("systemd-run")
+	if err != nil {
+		return "", err
+	}
+	lock, err := os.OpenFile(filepath.Join(recoveryRoot, "lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		return "", err
+	}
+	defer lock.Close()
+	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return "", fmt.Errorf("another recovery request is being prepared")
+	}
+	entries, err := os.ReadDir(recoveryRoot)
+	if err != nil {
+		return "", err
+	}
+	if len(entries) > 1024 {
+		return "", fmt.Errorf("recovery history limit; archive finished records before proceeding")
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		s, e := RecoveryState(entry.Name())
+		if e != nil || !s.Finished() {
+			return "", fmt.Errorf("unfinished recovery %s; resolve it first", entry.Name())
+		}
+	}
+	inv := firewall.Collect(ctx)
+	if err = preflightManaged(inv, p); err != nil {
+		return "", err
+	}
+	// Store only the typed operation list and baseline, never executable input.
+	p, err = Build(inv, p.Operations)
+	if err != nil {
+		return "", err
+	}
+	var raw [16]byte
+	if _, err = rand.Read(raw[:]); err != nil {
+		return "", err
+	}
+	id := hex.EncodeToString(raw[:])
+	dir := filepath.Join(recoveryRoot, id)
+	if err = os.Mkdir(dir, 0700); err != nil {
+		return "", err
+	}
+	if err = writeRecovery(filepath.Join(dir, "request.json"), recoveryRequest{id, p}); err != nil {
+		return "", err
+	}
+	if err = writeRecovery(filepath.Join(dir, "status.json"), RecoveryStatus{ID: id, Phase: "pending", Message: "Waiting for independent recovery service"}); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, runner, "--system", "--no-block", "--unit=wallux-recovery-"+id,
+		"--property=Restart=on-failure", "--property=RestartSec=2s", "--property=StartLimitIntervalSec=0",
+		"--property=UMask=0077", "--property=KillMode=control-group", executable, "recovery-worker", id)
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
+	var diag boundedDiagnostic
+	cmd.Stderr = &diag
+	cmd.Stdout = io.Discard
+	if err = cmd.Run(); err != nil {
+		// Ambiguous service launch: do not mark failed or remove recovery records.
+		return id, fmt.Errorf("service start uncertain; inspect recovery status: %w: %s", err, diag.data)
+	}
+	return id, nil
 }
 
-func ListRecovery()([]RecoveryStatus,error){
- if err:=ensureRecoveryRoot();err!=nil{return nil,err}
- entries,err:=os.ReadDir(recoveryRoot);if err!=nil{return nil,err}
- if len(entries)>1024{return nil,fmt.Errorf("recovery history limit")}
- out:=[]RecoveryStatus{}
- for _,e:=range entries{
-  if !e.IsDir(){continue}
-  s,err:=RecoveryState(e.Name());if err!=nil{return out,err}
-  out=append(out,s)
- }
- return out,nil
+func RequestRecovery(id string, keep bool) error {
+	s, err := RecoveryState(id)
+	if err != nil {
+		return err
+	}
+	if s.Phase != "awaiting" {
+		return fmt.Errorf("recovery not awaiting a decision")
+	}
+	if !time.Now().Before(s.Deadline) {
+		return fmt.Errorf("confirmation window expired")
+	}
+	dir, err := jobDir(id)
+	if err != nil {
+		return err
+	}
+	// Exclusive decision file: confirm and rollback cannot both win.
+	f, err := os.OpenFile(filepath.Join(dir, "decision"), os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		return err
+	}
+	value := "rollback"
+	if keep {
+		value = "keep"
+	}
+	if _, err = f.WriteString(value); err != nil {
+		f.Close()
+		return err
+	}
+	if err = f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+func RunRecoveryWorker(id string) error {
+	dir, err := jobDir(id)
+	if err != nil {
+		return err
+	}
+	lock, err := os.OpenFile(filepath.Join(dir, "worker.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return err
+	}
+	var req recoveryRequest
+	if err = readRecovery(filepath.Join(dir, "request.json"), &req); err != nil {
+		return err
+	}
+	if req.ID != id {
+		return fmt.Errorf("request ID mismatch")
+	}
+	if err = managedPlan(req.Plan); err != nil {
+		return err
+	}
+	s, err := RecoveryState(id)
+	if err != nil {
+		return err
+	}
+	save := func(phase, message string) error {
+		s.Phase, s.Message = phase, message
+		return writeRecovery(filepath.Join(dir, "status.json"), s)
+	}
+	recoverRules := func(reason string) error {
+		if err := save("rolling-back", reason); err != nil {
+			return err
+		}
+		if err := rollbackTagged(context.Background(), req.Plan, id); err != nil {
+			_ = save("rollback-failed", err.Error())
+			return err // systemd retries on failure
+		}
+		return save("rolled-back", "Transaction-tagged rules removed; unrelated rules were not restored or replaced")
+	}
+	if s.Finished() {
+		return nil
+	}
+	if s.Phase != "pending" {
+		return recoverRules("Recovery service restarted or interrupted")
+	}
+	ctx := context.Background()
+	inv := firewall.Collect(ctx)
+	if err = preflightManaged(inv, req.Plan); err != nil {
+		return save("failed", err.Error())
+	}
+	data, err := taggedTransaction(inv, req.Plan, id)
+	if err != nil {
+		return save("failed", err.Error())
+	}
+	existing, err := taggedRules(ctx, req.Plan, id)
+	if err != nil || len(existing) != 0 {
+		return save("failed", "Cannot establish unused transaction tags")
+	}
+	if _, err = nftCommand(ctx, data, "--check", "--json", "--file", "-"); err != nil {
+		return save("failed", err.Error())
+	}
+	if err = preflightManaged(firewall.Collect(ctx), req.Plan); err != nil {
+		return save("failed", err.Error())
+	}
+	s.Deadline = time.Now().Add(recoveryWindow)
+	if err = save("armed", "Independent recovery armed before applying"); err != nil {
+		return err
+	}
+	if _, err = nftCommand(ctx, data, "--json", "--file", "-"); err != nil {
+		return recoverRules("Apply failed or uncertain: " + err.Error())
+	}
+	if err = verifyTagged(ctx, req.Plan, id); err != nil {
+		return recoverRules("Post-apply verification failed: " + err.Error())
+	}
+	if err = save("awaiting", "Test management access independently before confirming"); err != nil {
+		return recoverRules("Cannot record verification")
+	}
+	for time.Now().Before(s.Deadline) {
+		decision, err := os.ReadFile(filepath.Join(dir, "decision"))
+		if err == nil {
+			if string(decision) == "keep" && time.Now().Before(s.Deadline) {
+				if err = verifyTagged(ctx, req.Plan, id); err != nil {
+					return recoverRules("Final verification failed: " + err.Error())
+				}
+				if time.Now().Before(s.Deadline) {
+					return save("kept", "Operator confirmed; live transaction retained (not persisted across reboot)")
+				}
+			}
+			return recoverRules("Rollback requested or decision expired")
+		}
+		if !os.IsNotExist(err) {
+			return recoverRules("Decision unavailable")
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return recoverRules("Confirmation timeout")
+}
+
+func ListRecovery() ([]RecoveryStatus, error) {
+	if err := ensureRecoveryRoot(); err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(recoveryRoot)
+	if err != nil {
+		return nil, err
+	}
+	if len(entries) > 1024 {
+		return nil, fmt.Errorf("recovery history limit")
+	}
+	out := []RecoveryStatus{}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		s, err := RecoveryState(e.Name())
+		if err != nil {
+			return out, err
+		}
+		out = append(out, s)
+	}
+	return out, nil
 }

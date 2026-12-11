@@ -2,9 +2,9 @@ package main
 
 import (
 	"context"
-	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"encoding/json"
 	"fmt"
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"github.com/AmpedWasTaken/Wallux/internal/snapshot"
@@ -39,18 +39,37 @@ func run(ctx context.Context, args []string) error {
 		fmt.Println("wallux 0.1.0-dev")
 		return nil
 	case "manage":
-		if len(args)!=1||os.Geteuid()!=0{return fmt.Errorf("usage: sudo wallux manage (experimental)")}
+		if len(args) != 1 || os.Geteuid() != 0 {
+			return fmt.Errorf("usage: sudo wallux manage (experimental)")
+		}
 		return tui.RunManaged(ctx)
 	case "recovery":
-		if len(args)==2&&args[1]=="list"{v,e:=changes.ListRecovery();if e!=nil{return e};return printJSON(v)}
-		if len(args)!=3{return fmt.Errorf("usage: wallux recovery list|status ID|keep ID|rollback ID")}
-		switch args[1]{
-		case "status":v,e:=changes.RecoveryState(args[2]);if e!=nil{return e};return printJSON(v)
-		case "keep","rollback":return changes.RequestRecovery(args[2],args[1]=="keep")
-		default:return fmt.Errorf("unknown recovery operation")
+		if len(args) == 2 && args[1] == "list" {
+			v, e := changes.ListRecovery()
+			if e != nil {
+				return e
+			}
+			return printJSON(v)
+		}
+		if len(args) != 3 {
+			return fmt.Errorf("usage: wallux recovery list|status ID|keep ID|rollback ID")
+		}
+		switch args[1] {
+		case "status":
+			v, e := changes.RecoveryState(args[2])
+			if e != nil {
+				return e
+			}
+			return printJSON(v)
+		case "keep", "rollback":
+			return changes.RequestRecovery(args[2], args[1] == "keep")
+		default:
+			return fmt.Errorf("unknown recovery operation")
 		}
 	case "recovery-worker":
-		if len(args)!=2{return fmt.Errorf("invalid recovery worker invocation")}
+		if len(args) != 2 {
+			return fmt.Errorf("invalid recovery worker invocation")
+		}
 		return changes.RunRecoveryWorker(args[1])
 	case "demo":
 		return tui.Run(ctx, true)
