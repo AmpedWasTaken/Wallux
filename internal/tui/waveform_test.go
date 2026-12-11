@@ -9,7 +9,7 @@ import (
 )
 
 func TestMirroredArea(t *testing.T) {
-	points := []trafficPoint{{rx:10, tx:10, valid:true}}
+	points := []trafficPoint{{rx: 10, tx: 10, valid: true}}
 	rx := areaPlot(points, 8, 3, 10, false, false, false)
 	tx := areaPlot(points, 8, 3, 10, true, false, false)
 	for i, row := range rx {
@@ -29,25 +29,27 @@ func TestMirroredArea(t *testing.T) {
 }
 
 func TestAreaGapsAndASCII(t *testing.T) {
-	points := []trafficPoint{{rx:10,valid:true},{valid:false},{valid:false},{valid:false},{rx:10,valid:true}}
+	points := []trafficPoint{{rx: 10, valid: true}, {valid: false}, {valid: false}, {valid: false}, {rx: 10, valid: true}}
 	rows := areaPlot(points, 5, 2, 10, false, false, true)
 	for _, row := range rows {
-		if len(row)!=5 || row[3]!=' ' || row[4]==' ' {
-			t.Fatalf("gap or ASCII output incorrect: %q",row)
+		if len(row) != 5 || row[3] != ' ' || row[4] == ' ' {
+			t.Fatalf("gap or ASCII output incorrect: %q", row)
 		}
 	}
-	for _,row:=range areaPlot([]trafficPoint{{valid:true}},5,2,10,false,false,false) {
-		if strings.TrimSpace(row)!="" {t.Fatal("zero falsely rendered as traffic")}
+	for _, row := range areaPlot([]trafficPoint{{valid: true}}, 5, 2, 10, false, false, false) {
+		if strings.TrimSpace(row) != "" {
+			t.Fatal("zero falsely rendered as traffic")
+		}
 	}
 }
 
 func TestGraphModeSwitch(t *testing.T) {
-	m:=demoApp(115,32)
+	m := demoApp(115, 32)
 	m.setTab(3)
-	for _,mode:=range []string{"Line","ASCII","Area"} {
-		m.key(tea.KeyMsg{Type:tea.KeyRunes,Runes:[]rune("g")})
-		if m.graphMode()!=mode || !strings.Contains(m.View(),mode) {
-			t.Fatalf("missing mode %s",mode)
+	for _, mode := range []string{"Line", "ASCII", "Area"} {
+		m.key(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("g")})
+		if m.graphMode() != mode || !strings.Contains(m.View(), mode) {
+			t.Fatalf("missing mode %s", mode)
 		}
 	}
 }

@@ -25,7 +25,7 @@ type app struct {
 	theme           int
 	trafficName     string
 	trafficPackets  bool
-	trafficGraph int
+	trafficGraph    int
 	builder         *builder
 	drafts          []ruleDraft
 	draftView       bool
