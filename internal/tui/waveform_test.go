@@ -29,7 +29,7 @@ func TestMirroredArea(t *testing.T) {
 }
 
 func TestAreaGapsAndASCII(t *testing.T) {
-	points := []trafficPoint{{rx:10,valid:true},{valid:false},{rx:10,valid:true}}
+	points := []trafficPoint{{rx:10,valid:true},{valid:false},{valid:false},{valid:false},{rx:10,valid:true}}
 	rows := areaPlot(points, 5, 2, 10, false, false, true)
 	for _, row := range rows {
 		if len(row)!=5 || row[3]!=' ' || row[4]==' ' {
