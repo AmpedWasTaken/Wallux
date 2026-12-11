@@ -41,6 +41,10 @@ wallux diff before.json after.json
 
 Keyboard: 1–6 or Tab / Shift+Tab views, arrows or j/k navigation, / filter, c chain picker (Rules), Enter details, Esc back, r refresh, ? help, q quit. Mouse click and wheel supported. Set NO_COLOR=1 for a monochrome view.
 
+## Rule builder
+
+Open Rules (2), then press n. Choose an existing IPv4/IPv6 iptables filter INPUT or OUTPUT chain, action, TCP/UDP, destination port and explicit peer CIDR. Review the draft, go back with Shift+Tab or discard with Esc. Drafts are not applied or persisted. Native nftables editing, placement validation and rollback remain future work.
+
 ## Roadmap
 
 Process/service attribution, rule ownership evidence, full configuration semantics and persistent snapshot browsing, persistent history, and tested release packages. See [Threat Detection & Security Advisor](docs/THREAT-DETECTION.md) for the planned defensive detection system. No automatic changes are implemented.

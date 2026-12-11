@@ -1,0 +1,208 @@
+package tui
+
+import (
+	"fmt"
+	"net/netip"
+	"strconv"
+	"strings"
+
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// A draft is a declarative, local preview. It never executes firewall commands.
+type ruleDraft struct {
+	target                       firewall.Chain
+	action, protocol, port, peer string
+}
+
+func eligibleChains(inv firewall.Inventory) []firewall.Chain {
+	out := []firewall.Chain{}
+	for _, c := range inv.Chains {
+		if c.Table != "filter" || (c.Family != "ipv4" && c.Family != "ipv6") {
+			continue
+		}
+		if c.Name == "INPUT" || c.Name == "OUTPUT" {
+			if c.Backend == "iptables-legacy" || c.Backend == "iptables-nft" || c.Backend == "demo" {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+func (d ruleDraft) validate() error {
+	if d.target.Name != "INPUT" && d.target.Name != "OUTPUT" {
+		return fmt.Errorf("select an INPUT or OUTPUT chain")
+	}
+	if d.target.Family != "ipv4" && d.target.Family != "ipv6" {
+		return fmt.Errorf("unsupported address family")
+	}
+	if d.action != "ACCEPT" && d.action != "DROP" {
+		return fmt.Errorf("select an action")
+	}
+	if d.protocol != "tcp" && d.protocol != "udp" {
+		return fmt.Errorf("select TCP or UDP")
+	}
+	p, err := strconv.Atoi(d.port)
+	if err != nil || p < 1 || p > 65535 || strconv.Itoa(p) != d.port {
+		return fmt.Errorf("enter one numeric port from 1 to 65535")
+	}
+	prefix, err := netip.ParsePrefix(d.peer)
+	if err != nil || prefix.Addr().Is4In6() || (prefix.Addr().Is4() != (d.target.Family == "ipv4")) {
+		return fmt.Errorf("enter a CIDR matching the address family")
+	}
+	if prefix != prefix.Masked() {
+		return fmt.Errorf("enter the network address of the CIDR")
+	}
+	return nil
+}
+
+func (d ruleDraft) summary() string {
+	direction := "Inbound from"
+	if d.target.Name == "OUTPUT" {
+		direction = "Outbound to"
+	}
+	return fmt.Sprintf("%s · %s %s · %s/%s", d.action, direction, d.peer, d.port, strings.ToUpper(d.protocol))
+}
+
+type builder struct {
+	chains               []firewall.Chain
+	target, step, offset int
+	draft                ruleDraft
+	err                  string
+}
+
+func newBuilder(inv firewall.Inventory, selected string) *builder {
+	b := &builder{chains: eligibleChains(inv), draft: ruleDraft{action: "DROP", protocol: "tcp"}}
+	for i, c := range b.chains {
+		if fmt.Sprintf("%s/%s/%s/%s", c.Backend, c.Family, c.Table, c.Name) == selected {
+			b.target = i
+			break
+		}
+	}
+	if len(b.chains) > 0 {
+		b.draft.target = b.chains[b.target]
+	}
+	return b
+}
+
+var builderSteps = []string{"Target chain", "Action", "Protocol", "Destination port", "Peer CIDR", "Review draft"}
+
+func (b *builder) key(v tea.KeyMsg) bool {
+	k := v.String()
+	if k == "esc" {
+		return false
+	}
+	if len(b.chains) == 0 {
+		return true
+	}
+	b.err = ""
+	if k == "shift+tab" && b.step > 0 {
+		b.step--
+		b.offset = 0
+		return true
+	}
+	if b.step == 5 {
+		switch k {
+		case "up", "k":
+			b.offset = max(0, b.offset-1)
+		case "down", "j":
+			b.offset++
+		case "enter":
+			b.err = "Preview only. No changes were applied."
+		}
+		return true
+	}
+	switch k {
+	case "left", "right", "up", "down":
+		if b.step == 0 {
+			delta := 1
+			if k == "left" || k == "up" {
+				delta = -1
+			}
+			b.target = (b.target + delta + len(b.chains)) % len(b.chains)
+			b.draft.target = b.chains[b.target]
+		} else if b.step == 1 {
+			if b.draft.action == "DROP" {
+				b.draft.action = "ACCEPT"
+			} else {
+				b.draft.action = "DROP"
+			}
+		} else if b.step == 2 {
+			if b.draft.protocol == "tcp" {
+				b.draft.protocol = "udp"
+			} else {
+				b.draft.protocol = "tcp"
+			}
+		}
+	case "enter", "tab":
+		if b.step == 3 {
+			p, e := strconv.Atoi(b.draft.port)
+			if e != nil || p < 1 || p > 65535 || strconv.Itoa(p) != b.draft.port {
+				b.err = "Enter a valid numeric port."
+				return true
+			}
+		}
+		if b.step == 4 {
+			if err := b.draft.validate(); err != nil {
+				b.err = err.Error()
+				return true
+			}
+		}
+		b.step++
+		b.offset = 0
+	default:
+		var field *string
+		if b.step == 3 {
+			field = &b.draft.port
+		}
+		if b.step == 4 {
+			field = &b.draft.peer
+		}
+		if field != nil {
+			if k == "backspace" && len(*field) > 0 {
+				*field = (*field)[:len(*field)-1]
+			} else if k == "ctrl+u" {
+				*field = ""
+			} else if v.Type == tea.KeyRunes {
+				for _, r := range v.Runes {
+					if strings.ContainsRune("0123456789abcdefABCDEF.:/", r) && len(*field) < 64 {
+						*field += string(r)
+					}
+				}
+			}
+		}
+	}
+	return true
+}
+
+func (b *builder) lines() []string {
+	if len(b.chains) == 0 {
+		return []string{"No supported target chain found.", "", "This version supports existing IPv4/IPv6 iptables filter INPUT and OUTPUT chains only.", "Native nftables draft support is planned.", "Esc returns to the explorer."}
+	}
+	d := b.draft
+	rows := []string{fmt.Sprintf("STEP %d OF 6 · %s", b.step+1, builderSteps[b.step]), ""}
+	switch b.step {
+	case 0:
+		rows = append(rows, fmt.Sprintf("‹ %s / %s / %s ›", d.target.Backend, d.target.Family, d.target.Name), "Use arrow keys to choose the existing chain.")
+	case 1:
+		rows = append(rows, "‹ "+d.action+" ›", "DROP discards matching traffic. ACCEPT permits matching traffic at this rule.")
+	case 2:
+		rows = append(rows, "‹ "+strings.ToUpper(d.protocol)+" ›", "Choose the transport protocol.")
+	case 3:
+		rows = append(rows, "Destination port: "+d.port+"▏", "Enter one port, 1–65535.")
+	case 4:
+		label := "Source CIDR"
+		if d.target.Name == "OUTPUT" {
+			label = "Destination CIDR"
+		}
+		rows = append(rows, label+": "+d.peer+"▏", "Enter an explicit network or single-host CIDR.")
+	case 5:
+		rows = append(rows, "DRAFT ONLY — NOT APPLIED", "", d.summary(), "Target: "+d.target.Backend+" / "+d.target.Family+" / "+d.target.Table+" / "+d.target.Name, "", "Review rule ordering and existing management access.", "An ACCEPT rule may broaden access; a DROP rule may interrupt legitimate connections.", "No insertion position, effective reachability or rollback has been validated.", "Use Shift+Tab to revise. Esc discards this draft.")
+	}
+	if b.err != "" {
+		rows = append(rows, "", b.err)
+	}
+	return rows
+}

@@ -21,6 +21,7 @@ type app struct {
 	width, height int
 	help          bool
 	noColor       bool
+	builder       *builder
 }
 
 func Run(ctx context.Context, demo bool) error {
@@ -122,7 +123,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *app) mouse(v tea.MouseMsg) {
-	if m.help || m.s.search {
+	if m.help || m.s.search || m.builder != nil {
 		return
 	}
 	if v.Button == tea.MouseButtonWheelUp {
@@ -164,6 +165,12 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 	k := v.String()
 	if k == "ctrl+c" {
 		return tea.Quit
+	}
+	if m.builder != nil {
+		if !m.builder.key(v) {
+			m.builder = nil
+		}
+		return nil
 	}
 	if m.help {
 		if k == "?" || k == "esc" || k == "enter" {
@@ -224,6 +231,10 @@ func (m *app) key(v tea.KeyMsg) tea.Cmd {
 			s.detailOffset = len(wrapPanel(s.detailLines(), max(1, m.width-4)))
 		} else {
 			s.selected = max(0, len(s.rows())-1)
+		}
+	case "n":
+		if s.tab == 1 {
+			m.builder = newBuilder(s.inv, s.chain)
 		}
 	case "c":
 		if s.tab == 1 {
