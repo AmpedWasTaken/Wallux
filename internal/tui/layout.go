@@ -96,16 +96,16 @@ func (m *app) layout() layout {
 func (m *app) panel(title string, rows []cell, width, height int) []string {
 	inner := max(1, width-2)
 	border := func(v string) string { return m.paint(v, "border") }
-	heading:=strings.TrimRight(fit(" "+title+" ",inner)," ")
-	lines := []string{border("╭")+m.paint(heading,"brand")+border(strings.Repeat("─",max(0,inner-lipgloss.Width(heading)))+"╮")}
+	heading:=strings.TrimRight(fit(" "+title+" ",max(1,inner-2))," ")+" "
+	lines := []string{border("┌─")+m.paint(heading,"brand")+border(strings.Repeat("─",max(0,inner-1-lipgloss.Width(heading)))+"┐")}
 	for i := 0; i < height-2; i++ {
 		r := cell{}
 		if i < len(rows) {
 			r = rows[i]
 		}
-		lines = append(lines, border("│")+m.paint(fit(r.text, inner), r.tone)+border("│"))
+		lines = append(lines, border("│")+m.paint(fit(r.text, inner-1), r.tone)+m.paint(" ","")+border("│"))
 	}
-	lines = append(lines, border("╰"+strings.Repeat("─", inner)+"╯"))
+	lines = append(lines, border("└"+strings.Repeat("─", inner)+"┘"))
 	return lines
 }
 
@@ -114,7 +114,7 @@ func (m *app) nav() []cell {
 	for i, t := range tabs {
 		prefix, tone := "  ", "muted"
 		if i == m.s.tab {
-			prefix, tone = "› ", "selected"
+			prefix, tone = "▸ ", "selected"
 		}
 		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, i+1, t), tone})
 	}
@@ -190,14 +190,18 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		line := rows[i]
 		if s.tab==4 {
 			// Long collector output belongs to the inspector / detail view.
-			if cut:=strings.Index(line," — ");cut>=0 {line=line[:cut]}
+			if cut:=strings.Index(line," — ");cut>=0 {
+				evidence:=line[cut+len(" — "):]
+				line=line[:cut]
+				if source,_,ok:=strings.Cut(evidence,":");ok && len(source)<32 {line+=" · "+source}
+			}
 		}
 		tone, prefix := "", "  "
 		if strings.HasPrefix(line, "[REVIEW]") || strings.HasPrefix(line, "[UNKNOWN]") || strings.HasPrefix(strings.TrimSpace(line), "!") {
 			tone = "warning"
 		}
 		if i == s.selected {
-			tone, prefix = "selected", "› "
+			tone, prefix = "selected", "▸ "
 		}
 		out = append(out, cell{prefix + line, tone})
 	}
@@ -219,7 +223,7 @@ func textCells(lines []string, width int) []cell {
 }
 
 func (m *app) View() string {
-	w, h := m.width, m.height
+	w := m.width
 	g := m.layout()
 	if !g.valid {
 		return m.paint(fit("Wallux · enlarge terminal (38×12)", w), "brand")

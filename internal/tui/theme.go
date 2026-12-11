@@ -7,13 +7,14 @@ import (
 )
 
 type palette struct {
-	name, text, muted, border, accent, warning, selected, hover string
+	name, background, text, primary, secondary, muted, border, surface, accent, success, warning, error string
 }
 
 var palettes = []palette{
+	{name:"minimal",background:"#0a0a0a",text:"#ededed",primary:"#ffffff",secondary:"#888888",muted:"#555555",border:"#2a2a2a",surface:"#1a1a1a",accent:"#0070f3",success:"#00c853",warning:"#f5a623",error:"#ee0000"},
+	{name:"dracula",background:"#282A36",text:"#F8F8F2",primary:"#FFFFFF",secondary:"#A5ACCA",muted:"#7782A6",border:"#6272A4",surface:"#44475A",accent:"#BD93F9",success:"#50FA7B",warning:"#FFB86C",error:"#FF5555"},
+	{name:"catppuccin",background:"#1E1E2E",text:"#CDD6F4",primary:"#FFFFFF",secondary:"#A6ADC8",muted:"#7F849C",border:"#585B70",surface:"#313244",accent:"#89B4FA",success:"#A6E3A1",warning:"#FAB387",error:"#F38BA8"},
 	{name:"mono"},
-	{name:"dracula",text:"#F8F8F2",muted:"#A5ACCA",border:"#6272A4",accent:"#BD93F9",warning:"#FFB86C",selected:"#44475A",hover:"#343746"},
-	{name:"catppuccin",text:"#CDD6F4",muted:"#A6ADC8",border:"#585B70",accent:"#CBA6F7",warning:"#FAB387",selected:"#45475A",hover:"#313244"},
 }
 
 func themeIndex(name string) int {
@@ -27,21 +28,26 @@ func (m *app) paint(v,tone string) string {
 	style:=lipgloss.NewStyle()
 	if p.name=="mono" {
 		switch tone {
-		case "brand","warning","info":style=style.Bold(true)
+		case "brand","warning","error","success","info","rx":style=style.Bold(true)
 		case "selected":style=style.Reverse(true).Bold(true)
 		case "hover":style=style.Underline(true)
-		case "muted","border","tx":style=style.Faint(true)
+		case "muted","border","tx","caption":style=style.Faint(true)
 		}
 		return style.Render(v)
 	}
-	style=style.Foreground(lipgloss.Color(p.text))
+	style=style.Foreground(lipgloss.Color(p.text)).Background(lipgloss.Color(p.background))
 	switch tone {
-	case "brand","info","rx":style=style.Foreground(lipgloss.Color(p.accent)).Bold(true)
-	case "warning":style=style.Foreground(lipgloss.Color(p.warning)).Bold(true)
-	case "selected":style=style.Background(lipgloss.Color(p.selected)).Bold(true)
-	case "hover":style=style.Background(lipgloss.Color(p.hover))
+	case "brand","rx":style=style.Foreground(lipgloss.Color(p.primary)).Bold(true)
+	case "info":style=style.Foreground(lipgloss.Color(p.text))
+	case "warning":style=style.Foreground(lipgloss.Color(p.warning))
+	case "error":style=style.Foreground(lipgloss.Color(p.error)).Bold(true)
+	case "success":style=style.Foreground(lipgloss.Color(p.success))
+	case "selected":style=style.Foreground(lipgloss.Color(p.primary)).Reverse(true).Bold(true)
+	case "hover":style=style.Foreground(lipgloss.Color(p.accent)).Underline(true)
 	case "border":style=style.Foreground(lipgloss.Color(p.border))
-	case "muted","tx":style=style.Foreground(lipgloss.Color(p.muted))
+	case "muted","tx":style=style.Foreground(lipgloss.Color(p.secondary))
+	case "caption":style=style.Foreground(lipgloss.Color(p.muted))
+	case "surface":style=style.Background(lipgloss.Color(p.surface))
 	}
 	return style.Render(v)
 }
