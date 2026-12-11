@@ -282,7 +282,7 @@ func (m *app) View() string {
 	if g.inspector > 0 {
 		inspector := m.inspector(g.inspector)
 		if m.builder != nil {
-			inspector = textCells(m.builder.contextHelp(), g.inspector-4)
+			inspector = m.formInspector(g)
 		}
 		if m.draftView && m.builder == nil {
 			lines := []string{"Session drafts", "Not applied or persisted."}

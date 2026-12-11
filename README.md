@@ -72,3 +72,7 @@ Process/service attribution, rule ownership evidence, full configuration semanti
 ## Upstream references
 
 [iptables](https://git.netfilter.org/iptables/), [nftables](https://git.netfilter.org/nftables/), [google/nftables](https://github.com/google/nftables). No upstream source has been copied. Respect applicable licenses and notices before incorporating code. Project license pending owner selection.
+
+### Rule form appearance
+
+New and existing rule editors share bordered controls, reverse-video focus, contextual hover help and a live declarative preview. Larger windows render full single-line box outlines; smaller windows retain compact controls. Review and Queue are separate stages; no changes are applied to the firewall.
