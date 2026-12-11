@@ -42,3 +42,7 @@ Compact plain-text wordmark is used instead of a multi-row figlet banner to
 preserve space and stable mouse hit targets. Full form-specific borders, persistent
 theme preferences, spinner polish, precise timestamp axes and visual review in
 actual SSH/tmux/Windows Terminal sessions remain follow-up work.
+
+### Visual review refinements
+
+Minimal now uses a #595959 border and #a3a3a3 secondary text for legibility. Overview has responsive metric cards and policy/audit tables. The rule inspector is a concise summary; Enter retains full original details. Builder focus is confined to the actual control, with narrower fields and an expanded preview pane on wide terminals. The screenshot renderer paints terminal Braille, box drawing and block glyphs on the cell grid rather than depending on font coverage. Captures contain explicitly synthetic examples and do not read host inventory.

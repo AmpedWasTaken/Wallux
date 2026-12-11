@@ -38,7 +38,7 @@ sudo ./wallux
 
 ## Screenshots
 
-All images are generated from Wallux's actual TUI renderer, using synthetic demo data. They are not design mockups.
+All images are generated from Wallux's actual TUI renderer, using a richer synthetic documentation fixture. Braille charts and single-line borders are rendered directly on the terminal cell grid. They are not design mockups.
 
 | Overview | Rules |
 | :---: | :---: |

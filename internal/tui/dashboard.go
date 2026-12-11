@@ -75,7 +75,7 @@ func (m *app) dashboard(g layout) []cell {
 	}
 	findings := firewall.Audit(s.inv)
 	if len(findings) > 0 && g.body >= 18 {
-		out = append(out, cell{}, cell{" AUDIT SUMMARY · 5 to inspect", "brand"})
+		out = append(out, cell{}, cell{" AUDIT SUMMARY · [5] Audit", "brand"})
 		for _, f := range findings {
 			out = append(out, cell{" " + fit(f.Level, 8) + " │ " + f.Title, "info"})
 		}

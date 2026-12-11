@@ -64,7 +64,7 @@ def capture(source, destination):
                     if mask & bit:
                         cx = px + (2 * dx + 1) * CELL_W // 4
                         cy = py + (2 * dy + 1) * CELL_H // 8
-                        draw.ellipse((cx-1, cy-1, cx+1, cy+1), fill=fg)
+                        draw.rectangle((cx-1, cy-1, cx, cy), fill=fg)
             elif glyph in strokes:
                 cx, cy = px + CELL_W // 2, py + CELL_H // 2
                 endpoints = {"l": (px, cy), "r": (px+CELL_W-1, cy),

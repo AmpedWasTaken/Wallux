@@ -30,9 +30,7 @@ func (b *builder) controlRows(g layout) []formRow {
 		// actionable row has an explicit border and a stable hit target.
 		tone := r.cell.tone
 		borderTone := "muted"
-		if tone == "selected" || tone == "hover" {
-			borderTone = tone
-		}
+		if tone=="selected"{borderTone="brand"}else if tone=="hover"{borderTone="hover"}
 		n := min(width, max(8, lipgloss.Width(safe(label))+2))
 		if r.id >= 0 && r.id <= 4 || r.id == formInterface || r.id == formLocal || r.id == formPosition {
 			n = width
@@ -41,7 +39,9 @@ func (b *builder) controlRows(g layout) []formRow {
 		if boxed {
 			out = append(out, formRow{r.id, cell{" ┌" + strings.Repeat("─", n) + "┐", borderTone}})
 		}
-		out = append(out, formRow{r.id, cell{prefix + "│" + fit(" "+label, n) + "│", tone}})
+		left,right:="[","]"
+		if boxed{left,right="│","│"}
+		out=append(out,formRow{r.id,cell{prefix+left+fit(" "+label,n)+right,tone}})
 		if boxed {
 			out = append(out, formRow{r.id, cell{" └" + strings.Repeat("─", n) + "┘", borderTone}})
 		}
@@ -61,10 +61,10 @@ func (b *builder) previewLines() []string {
 			lines = append(lines, "Add rule (append)")
 		}
 	}
-	lines = append(lines, "Verdict: "+d.action, "Protocol: "+strings.ToUpper(d.protocol), "Destination port: "+d.port, "Peer: "+d.peer)
-	if d.local != "" {
-		lines = append(lines, "Local: "+d.local)
-	}
+	peerLabel,localLabel:="Source CIDR: ","Destination CIDR: "
+	if direction(d.target)=="output"{peerLabel,localLabel=localLabel,peerLabel}
+	lines=append(lines,"Verdict: "+d.action,"Protocol: "+strings.ToUpper(d.protocol),"Destination port: "+d.port,peerLabel+d.peer)
+	if d.local!=""{lines=append(lines,localLabel+d.local)}
 	if d.iface != "" {
 		lines = append(lines, "Interface: "+d.iface)
 	}
