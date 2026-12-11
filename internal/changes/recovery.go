@@ -33,8 +33,9 @@ func (s RecoveryStatus) Finished() bool {
 }
 
 type recoveryRequest struct {
-	ID   string
+	ID string
 	Plan Plan
+	Created time.Time
 }
 
 func requireHostRoot() error {
@@ -243,7 +244,7 @@ func StartRecovery(ctx context.Context, p Plan) (string, error) {
 	if err = os.Mkdir(dir, 0700); err != nil {
 		return "", err
 	}
-	if err = writeRecovery(filepath.Join(dir, "request.json"), recoveryRequest{id, p}); err != nil {
+	if err = writeRecovery(filepath.Join(dir, "request.json"), recoveryRequest{ID:id,Plan:p,Created:time.Now()}); err != nil {
 		return "", err
 	}
 	if err = writeRecovery(filepath.Join(dir, "status.json"), RecoveryStatus{ID: id, Phase: "pending", Message: "Waiting for independent recovery service"}); err != nil {
@@ -305,6 +306,10 @@ func RunRecoveryWorker(id string) error {
 	if err != nil {
 		return err
 	}
+	return runRecoveryWorker(dir,id,recoveryWindow)
+}
+
+func runRecoveryWorker(dir,id string,window time.Duration)error{
 	lock, err := os.OpenFile(filepath.Join(dir, "worker.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return err
@@ -323,10 +328,9 @@ func RunRecoveryWorker(id string) error {
 	if err = managedPlan(req.Plan); err != nil {
 		return err
 	}
-	s, err := RecoveryState(id)
-	if err != nil {
-		return err
-	}
+	var s RecoveryStatus
+	if err=readRecovery(filepath.Join(dir,"status.json"),&s);err!=nil{return err}
+	if s.ID!=id{return fmt.Errorf("status ID mismatch")}
 	save := func(phase, message string) error {
 		s.Phase, s.Message = phase, message
 		return writeRecovery(filepath.Join(dir, "status.json"), s)
@@ -347,6 +351,7 @@ func RunRecoveryWorker(id string) error {
 	if s.Phase != "pending" {
 		return recoverRules("Recovery service restarted or interrupted")
 	}
+	if req.Created.IsZero()||time.Since(req.Created)>30*time.Second||time.Since(req.Created)<0{return save("failed","Recovery request expired before service started")}
 	ctx := context.Background()
 	inv := firewall.Collect(ctx)
 	if err = preflightManaged(inv, req.Plan); err != nil {
@@ -366,7 +371,8 @@ func RunRecoveryWorker(id string) error {
 	if err = preflightManaged(firewall.Collect(ctx), req.Plan); err != nil {
 		return save("failed", err.Error())
 	}
-	s.Deadline = time.Now().Add(recoveryWindow)
+	if time.Since(req.Created)>60*time.Second{return save("failed","Preflight exceeded request lifetime")}
+	s.Deadline = time.Now().Add(window)
 	if err = save("armed", "Independent recovery armed before applying"); err != nil {
 		return err
 	}

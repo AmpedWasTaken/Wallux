@@ -18,7 +18,7 @@ Incomplete inventory is rejected.
 1. Fresh observed baseline and typed validation; reject incompatible operations.
 2. Reject restrictive output changes and restrictive inbound changes intersecting
    any local TCP/UDP socket port for that protocol, regardless of CIDR.
-3. Save a private request and status under /run/wallux-safe-apply; start a transient
+3. Save a short-lived private request and status under /run/wallux-safe-apply; start a transient
    system service. No live rule writes are made by the TUI.
 4. The service repeats validation and nft check mode, records an armed state,
    and appends uniquely tagged rules in one nft transaction.
@@ -46,5 +46,4 @@ worker fails. Do not remove recovery records or stop the service during a transa
   its unit, failure of systemd, host reboot, or storage/kernel failure is outside
   that guarantee. /run state is volatile and configuration persistence is absent.
 - Integration tests exercise actual add/check/verify/delete in a disposable network
-  namespace. Full systemd service restart, SSH disconnect, timeout and power-loss
-  tests on a real VM remain mandatory before production use.
+  namespace, including timeout, interrupted-state recovery and keep/rollback decisions. Full systemd service restart, SSH disconnect and power-loss tests on a real VM remain mandatory before production use.
