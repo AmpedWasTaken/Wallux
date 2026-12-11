@@ -9,10 +9,10 @@ The inspection build is not a production firewall manager yet.
 | Drift check | Observed rules/order, chain metadata, sources and warnings only |
 | Kernel/backend transaction validation | Native nftables append-only check mode; other operations/backends open |
 | Existing rule management UI | Staged edit/copy for a conservative subset, delete and move previews; live application open |
-| Independent management-access recovery | Open |
-| Rollback and full-fidelity capture | Open |
+| Independent management-access recovery | Experimental systemd worker and conservative socket guard; real SSH disconnect tests open |
+| Rollback and full-fidelity capture | Tagged append inverse only; complete restoration open |
 | Persistence through owning manager | Open |
-| Isolated Linux integration tests | Native nftables append check fixture; broader recovery and compatibility tests open |
+| Isolated Linux integration tests | Native nftables check, live tagged append and inverse recovery fixture; service lifecycle tests open |
 
 Do not treat snapshots as restorable firewall configurations. Do not overwrite
 manager-owned chains or apply a plan based on partial inventory. Before enabling

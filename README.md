@@ -18,7 +18,7 @@ Inspect rules, understand policies, monitor traffic and prepare changes — from
 
 </div>
 
-> **Development preview.** Live inspection is read-only. Rule changes are staged locally for review; applying, persistence of firewall rules and rollback are not implemented. Demo data is synthetic.
+> **Development preview.** Live inspection is read-only. Rule changes are staged locally by default. Experimental Safe Apply is restricted to native nftables append operations in an exclusively operator-owned table; see the recovery limitations. Demo data is synthetic.
 
 ## Quick start
 
@@ -95,6 +95,10 @@ NO_COLOR=1 ./wallux demo
 
 Press F6 to save appearance, graph units, focus mode and table sorting. Non-root preferences live under the user's configuration directory in `wallux/preferences.json`. Root uses its own home-directory `.wallux/preferences.json`. The two profiles are separate; files use private permissions. Drafts are not persisted.
 
+## Experimental Safe Apply
+
+The default remains read-only. An opt-in root/systemd management mode supports a restricted native nftables append transaction with independent timeout recovery, conservative socket-port protection and explicit keep/rollback. Read [Safe Apply scope and limitations](docs/SAFE-APPLY.md) before use. Existing rule edits and other backends remain staged only.
+
 ## CLI
 
 ```bash
@@ -116,7 +120,8 @@ wallux diff before.json after.json
 - [x] Staged rule editor, change preview and drift checks
 - [x] Native nftables append-only check mode
 - [ ] Expanded rule syntax and complete backend validation
-- [ ] Safe Apply, SSH lockout protection and tested rollback
+- [x] Experimental tagged append recovery and management socket guard
+- [ ] Complete Safe Apply, SSH disconnect/restart tests and full rollback
 - [ ] Persistence through the owning firewall manager
 - [ ] Firewall Doctor, ownership evidence and local threat monitoring
 - [ ] Linux release packages
