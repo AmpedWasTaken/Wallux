@@ -1,0 +1,44 @@
+# Minimal TUI design system
+
+Inspired by Vercel and Linear. A quiet near-black workspace with white typography,
+a single blue accent, and semantic colors for status only.
+
+| Role | Hex | ANSI 256 |
+| --- | --- | --- |
+| Background | #0a0a0a | 232 |
+| Foreground | #ededed | 255 |
+| Primary | #ffffff | 15 |
+| Secondary | #888888 | 245 |
+| Accent | #0070f3 | 33 |
+| Success | #00c853 | 41 |
+| Warning | #f5a623 | 214 |
+| Error | #ee0000 | 196 |
+| Muted | #555555 | 240 |
+| Surface | #1a1a1a | 234 |
+| Border | #2a2a2a | nearest |
+
+Use bold section headings, single-line box drawing, reverse-video focus with
+a single-width selector, muted metadata, and consistent left alignment. No emoji
+or animated transitions. Use the neutral palette for data; color has a meaning,
+not a decorative purpose. Prefer responsive layouts over fixed-width content.
+80 columns is the normal minimum target; 120 is ideal. Compact mode remains
+available down to 38 × 12. Lip Gloss handles terminal color profile conversion.
+The Mono theme preserves the terminal's own palette; NO_COLOR suppresses styling.
+
+## Traffic
+
+Use the full content pane for a selected interface. Show measured receive and
+transmit rates, packet rates, mirrored Braille area plots with a shared linear vertical scale,
+and a bounded sample window. The horizontal axis represents sample slots, not
+exact elapsed seconds. Missing/reset samples break lines rather than becoming
+zero. Never sum bridge/virtual interface counters or generate real traffic in
+demo mode. Reduce plot height and fall back to sparklines on compact displays.
+
+The mirrored waveform layout is inspired by [Flow](https://github.com/programmersd21/flow) (MIT). Wallux implements its own renderer using its existing Braille canvas conventions; no Flow source or assets are copied. RX rises above the zero axis; TX extends below it. The optional line and ASCII modes use the same measured samples. Linear interpolation preserves endpoints and gaps, unlike visually smoothed or nonlinear graphs.
+
+## Further refinement
+
+Compact plain-text wordmark is used instead of a multi-row figlet banner to
+preserve space and stable mouse hit targets. Full form-specific borders, persistent
+theme preferences, spinner polish, precise timestamp axes and visual review in
+actual SSH/tmux/Windows Terminal sessions remain follow-up work.

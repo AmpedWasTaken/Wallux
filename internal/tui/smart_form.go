@@ -63,7 +63,7 @@ func (b *builder) formRows() []formRow {
 		for i, p := range presets {
 			tone, prefix := "", "  "
 			if i == b.preset {
-				tone, prefix = "selected", "› "
+				tone, prefix = "selected", "▸ "
 			}
 			if b.hover == 100+i && i != b.preset {
 				tone, prefix = "hover", "· "
@@ -104,6 +104,9 @@ func (b *builder) formRows() []formRow {
 		rows = append(rows, formRow{formInterface, cell{" Interface  ‹ " + iface + " ›", ""}})
 		rows = append(rows, formRow{noHover, cell{" Backend    " + d.target.Backend + " / " + d.target.Table, "muted"}})
 	}
+	if !b.advanced && d.iface != "" {
+		rows = append(rows, formRow{noHover, cell{" Interface restriction: " + d.iface + " (F2 to edit)", "info"}})
+	}
 	rows = append(rows, formRow{5, cell{" [ Review / queue draft ]", "brand"}}, formRow{formCancel, cell{" [ Cancel ]", "muted"}})
 	if b.step == 5 {
 		rows = append(rows, formRow{noHover, cell{" DRAFT ONLY — NOT APPLIED", "warning"}}, formRow{noHover, cell{" " + d.summary(), "info"}})
@@ -122,7 +125,7 @@ func (b *builder) formRows() []formRow {
 		}
 		if rows[i].id == b.step {
 			rows[i].cell.tone = "selected"
-			rows[i].cell.text = "›" + strings.TrimPrefix(rows[i].cell.text, " ")
+			rows[i].cell.text = "▸" + strings.TrimPrefix(rows[i].cell.text, " ")
 		} else if rows[i].id == b.hover {
 			rows[i].cell.tone = "hover"
 			rows[i].cell.text = "·" + strings.TrimPrefix(rows[i].cell.text, " ")
