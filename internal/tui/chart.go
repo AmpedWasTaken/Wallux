@@ -198,11 +198,8 @@ func (m *app) trafficRows(g layout) []cell {
 			break
 		}
 	}
-	if rate.Valid {
-		rows = append(rows, cell{fmt.Sprintf(" RX  %s  ·  %.0f pps", rateText(rate.RxBPS), rate.RxPPS), "brand"}, cell{fmt.Sprintf(" TX  %s  ·  %.0f pps", rateText(rate.TxBPS), rate.TxPPS), "brand"})
-	} else {
-		rows = append(rows, cell{" RX  —  ·  awaiting valid sample", "muted"}, cell{" TX  —  ·  awaiting valid sample", "muted"})
-	}
+	rows = append(rows, m.meterRows(rate, g)...)
+
 	pts := m.s.history[iface.Name]
 	if len(pts) > min(historyLimit, max(1, (g.main-16)*2)) {
 		pts = pts[len(pts)-min(historyLimit, max(1, (g.main-16)*2)):]

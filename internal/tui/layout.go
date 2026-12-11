@@ -86,6 +86,10 @@ func scrollStart(selected, total, visible int) int {
 
 func (m *app) layout() layout {
 	g := geometry(m.width, m.height)
+	if m.focusMode {
+		g.main += g.sidebar + g.inspector
+		g.sidebar, g.inspector = 0, 0
+	}
 	if m.builder == nil && !m.draftView && m.changePlan == nil && (m.s.tab == 0 || m.s.tab == 3) {
 		g.main += g.inspector
 		g.inspector = 0
@@ -166,7 +170,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		return m.draftRows(g), fmt.Sprintf("DRAFT QUEUE · %d", len(m.drafts))
 	}
 	if m.help {
-		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  p    Quick presets", "  w    Change queue", "  e/d  Edit/copy supported existing rule", "  x    Stage deletion", "  K/J  Stage move up/down", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
+		help := []string{"Navigation", "  1–6 / Tab / Shift+Tab  Switch views", "  ↑ ↓ / j k             Move selection", "  PgUp / PgDn           Scroll", "  Home / End            Jump", "  Mouse                 Select / scroll", "  F4                   Toggle focus mode", "", "Actions", "  c    Choose chain (Rules)", "  n    New rule draft (Rules)", "  p    Quick presets", "  w    Change queue", "  e/d  Edit/copy supported existing rule", "  x    Stage deletion", "  K/J  Stage move up/down", "  /    Search rules, sockets or audit", "  Enter    Open full details / select chain", "  Esc      Back / clear filter", "  r        Refresh inventory", "  ?        Help", "  q / Ctrl+C    Quit"}
 		return textCells(help, g.main-4), "Keyboard shortcuts"
 	}
 	if s.detail {
@@ -231,6 +235,13 @@ func textCells(lines []string, width int) []cell {
 	return out
 }
 
+func (m *app) focusLabel() string {
+	if m.focusMode {
+		return "[F4 Exit focus]"
+	}
+	return "[F4 Focus]"
+}
+
 func (m *app) View() string {
 	w := m.width
 	g := m.layout()
@@ -256,6 +267,9 @@ func (m *app) View() string {
 	}
 	if g.sidebar == 0 {
 		metrics = fmt.Sprintf(" [%d/%d] %s  ·  %s", s.tab+1, len(tabs), tabs[s.tab], m.status())
+		if m.focusMode {
+			metrics += " · Focus mode"
+		}
 	}
 	rows, title := m.mainRows(g)
 	main := m.panel(title, rows, g.main, g.body)
@@ -323,5 +337,9 @@ func (m *app) View() string {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
 		footer = " ↑↓ Scroll  b NFT check  r Refresh  Esc Back"
 	}
-	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(" LOCAL ONLY  ·  No automatic firewall changes", w), "border"))...), "\n")
+	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
+	if m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
+		bottom = " " + m.focusLabel() + "  ·  Local only  ·  No automatic firewall changes"
+	}
+	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(bottom, w), "muted"))...), "\n")
 }
