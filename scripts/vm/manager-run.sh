@@ -13,7 +13,7 @@ esac
 work=$(mktemp -d "$RUNNER_TEMP/manager.XXXXXX")
 root="$work/root"
 CGO_ENABLED=0 go build -trimpath -o "$work/wallux" ./cmd/wallux
-packages="ca-certificates,systemd-sysv,udev,iproute2,iptables,nftables,python3,diffutils,dbus,initramfs-tools,$kernel,$manager"
+packages="ca-certificates,systemd-sysv,libpam-systemd,udev,procps,iproute2,iptables,nftables,python3,diffutils,dbus,initramfs-tools,$kernel,$manager"
 sudo debootstrap --foreign --variant=minbase --components="$components" --include="$packages" "$suite" "$root" "$mirror" > "$work/log" || {
     tail -30 "$work/log"
     sudo tail -30 "$root/debootstrap/debootstrap.log" || true
