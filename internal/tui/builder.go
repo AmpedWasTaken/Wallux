@@ -75,6 +75,12 @@ func (d ruleDraft) validate() error {
 			return fmt.Errorf("enter a valid insertion position for a new rule")
 		}
 	}
+	if d.peer == "" {
+		if direction(d.target) == "input" {
+			return fmt.Errorf("Enter a source CIDR")
+		}
+		return fmt.Errorf("Enter a destination CIDR")
+	}
 	if err := changes.ValidateSpec(d.target, d.operation().Spec); err != nil {
 		return err
 	}

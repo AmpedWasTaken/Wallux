@@ -8,7 +8,7 @@ Start with `wallux demo` to learn the controls safely. The demo marks its data a
 | --- | --- | --- |
 | 1 | Overview | Review sources, host, counts, policies and recent observations. Use 7 for findings. |
 | 2 | Rules | Filter, inspect, sort, mark or prepare drafts. |
-| 3 | Services | Review listening TCP and bound UDP sockets. Use f to look for related protocol and port syntax. |
+| 3 | Services | Review listening TCP and bound UDP sockets. Use f for related syntax or n to draft an inbound rule. Right-click a service for both actions. |
 | 4 | Traffic | Select an interface with the arrow keys. Use w to change the window or Enter to compare interfaces. |
 | 5 | Connections | Review local peers and TCP states. Click a column or press s for sorting. Use f to group by the selected PID. |
 | 6 | Events | Search recorded session observations by text, source or classification. |
@@ -60,3 +60,9 @@ wallux doctor > findings.json
 ```
 
 Create the second snapshot independently when ready. Shell redirection uses your shell's permissions. Set a private umask for sensitive reports. Snapshots are separate checksummed inventory files. They cannot restore configuration.
+
+## From a listening socket to a rule proposal
+
+Select a row in Services and press **n**, or right-click and choose **Draft inbound rule**. Wallux opens the [advanced form](screenshots/service-draft.png) with the observed TCP or UDP port and local endpoint. Only compatible input filter chains are listed. Review the target and change the default DROP action if appropriate. Supply an explicit source CIDR and review the local destination. A wildcard socket covers the entire observed address family. An exact bind uses a /32 or /128. IPv4-mapped IPv6, multicast and link-local endpoints require manual review.
+
+Use Review change and Queue change, then **v** to inspect the proposed order. Esc cancels an unqueued proposal. The draft is a point-in-time suggestion. Confirm the service still exists and review any changes to the form before using it. No rule is automatically applied.

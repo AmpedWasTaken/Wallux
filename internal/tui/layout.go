@@ -435,7 +435,7 @@ func (m *app) renderBase() string {
 			footer = " p Pause/resume " + footer
 		}
 		if s.tab == tabServices {
-			footer = " f Related rules " + footer
+			footer = " n Draft rule  f Related rules " + footer
 		} else {
 			footer = " f Same PID " + footer
 		}
@@ -462,6 +462,14 @@ func (m *app) renderBase() string {
 		footer = " ↑↓ Scroll  Esc Back  ? Help  q Quit"
 		if s.tab == tabTraffic {
 			footer = " " + closeCompareShortcut + "  ↑↓ Scroll  PgUp/PgDn  ? Help"
+		}
+	}
+	if s.tab == tabServices && !s.search {
+		if s.detail {
+			footer = " n Draft rule  f Related rules  ↑↓ Scroll  Esc Back"
+		}
+		if m.draftNotice != "" {
+			filter = m.draftNotice
 		}
 	}
 	if m.help {
