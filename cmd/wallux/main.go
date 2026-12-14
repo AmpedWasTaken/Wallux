@@ -92,6 +92,8 @@ func run(ctx context.Context, args []string) error {
 		return changes.RunRecoveryWorker(args[1])
 	case "demo":
 		return tui.Run(ctx, true)
+	case "managers":
+		return printJSON(firewall.Managers(ctx))
 	case "services":
 		v := host.ReadContext(ctx)
 		v.Connections = nil
