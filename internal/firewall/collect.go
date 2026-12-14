@@ -108,3 +108,12 @@ func Demo() Inventory {
 	i.Sources = []string{"SYNTHETIC DEMO"}
 	return i
 }
+
+// Tools uses the collector's fixed paths. It never executes a discovered utility.
+func Tools() map[string]string {
+	result := map[string]string{}
+	for _, name := range []string{"nft", "iptables", "ip6tables", "iptables-save", "ip6tables-save", "iptables-legacy-save", "ip6tables-legacy-save", "ufw", "firewall-cmd", "systemd-run", "systemctl"} {
+		result[name] = tool(name)
+	}
+	return result
+}
