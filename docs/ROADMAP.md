@@ -4,8 +4,8 @@ Wallux is a development preview. Each line describes a specific deliverable. A p
 
 ## Extended acceptance
 
-- [ ] P0. Verify failed writes on a full, read-only or failing virtual block device in an isolated guest.
-- [ ] P2. Compare UFW and firewalld reports with native tools in Debian and Ubuntu VMs.
+- [x] P0. [Exercise full, read-only and failing virtual storage](https://github.com/AmpedWasTaken/Wallux/actions/runs/49316284124/job/151747061257). Confirm the original ruleset, earlier snapshot and management connection survive.
+- [x] P2. Add [UFW and firewalld comparisons](BACKENDS.md#manager-integration-fixtures) in separate Debian and Ubuntu guests. Check all four jobs for the reviewed revision.
 - [x] P5. Add a [continuous PTY driver and trace validator](ENDURANCE.md) with completion and gap checks.
 - [ ] P5. Complete a continuous 48-hour PTY run. Short runs do not establish this result. Physical media tests require dedicated hardware.
 
@@ -16,7 +16,7 @@ Wallux is a development preview. Each line describes a specific deliverable. A p
 - [x] P5. [Run Go tests and the extracted Debian binary on native ARM64](https://github.com/AmpedWasTaken/Wallux/actions/runs/49310194386/job/151725354514). Exercise four PTY profiles.
 - [ ] P5. Validate longer live monitoring sessions and native distribution installation outside a private package root.
 
-[PR #27](https://github.com/AmpedWasTaken/Wallux/pull/27) includes a repeatable PTY workload and the [offline QEMU power interruption test](../scripts/vm/guest.sh). The operating system owns startup policy. Wallux compares observations and blocks unresolved writes. Manager adapters have simulated output and error coverage in TestManagerEvidence. They do not prove rule ownership or compare full policies.
+[PR #27](https://github.com/AmpedWasTaken/Wallux/pull/27) includes a repeatable PTY workload and the [offline QEMU power interruption test](../scripts/vm/guest.sh). The operating system owns startup policy. Wallux compares observations and blocks unresolved writes. Manager adapters have simulated output and error coverage in TestManagerEvidence and dedicated VM jobs. They do not prove rule ownership or compare full policies.
 
 ## Production verification follow-up
 

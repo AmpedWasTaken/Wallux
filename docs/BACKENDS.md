@@ -7,7 +7,7 @@
 | ip6tables legacy | IPv6 save output including counters | Coverage depends on available utilities and permissions. |
 | iptables-nft | Native nft collection takes priority. Version-detected xtables save is a fallback when native collection fails and explicit legacy-save is absent. | No attempt to merge or deduplicate arbitrary mixed views. |
 | UFW | Explicit verbose status, active or inactive state and original report | No rule attribution or manager writes. |
-| firewalld | Daemon state, runtime and permanent zones, active markers and original zone details | Only zone names are compared. Rules, interfaces and effective policy may differ even with the same names. |
+| firewalld | Daemon state, runtime and permanent zones, active and default markers and original zone details | Only zone names are compared. Rules, interfaces and effective policy may differ even with the same names. |
 | Docker, Kubernetes, Tailscale, Fail2Ban | Chain-name hints where recognized. Optional journal summaries for Fail2Ban. | Hints do not establish ownership. No automatic changes. |
 | Linux sockets | Local TCP, TCP6, UDP and UDP6 proc tables in the current network namespace | PID filters and local address matches are observational. No external probes, exact connection age, route attribution or cross-namespace census. |
 | Interface counters | Bytes, packets, errors, drops, measured byte and packet rates, addresses, flags and MTU where available | No independent hardware link verification, packet error charts or attribution to a firewall verdict. |
