@@ -22,6 +22,7 @@ type collected struct {
 type tick time.Time
 
 type app struct {
+	comparison                                                       *interfaceReport
 	planSyntax, syntaxReason                                         string
 	showSyntax                                                       bool
 	journal                                                          journalMonitor
@@ -115,6 +116,7 @@ func (m *app) setTab(t int) {
 	m.clearPointer()
 	m.paneFocus = paneMain
 	m.inspectorOffset = 0
+	m.comparison = nil
 	m.s.tab = (t + len(tabs)) % len(tabs)
 	m.s.selected, m.s.detailOffset = 0, 0
 	m.s.filter = ""
@@ -204,6 +206,7 @@ func (m *app) installCollection(v collected) {
 		m.restoreCursor(ref, ok && same)
 	}
 	s.detail = false
+	m.comparison = nil
 }
 
 type trafficSample struct {
@@ -243,7 +246,26 @@ func (m *app) applySample(v trafficSample) {
 		return
 	}
 	s.rates = host.Rates(s.host.Interfaces, v.counters, v.at.Sub(s.sampled))
-	s.history.recordWindow(s.rates, v.at.Unix(), retentionSeconds)
+	if len(v.warnings) > 0 {
+		// Preserve the measured window across an interrupted read. Never use
+		// missing counters to calculate rates for the following interval.
+		seen := map[string]bool{}
+		for _, r := range s.rates {
+			seen[r.Name] = true
+		}
+		gaps := s.rates
+		for name := range s.history {
+			if !seen[name] {
+				gaps = append(gaps, host.Rate{Name: name})
+			}
+		}
+		s.history.recordWindow(gaps, v.at.Unix(), retentionSeconds)
+		if strings.Join(s.trafficWarnings, " ") != strings.Join(v.warnings, " ") {
+			s.observe(observation{v.at, "traffic", "UNKNOWN", "Interface coverage limited", strings.Join(v.warnings, " · ")}, false)
+		}
+	} else {
+		s.history.recordWindow(s.rates, v.at.Unix(), retentionSeconds)
+	}
 	for _, r := range s.rates {
 		if !r.Valid {
 			s.observe(observation{v.at, "traffic", "INFO", r.Name + " · sampling gap", "New interface or counter reset. No rate inferred."}, false)
@@ -403,7 +425,17 @@ func (m *app) mouse(v pointerEvent) {
 		m.setTab(v.Y - 4)
 		return
 	}
-	if m.s.tab == 3 {
+	if m.s.tab == tabTraffic {
+		if m.s.detail {
+			if v.Y == m.height-2 && v.X >= 1 && v.X <= len(closeCompareShortcut) {
+				m.toggleComparison()
+			}
+			return
+		}
+		if v.Y == m.height-2 && m.activePane() == paneMain && v.X >= 1 && v.X <= len(compareShortcut) {
+			m.toggleComparison()
+			return
+		}
 		if v.Y == 4 && v.X > g.sidebar && v.X < g.sidebar+g.main-1 {
 			m.cycleTraffic(1)
 		}
@@ -494,6 +526,15 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	}
 	if s.detail && m.scrollReader(k) {
 		return nil
+	}
+	if s.detail && s.tab == tabTraffic {
+		switch k {
+		case "esc", "enter":
+			m.toggleComparison()
+			return nil
+		case "g", "u", "p", "w", "[", "]", "r":
+			return nil
+		}
 	}
 	if s.search {
 		ref, ok := m.cursorRef()
@@ -718,7 +759,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			s.detail = false
 		}
 	case "enter":
-		if s.tab == 1 && s.chainPicker {
+		if s.tab == tabTraffic {
+			m.toggleComparison()
+		} else if s.tab == 1 && s.chainPicker {
 			s.selectChain()
 		} else if len(s.detailLines()) > 0 {
 			s.detail = !s.detail
@@ -769,6 +812,9 @@ func (m *app) status() string {
 func (m *app) subtitle() string {
 	s := &m.s
 	if s.tab == tabTraffic {
+		if s.detail && m.comparison != nil {
+			return m.comparison.caption
+		}
 		return m.trafficLabel()
 	}
 	if s.search {

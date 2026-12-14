@@ -13,6 +13,8 @@ func (m *app) readerRows(g layout) ([]cell, string, *int) {
 		return textCells(m.planLines(), g.main-4), "CHANGE PREVIEW", &m.planOffset
 	case m.help:
 		return shortcutRows(g.main - 4), "Keyboard shortcuts", &m.helpOffset
+	case m.s.tab == tabTraffic && m.comparison != nil:
+		return m.comparison.rows(g.main - 4), "Interface comparison", &m.s.detailOffset
 	default:
 		return textCells(m.s.detailLines(), g.main-4), "Details · Esc back", &m.s.detailOffset
 	}
@@ -117,6 +119,7 @@ func shortcutRows(width int) []cell {
 		{
 			"TRAFFIC",
 			"↑↓           Change interface",
+			"Enter        Compare interfaces",
 			"g            Change graph",
 			"u            Bits / packets",
 			"w            Time window",

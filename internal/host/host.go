@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ type Socket struct {
 type Interface struct {
 	Name                                   string
 	RxBytes, TxBytes, RxPackets, TxPackets uint64
+	RxErrors, TxErrors, RxDrops, TxDrops   uint64
 }
 type State struct {
 	Hostname, OS, Namespace string
@@ -45,28 +47,34 @@ func ReadInterfaces() ([]Interface, []string) {
 }
 
 func readInterfaces(warnings []string) ([]Interface, []string) {
-	var s State
-	s.Warnings = warnings
 	f, e := os.Open("/proc/net/dev")
 	if e != nil {
-		s.Warnings = append(s.Warnings, "interfaces unavailable")
-		return nil, s.Warnings
+		return nil, append(warnings, "Interface counters unavailable: "+e.Error())
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
+	return parseInterfaces(f, warnings)
+}
+
+func parseInterfaces(r io.Reader, warnings []string) ([]Interface, []string) {
+	s := State{Warnings: warnings}
+	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		name, line, ok := strings.Cut(sc.Text(), ":")
 		if !ok {
+			if !strings.Contains(sc.Text(), "|") {
+				s.Warnings = append(s.Warnings, "Malformed interface record")
+			}
 			continue
 		}
+		name = strings.TrimSpace(name)
 		a := strings.Fields(line)
-		if len(a) < 16 {
+		if len(a) < 16 || name == "" {
 			s.Warnings = append(s.Warnings, "Incomplete interface counters: "+name)
 			continue
 		}
-		var values [4]uint64
+		var values [8]uint64
 		valid := true
-		for j, k := range []int{0, 8, 1, 9} {
+		for j, k := range []int{0, 8, 1, 9, 2, 10, 3, 11} {
 			v, e := strconv.ParseUint(a[k], 10, 64)
 			if e != nil {
 				valid = false
@@ -75,13 +83,19 @@ func readInterfaces(warnings []string) ([]Interface, []string) {
 			values[j] = v
 		}
 		if valid {
-			s.Interfaces = append(s.Interfaces, Interface{strings.TrimSpace(name), values[0], values[1], values[2], values[3]})
+			s.Interfaces = append(s.Interfaces, Interface{
+				Name: name, RxBytes: values[0], TxBytes: values[1], RxPackets: values[2], TxPackets: values[3],
+				RxErrors: values[4], TxErrors: values[5], RxDrops: values[6], TxDrops: values[7],
+			})
 		} else {
 			s.Warnings = append(s.Warnings, "Invalid interface counters: "+name)
 		}
 	}
 	if sc.Err() != nil {
 		s.Warnings = append(s.Warnings, fmt.Sprint(sc.Err()))
+	}
+	if len(s.Interfaces) == 0 && len(s.Warnings) == len(warnings) {
+		s.Warnings = append(s.Warnings, "No interface counters found")
 	}
 	return s.Interfaces, s.Warnings
 }
@@ -93,5 +107,5 @@ func Demo() State {
 			{Protocol: "tcp", Local: "192.0.2.10:443", Remote: "203.0.113.5:47220", State: "TIME_WAIT"},
 			{Protocol: "tcp6", Local: "[2001:db8::1]:22", Remote: "[2001:db8::2]:43300", State: "ESTABLISHED", Process: "demo-ssh", PID: "902"},
 		},
-		Sockets: []Socket{{Protocol: "tcp", Address: "0.0.0.0", Port: 443, Process: "demo-web", PID: "401"}, {Protocol: "tcp", Address: "127.0.0.1", Port: 5432, Process: "demo-db", PID: "402"}}, Interfaces: []Interface{{"demo0", 1280000, 420000, 1500, 600}}}
+		Sockets: []Socket{{Protocol: "tcp", Address: "0.0.0.0", Port: 443, Process: "demo-web", PID: "401"}, {Protocol: "tcp", Address: "127.0.0.1", Port: 5432, Process: "demo-db", PID: "402"}}, Interfaces: []Interface{{Name: "demo0", RxBytes: 1280000, TxBytes: 420000, RxPackets: 1500, TxPackets: 600}}}
 }

@@ -108,6 +108,14 @@ func TestCaptureReadme(t *testing.T) {
 		}
 	}
 	save("traffic")
+	m.s.sampled = now
+	m.s.host.Interfaces = append(m.s.host.Interfaces, host.Interface{Name: "demo1", RxBytes: 350120, TxBytes: 198454, RxPackets: 1198, TxPackets: 492, RxDrops: 2})
+	m.s.rates = append(m.s.rates, host.Rate{Name: "demo1", RxBPS: 84500, TxBPS: 32210, RxPPS: 88, TxPPS: 42, Valid: true})
+	m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	save("interfaces")
+	m.key(tea.KeyPressMsg{Code: tea.KeyEsc})
+	m.s.host.Interfaces = m.s.host.Interfaces[:1]
+	m.s.rates = m.s.rates[:1]
 	m.focusMode = false
 	m.setTab(1)
 	m.builder = newBuilder(m.s.inv, "")

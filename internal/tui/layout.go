@@ -413,7 +413,7 @@ func (m *app) renderBase() string {
 		footer = " Tab Views  ↑↓ Scroll  7 Doctor  t Theme  r Refresh  q Quit"
 	}
 	if s.tab == 3 {
-		footer = " ↑↓ Interface  w Window  p Pause  [ ] History  g Graph  u Units  Tab Views"
+		footer = " " + compareShortcut + "  ↑↓ Interface  w Window  p Pause  [ ] History  g Graph  u Units  Tab Views"
 	}
 	if s.tab == 1 {
 		footer = m.ruleActionFooter()
@@ -453,6 +453,9 @@ func (m *app) renderBase() string {
 	}
 	if s.detail {
 		footer = " ↑↓ Scroll  Esc Back  ? Help  q Quit"
+		if s.tab == tabTraffic {
+			footer = " " + closeCompareShortcut + "  ↑↓ Scroll  PgUp/PgDn  ? Help"
+		}
 	}
 	if m.help {
 		filter = "Scroll with ↑↓ or the mouse wheel · Home / End to jump"

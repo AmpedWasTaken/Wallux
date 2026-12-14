@@ -10,6 +10,7 @@ import (
 var windows = [...]int{60, 300, 900, retentionSeconds}
 
 type trafficFrame struct {
+	sampled    time.Time
 	history    trafficHistory
 	interfaces []host.Interface
 	links      []host.Link
@@ -28,7 +29,7 @@ func (m *app) freezeTraffic() {
 	for name, p := range m.s.history {
 		h[name] = append([]trafficPoint(nil), p...)
 	}
-	m.frozen = &trafficFrame{h, m.s.host.Interfaces, m.s.host.Links, m.s.rates, m.s.trafficWarnings}
+	m.frozen = &trafficFrame{sampled: m.s.sampled, history: h, interfaces: m.s.host.Interfaces, links: m.s.host.Links, rates: m.s.rates, warnings: m.s.trafficWarnings}
 }
 func (m *app) displayTraffic() *app {
 	if m.frozen == nil {
@@ -36,6 +37,7 @@ func (m *app) displayTraffic() *app {
 	}
 	v := *m
 	f := v.frozen
+	v.s.sampled = f.sampled
 	v.s.history, v.s.host.Interfaces, v.s.host.Links, v.s.rates, v.s.trafficWarnings = f.history, f.interfaces, f.links, f.rates, f.warnings
 	return &v
 }
