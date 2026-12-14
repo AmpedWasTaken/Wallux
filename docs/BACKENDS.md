@@ -17,3 +17,13 @@ Run `wallux diagnostics` to see executable paths and basic proc readability. An 
 All ordinary views are read-only. The sole experimental live scope remains native nftables tagged append operations on an existing, exclusively operator-owned wallux table. See [Safe Apply](SAFE-APPLY.md) for all restrictions. No other write path is enabled.
 
 Use `wallux managers` for JSON observations from fixed executable paths. Missing utilities, permission errors, unrecognized formats and timeouts are reported as warnings. A successful runtime query remains visible if the permanent query fails. Queries run sequentially within a 20-second context and may reflect different moments. These observations never authorize an operation. Treat the output as private configuration data.
+
+## Manager integration fixtures
+
+The [offline compatibility matrix](../.github/workflows/managers.yml) builds individual Debian 12 and Ubuntu 24.04 guests for UFW and firewalld. Each boots with its own distribution kernel and no network adapter. Guest setup tools configure the fixture. Wallux only reads it.
+
+- UFW starts inactive. The test enables it with a TCP port rule and compares the complete verbose report against the native command.
+- Firewalld receives a runtime-only port and a permanent-only zone. Both zone lists, original details and the difference in names must match the manager's reports.
+- The guest compares nftables JSON before and after the Wallux command. No external traffic or host firewall is involved.
+
+These cases exclude manager coexistence, live policy reloads, arbitrary extensions and proof of reachability.

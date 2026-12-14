@@ -4,9 +4,10 @@ Wallux is a development preview. Each line describes a specific deliverable. A p
 
 ## Extended acceptance
 
-- [ ] P0. Reject failed writes on a full, read-only or failing virtual block device in an isolated guest.
+- [ ] P0. Verify failed writes on a full, read-only or failing virtual block device in an isolated guest.
 - [ ] P2. Compare UFW and firewalld reports with native tools in Debian and Ubuntu VMs.
-- [ ] P5. Collect a continuous 48-hour PTY trace. Short runs do not establish this result.
+- [x] P5. Add a [continuous PTY driver and trace validator](ENDURANCE.md) with completion and gap checks.
+- [ ] P5. Complete a continuous 48-hour PTY run. Short runs do not establish this result. Physical media tests require dedicated hardware.
 
 ## Platform verification
 
