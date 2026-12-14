@@ -13,6 +13,7 @@ import (
 )
 
 type preferences struct {
+	HintsOff  bool   `json:"hints_off,omitempty"`
 	EventsOff bool   `json:"events_off,omitempty"`
 	MouseOff  bool   `json:"mouse_off,omitempty"`
 	Compact   bool   `json:"compact_columns,omitempty"`
@@ -163,6 +164,7 @@ func (m *app) loadPreferences() error {
 }
 func (m *app) applyPreferences(p preferences) {
 	m.s.eventsOff = p.EventsOff
+	m.hintsOff = p.HintsOff
 	m.startup, _ = tabIndex(p.Startup)
 	m.mouseOff, m.compactColumns, m.refreshSeconds = p.MouseOff, p.Compact, p.Refresh
 	m.theme = themeIndex(p.Theme)
@@ -180,7 +182,7 @@ func (m *app) savePreferences() error {
 type preferencesSaved struct{ message string }
 
 func (m *app) preferenceSnapshot() preferences {
-	return preferences{Version: 1, EventsOff: m.s.eventsOff, Startup: tabs[m.startup], MouseOff: m.mouseOff, Compact: m.compactColumns, Refresh: m.refreshSeconds, Theme: palettes[m.theme].name, Graph: m.trafficGraph, Packets: m.trafficPackets, Focus: m.focusMode, RuleSort: m.s.ruleSort, SocketSort: m.s.socketSort}
+	return preferences{Version: 1, HintsOff: m.hintsOff, EventsOff: m.s.eventsOff, Startup: tabs[m.startup], MouseOff: m.mouseOff, Compact: m.compactColumns, Refresh: m.refreshSeconds, Theme: palettes[m.theme].name, Graph: m.trafficGraph, Packets: m.trafficPackets, Focus: m.focusMode, RuleSort: m.s.ruleSort, SocketSort: m.s.socketSort}
 }
 func (m *app) savePreferencesCmd() tea.Cmd {
 	if m.preferencesPending {

@@ -21,6 +21,7 @@ type collected struct {
 type tick time.Time
 
 type app struct {
+	hintsOff                                                         bool
 	access                                                           *ruleAccess
 	undo, redo                                                       []draftState
 	windowIndex, windowBack                                          int

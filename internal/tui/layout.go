@@ -512,12 +512,10 @@ func (m *app) renderBase() string {
 			if len(m.marks) > 0 {
 				bottom = " " + m.focusLabel() + " · [ / ] Jump to mark · Ctrl+U Clear marks ·" + m.paneStatus() + " · Ctrl+K Commands"
 			}
-			if key := m.pointer.hoverButton; key != "" {
-				hint := m.actionReason(key)
-				if hint == "" {
-					hint = map[string]string{"n": "Prepare a new local rule", "p": "Choose a service preset", "e": "Edit a supported rule", "d": "Duplicate the current rule", "x": "Review staged removal", "K": "Stage move up in chain order", "J": "Stage move down in chain order", "w": "Review pending drafts"}[key]
+			if key := m.pointer.hoverButton; key != "" && m.hintsOff {
+				if reason := m.actionReason(key); reason != "" {
+					bottom = " " + m.focusLabel() + " · " + reason
 				}
-				bottom = " " + m.focusLabel() + " · " + hint
 			}
 			if s.selected < 0 && s.rowCount() > 0 {
 				filter += " · ↑↓ choose a rule"

@@ -217,9 +217,12 @@ func (m *app) hintLayer() *lipgloss.Layer {
 	if !m.workspaceActive() || !m.layout().valid {
 		return nil
 	}
-	msg := buttonHelp[m.pointer.hoverButton]
+	msg := ""
+	if !m.hintsOff {
+		msg = buttonHelp[m.pointer.hoverButton]
+	}
 	if msg != "" && m.buttonDisabled(m.pointer.hoverButton) {
-		msg = "Unavailable: select a rule or wait for refresh"
+		msg = m.actionReason(m.pointer.hoverButton)
 	}
 	if msg == "" && m.paneHint {
 		switch m.activePane() {
@@ -236,8 +239,9 @@ func (m *app) hintLayer() *lipgloss.Layer {
 	}
 	w := min(m.width-2, max(24, lipgloss.Width(msg)+4))
 	// Place tips above the footer, away from the toolbar click targets.
-	content := strings.Join(m.panel("Hint", []cell{{" " + msg, "info"}}, w, 3), "\n")
-	return lipgloss.NewLayer(content).ID("hint").X(max(0, (m.width-w)/2)).Y(m.height - 6).Z(5)
+	lines := textCells([]string{msg}, w-4)
+	content := strings.Join(m.panel("Hint", lines, w, len(lines)+2), "\n")
+	return lipgloss.NewLayer(content).ID("hint").X(max(0, (m.width-w)/2)).Y(m.height - 5 - len(lines)).Z(5)
 }
 func (m *app) paneStatus() string { return fmt.Sprintf(" F7 Pane: %s · F1 Hint", m.paneLabel()) }
 
