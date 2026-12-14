@@ -455,6 +455,11 @@ func (m *app) mouse(v pointerEvent) {
 	}
 	if m.s.tab == tabConnections {
 		list := m.s.connections()
+		if v.Y == 4 && len(list) > 0 {
+			m.s.connectionHeader(g, v.X)
+			m.inspectorOffset = 0
+			return
+		}
 		i := v.Y - 5
 		n := max(1, g.body-3)
 		if i >= 0 && i < n {
@@ -644,8 +649,7 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			s.selected = 0
 		}
 		if s.tab == tabConnections && !s.detail {
-			s.connSort = (s.connSort + 1) % 4
-			s.selected = 0
+			s.changeConnections((s.connSort+1)%len(connectionOrders), s.filter)
 		}
 		if m.tableActive() {
 			m.cycleSort()
@@ -713,6 +717,16 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			m.builder = newBuilder(s.inv, s.chain)
 		}
 	case "f":
+		if s.tab == tabConnections {
+			rows := s.connections()
+			if s.selected >= 0 && s.selected < len(rows) && rows[s.selected].PID != "" {
+				s.changeConnections(s.connSort, "pid:"+rows[s.selected].PID)
+				s.detail = false
+			} else {
+				m.settingsNotice = "No observed PID for this connection"
+			}
+			return nil
+		}
 		if s.tab == tabDoctor {
 			m.openAffected()
 		}

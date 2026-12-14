@@ -200,7 +200,7 @@ func (m *app) inspector(width int) []cell {
 	if len(lines) == 0 {
 		switch m.s.tab {
 		case 0:
-			lines = []string{"Collection coverage", m.status(), "", fmt.Sprintf("%d source(s)", len(m.s.inv.Sources)), fmt.Sprintf("%d warning(s)", len(m.s.inv.Warnings)+len(m.s.host.Warnings)), "", "No security verdict is inferred from collection success."}
+			lines = []string{"Collection coverage", m.status(), "", fmt.Sprintf("%d source(s)", len(m.s.inv.Sources)), fmt.Sprintf("%d warning(s)", len(m.s.inv.Warnings)+len(m.s.host.Warnings)+len(m.s.host.SocketWarnings)), "", "No security verdict is inferred from collection success."}
 		case 1:
 			lines = []string{"Choose a rule", "", "Press c to choose a chain. Use / to filter. Enter opens the complete original rule."}
 		case 3:
@@ -431,6 +431,8 @@ func (m *app) renderBase() string {
 		}
 		if s.tab == tabServices {
 			footer = " f Related rules " + footer
+		} else {
+			footer = " f Same PID " + footer
 		}
 	}
 	if s.tab == tabEvents || s.tab == tabDoctor || s.tab == tabHistory {

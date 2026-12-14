@@ -15,6 +15,8 @@ import (
 
 type Connection struct {
 	Protocol, Local, Remote, State, Process, PID string
+	AddressInterface                             string    `json:",omitempty"`
+	ObservedSince                                time.Time `json:",omitzero"`
 	inode                                        string
 }
 type Link struct {
@@ -229,6 +231,10 @@ func ReadSockets(ctx context.Context) State {
 		}
 	}
 	s.attribute(ctx)
+	s.Links, s.Warnings = readLinks(s.Warnings)
+	s.matchLocalAddresses()
+	s.SocketWarnings = append(s.SocketWarnings, s.Warnings...)
+	s.Warnings = nil
 	return s
 }
 func (s Socket) Binding() string {

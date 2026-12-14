@@ -108,7 +108,7 @@ func (r *interfaceReport) rows(width int) []cell {
 			add(fmt.Sprintf("TX %s · %d packets · %d errors · %d drops", readableBytes(v.TxBytes), v.TxPackets, v.TxErrors, v.TxDrops))
 		}
 		rows = append(rows, cell{})
-		add("Counters can reset. Link details reflect the last inventory refresh.")
+		add("Counters can reset. Link details reflect the last metadata refresh.")
 	}
 	r.cached, r.width = rows, width
 	return rows

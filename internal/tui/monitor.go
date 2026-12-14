@@ -116,8 +116,15 @@ func (s *state) connections() []host.Connection {
 		return v.rows
 	}
 	var rows []host.Connection
+	pid, group := strings.CutPrefix(strings.ToLower(strings.TrimSpace(s.filter)), "pid:")
 	for _, c := range s.host.Connections {
-		if match(strings.Join([]string{c.Protocol, c.State, c.Local, c.Remote, c.Process, c.PID}, " "), s.filter) {
+		if group {
+			if pid != "" && c.PID == pid {
+				rows = append(rows, c)
+			}
+			continue
+		}
+		if s.filter == "" || match(strings.Join([]string{c.Protocol, c.State, c.Local, c.Remote, c.Process, c.PID, c.AddressInterface}, " "), s.filter) {
 			rows = append(rows, c)
 		}
 	}
@@ -129,8 +136,15 @@ func (s *state) connections() []host.Connection {
 				return a.State < b.State
 			case 2:
 				return a.Remote < b.Remote
+			case 3:
+				if a.Process != b.Process {
+					return a.Process < b.Process
+				}
+				return a.PID < b.PID
+			case 4:
+				return a.Local < b.Local
 			default:
-				return processText(a.Process, a.PID) < processText(b.Process, b.PID)
+				return a.Protocol < b.Protocol
 			}
 		})
 	}
@@ -154,7 +168,21 @@ func (s *state) connectionDetails() []string {
 	if ns == "" {
 		ns = "Unknown"
 	}
-	return []string{c.Protocol + " · " + c.State, "", "LOCAL", c.Local, "", "REMOTE", c.Remote, "", "PROCESS", processText(c.Process, c.PID), "First observed descriptor holder. Attribution can change.", "", "Namespace: " + ns, "Age and route unknown.", s.socketTime()}
+	lines := []string{c.Protocol + " · " + c.State, "", "LOCAL", c.Local}
+	if c.AddressInterface != "" {
+		lines = append(lines, "Address on "+c.AddressInterface)
+	}
+	lines = append(lines, "", "REMOTE", c.Remote, "", "PROCESS", processText(c.Process, c.PID))
+	if c.PID != "" {
+		lines = append(lines, "f · Filter by this PID", "First observed descriptor holder. Attribution can change.")
+	} else {
+		lines = append(lines, "Descriptor holder unavailable.")
+	}
+	lines = append(lines, "", "Namespace: "+ns, s.socketTime())
+	if !c.ObservedSince.IsZero() {
+		lines = append(lines, "Observed over "+s.socketAt.Sub(c.ObservedSince).Round(time.Second).String()+" of samples.")
+	}
+	return append(lines, "Age and route unknown.")
 }
 func (s *state) socketTime() string {
 	if s.socketAt.IsZero() {
@@ -175,7 +203,13 @@ func (m *app) socketCmd(now time.Time) tea.Cmd {
 	}
 	m.socketPending = true
 	generation, ctx := m.sampleGeneration, m.ctx
-	return func() tea.Msg { return socketResult{generation, host.ReadSockets(ctx), time.Now()} }
+	previous, at := m.s.host, m.s.socketAt
+	return func() tea.Msg {
+		sample := host.ReadSockets(ctx)
+		now := time.Now()
+		sample.TrackConnections(previous, at, now)
+		return socketResult{generation, sample, now}
+	}
 }
 func (m *app) applySockets(v socketResult) {
 	m.socketPending = false
@@ -201,6 +235,7 @@ func (m *app) applySockets(v socketResult) {
 		s.observe(observation{v.at, "sockets", "UNKNOWN", "Socket coverage limited", strings.Join(v.host.SocketWarnings, " · ")}, false)
 	}
 	s.host.Connections, s.host.Sockets, s.host.Namespace, s.host.SocketWarnings = v.host.Connections, v.host.Sockets, v.host.Namespace, v.host.SocketWarnings
+	s.host.Links = v.host.Links
 	s.socketAt = v.at
 	s.connView = nil
 	s.serviceView = nil
@@ -251,7 +286,7 @@ func (m *app) monitorTitle() string {
 		status = "Partial · " + s.host.SocketWarnings[0] + " · " + status
 	}
 	if s.tab == tabConnections {
-		status += " · " + []string{"source order", "by state", "by remote", "by process"}[s.connSort]
+		status += " · " + connectionOrders[s.connSort]
 	}
 	return status
 }
@@ -259,6 +294,12 @@ func (m *app) monitorTitle() string {
 func (m *app) connectionRows(g layout) ([]cell, string) {
 	rows := m.s.connections()
 	title := fmt.Sprintf("Connections · %d", len(rows))
+	if m.s.filter != "" {
+		title += " · " + connectionOrders[m.s.connSort]
+	}
+	if m.s.filter != "" && len(m.s.host.SocketWarnings) > 0 {
+		title += " · partial"
+	}
 	if len(rows) == 0 {
 		msg := "No local connection records"
 		if m.s.filter != "" {
@@ -268,17 +309,7 @@ func (m *app) connectionRows(g layout) ([]cell, string) {
 		}
 		return textCells([]string{msg}, g.main-4), title
 	}
-	width := g.main - 6
-	columns := []column{{"Proto", 5, false}, {"State", 11, false}, {"Remote", width - 22, false}}
-	if width >= 68 {
-		columns[2].width = (width - 25) / 2
-		columns = append(columns, column{"Local", width - 25 - columns[2].width, false})
-	}
-	if width >= 94 {
-		columns[2].width -= 10
-		columns[3].width -= 11
-		columns = append(columns, column{"Process", 18, false})
-	}
+	columns := connectionColumns(g)
 	out := []cell{gridCell("  "+tableLine(columns, []string{"Proto", "State", "Remote", "Local", "Process"}), "brand")}
 	n := max(1, g.body-3)
 	start := scrollStart(m.s.selected, len(rows), n)
@@ -291,4 +322,52 @@ func (m *app) connectionRows(g layout) ([]cell, string) {
 		out = append(out, cell{prefix + tableLine(columns, []string{c.Protocol, c.State, c.Remote, c.Local, processText(c.Process, c.PID)}) + scrollbar(i-start, start, len(rows), n), "record:" + tone})
 	}
 	return out, title
+}
+
+var connectionOrders = []string{"source order", "by state", "by remote", "by process", "by local", "by protocol"}
+
+func connectionColumns(g layout) []column {
+	width := g.main - 6
+	columns := []column{{"Proto", 5, false}, {"State", 11, false}, {"Remote", width - 22, false}}
+	if width >= 68 {
+		columns[2].width = (width - 25) / 2
+		columns = append(columns, column{"Local", width - 25 - columns[2].width, false})
+	}
+	if width >= 94 {
+		columns[2].width -= 10
+		columns[3].width -= 11
+		columns = append(columns, column{"Process", 18, false})
+	}
+
+	return columns
+}
+
+func (s *state) changeConnections(order int, filter string) {
+	rows := s.connections()
+	var keep host.Connection
+	if s.selected >= 0 && s.selected < len(rows) {
+		keep = rows[s.selected]
+	}
+	s.connSort, s.filter, s.selected = order, filter, 0
+	for i, c := range s.connections() {
+		if c == keep {
+			s.selected = i
+			break
+		}
+	}
+}
+
+func (s *state) connectionHeader(g layout, x int) {
+	x -= g.sidebar + 3
+	for i, col := range connectionColumns(g) {
+		if x >= 0 && x < col.width {
+			order := [...]int{5, 1, 2, 4, 3}[i]
+			if order == s.connSort {
+				order = 0
+			}
+			s.changeConnections(order, s.filter)
+			return
+		}
+		x -= col.width + 3
+	}
 }

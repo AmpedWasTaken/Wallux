@@ -36,7 +36,6 @@ func ReadContext(ctx context.Context) State {
 	s := ReadSockets(ctx)
 	s.Hostname, _ = os.Hostname()
 	s.OS = operatingSystem()
-	s.Links, s.Warnings = readLinks(s.Warnings)
 	s.Interfaces, s.Warnings = readInterfaces(s.Warnings)
 	return s
 }

@@ -50,9 +50,16 @@ func (s *state) report(marks map[ruleRef]bool) report {
 		}
 	case tabConnections:
 		r.Warnings = append(r.Warnings, s.host.SocketWarnings...)
-		r.Columns = []string{"protocol", "local", "remote", "state", "process", "pid", "namespace"}
+		r.Columns = []string{"protocol", "local", "remote", "state", "process", "pid", "namespace", "address_interface", "sampled_at", "observed_since"}
 		for _, v := range s.connections() {
-			r.Records = append(r.Records, []string{v.Protocol, v.Local, v.Remote, v.State, v.Process, v.PID, s.host.Namespace})
+			var at, since string
+			if !s.socketAt.IsZero() {
+				at = s.socketAt.Format(time.RFC3339Nano)
+			}
+			if !v.ObservedSince.IsZero() {
+				since = v.ObservedSince.Format(time.RFC3339Nano)
+			}
+			r.Records = append(r.Records, []string{v.Protocol, v.Local, v.Remote, v.State, v.Process, v.PID, s.host.Namespace, v.AddressInterface, at, since})
 		}
 	case tabServices:
 		r.Warnings = append(r.Warnings, s.host.SocketWarnings...)
