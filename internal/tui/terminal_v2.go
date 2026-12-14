@@ -173,3 +173,17 @@ func (m *app) nativeCursor(v *tea.View) {
 	}
 	v.Content = strings.Join(lines, "\n")
 }
+
+// Keep the end of long queries and the caret visible in terminal cells.
+func queryLine(prefix, query string, width int) string {
+	available := max(1, width-lipgloss.Width(prefix)-1)
+	if n := lipgloss.Width(query); n > available {
+		for n > available-1 && len(query) > 0 {
+			cluster, w := ansi.FirstGraphemeCluster(query, ansi.GraphemeWidth)
+			query = query[len(cluster):]
+			n -= w
+		}
+		query = "…" + query
+	}
+	return prefix + query + "▏"
+}

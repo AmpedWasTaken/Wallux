@@ -69,7 +69,10 @@ Create a draft from scratch or start with a service preset. Select a chain, verd
 | `1–6` / Tab | Switch views |
 | `Ctrl+K` | Search commands |
 | `/` | Filter records |
-| `c` | Choose chain |
+| `c` | Choose a chain. Esc returns to the previous rule and filter |
+| Space / click a checkbox | Mark or unmark a rule for inspection |
+| `[` / `]` | Jump to the previous or next visible mark |
+| Ctrl+U | Clear marks in Rules or clear text while searching |
 | `s` / click column | Sort displayed rows; original firewall order is preserved |
 | `n` / `p` | New draft / presets |
 | `e` / `d` / `x` | Edit / duplicate supported rule / confirm staged deletion |
@@ -84,7 +87,16 @@ Create a draft from scratch or start with a service preset. Select a chain, verd
 
 Use arrow keys, Home/End, Page Up/Down, mouse clicks and wheel scrolling. Mouse hover depends on terminal support.
 
-Space marks a rule for inspection; Ctrl+U clears marks. Marks never trigger bulk firewall changes. The keyboard cursor and hover remain independent, including when sorting.
+Mark a few rules, sort the table, then use `[` and `]` to cycle through them in display order. Filtering hides unrelated marks until you clear the filter. Marks never trigger bulk changes.
+
+Press `?` for a scrollable shortcut guide. Help, full details and change previews support Home, End, Page Up, Page Down and the mouse wheel. The title shows the visible line range when the content spans multiple pages.
+
+<details>
+<summary>Keyboard shortcut guide</summary>
+
+![Wallux shortcut guide](docs/screenshots/shortcuts.png)
+
+</details>
 
 ## Themes & settings
 

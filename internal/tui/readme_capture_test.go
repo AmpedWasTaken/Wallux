@@ -51,6 +51,9 @@ func TestCaptureReadme(t *testing.T) {
 	m.pointer.rowHover = true
 	m.pointer.hoverRow = 4
 	save("rules")
+	m.key(tea.KeyPressMsg{Text: "?"})
+	save("shortcuts")
+	m.key(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m.paneFocus = paneInspector
 	m.paneHint = true
 	save("focus")

@@ -63,10 +63,14 @@ func compareUint(a, b uint64) int {
 	return 0
 }
 
+func (s *state) matchesSocket(v host.Socket) bool {
+	return s.filter == "" || match(fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address), s.filter)
+}
+
 func (s *state) visibleSockets() []host.Socket {
 	out := make([]host.Socket, 0, len(s.host.Sockets))
 	for _, v := range s.host.Sockets {
-		if match(fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address), s.filter) {
+		if s.matchesSocket(v) {
 			out = append(out, v)
 		}
 	}

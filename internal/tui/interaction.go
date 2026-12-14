@@ -90,17 +90,23 @@ func (m *app) toolbarHit(x, y int, g layout) string {
 	}
 	return ""
 }
-func (m *app) buttonDisabled(key string) bool {
+func needsRule(key string) bool {
 	switch key {
 	case "e", "d", "x", "K", "J":
-		_, ok := m.cursorRef()
-		return !ok || m.s.loading
+		return true
 	}
 	return false
 }
 
+func (m *app) ruleUnavailable() bool {
+	return m.s.loading || m.s.selected < 0 || m.s.selected >= m.s.rowCount()
+}
+func (m *app) buttonDisabled(key string) bool {
+	return needsRule(key) && m.ruleUnavailable()
+}
+
 // Render and hit-test the same button widths. No layout shifts across states.
-func (m *app) toolbarLine(g layout, line int) string {
+func (m *app) toolbarLine(g layout, line int, disabled bool) string {
 	out := m.paint(" ", "")
 	used := 1
 	for index, b := range toolbarButtons(g.main - 4) {
@@ -115,7 +121,7 @@ func (m *app) toolbarLine(g layout, line int) string {
 			tone = "brand"
 		}
 		switch {
-		case m.buttonDisabled(b.key):
+		case disabled && needsRule(b.key):
 			tone = "disabled"
 		case m.pointer.pressedButton == b.key && m.pointer.hoverButton == b.key:
 			tone = "pressed"
@@ -138,7 +144,7 @@ func (m *app) tablePointer(v pointerEvent) bool {
 	m.pointer.rowHover = false
 	if g.valid && v.X > g.sidebar && v.X < g.sidebar+g.main-3 {
 		row := v.Y - 4 - m.tableHeaderRows(g)
-		total := len(m.s.rows())
+		total := m.s.rowCount()
 		visible := max(1, g.body-2-m.tableHeaderRows(g))
 		i := scrollStart(m.s.selected, total, visible) + row
 		if row >= 0 && row < visible && i >= 0 && i < total {
@@ -180,4 +186,28 @@ func (m *app) selectionLabel() string {
 		return "0 marked"
 	}
 	return fmt.Sprintf("%d marked · inspect only", len(m.marks))
+}
+
+// Visit marks in display order, staying inside the current chain and filter.
+func (m *app) jumpMark(back bool) {
+	if len(m.marks) == 0 {
+		m.draftNotice = "No marks yet · Space marks a rule"
+		return
+	}
+	rows := m.s.visibleRules()
+	i, step := m.s.selected, 1
+	if back {
+		step = -1
+		if i < 0 {
+			i = 0
+		}
+	}
+	for range rows {
+		i = (i + step + len(rows)) % len(rows)
+		if m.marks[refOf(rows[i])] {
+			m.s.selected = i
+			return
+		}
+	}
+	m.draftNotice = "No marks in this view · Check filters"
 }

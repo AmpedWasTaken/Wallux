@@ -24,7 +24,7 @@ func (m *app) paletteCommands() []paletteCommand {
 	}
 	out = append(out, paletteCommand{"New rule", "n", 1}, paletteCommand{"Service presets", "p", 1}, paletteCommand{"Change queue", "w", 1}, paletteCommand{"Choose chain", "c", 1}, paletteCommand{"Toggle focus mode", "f4", -1}, paletteCommand{"Cycle theme", "t", -1}, paletteCommand{"Cycle graph mode", "g", 3}, paletteCommand{"Switch traffic units", "u", 3}, paletteCommand{"Keyboard shortcuts", "?", -1})
 	if m.s.tab == 1 && !m.s.detail && !m.s.chainPicker {
-		out = append(out, paletteCommand{"Edit selected rule", "e", -1}, paletteCommand{"Duplicate selected rule", "d", -1}, paletteCommand{"Stage selected rule deletion", "x", -1})
+		out = append(out, paletteCommand{"Next marked rule", "]", -1}, paletteCommand{"Previous marked rule", "[", -1}, paletteCommand{"Edit selected rule", "e", -1}, paletteCommand{"Duplicate selected rule", "d", -1}, paletteCommand{"Stage selected rule deletion", "x", -1})
 	}
 	return out
 }
@@ -46,7 +46,7 @@ func (m *app) paletteMatches() []paletteCommand {
 }
 func (m *app) paletteRows(g layout) []cell {
 	p := m.commands
-	rows := []cell{{" Search: " + p.query + "▏", "brand"}, {" " + strings.Repeat("─", max(1, g.main-5)), "border"}}
+	rows := []cell{{queryLine(" Search: ", p.query, g.main-3), "brand"}, {" " + strings.Repeat("─", max(1, g.main-5)), "border"}}
 	matches := m.paletteMatches()
 	visible := max(1, g.body-4)
 	start := scrollStart(p.selected, len(matches), visible)
@@ -70,11 +70,15 @@ func (m *app) runPalette(index int) tea.Cmd {
 	}
 	c := matches[index]
 	m.commands = nil
+	m.paneFocus = paneMain
 	if c.tab >= 0 {
-		m.setTab(c.tab)
-	}
-	if c.key == fmt.Sprint(c.tab+1) && c.tab >= 0 {
-		return nil
+		if c.key == fmt.Sprint(c.tab+1) {
+			m.setTab(c.tab)
+			return nil
+		}
+		if m.s.tab != c.tab || m.s.chainPicker || m.s.detail {
+			m.setTab(c.tab)
+		}
 	}
 	if c.key == "f4" {
 		m.focusMode = !m.focusMode
