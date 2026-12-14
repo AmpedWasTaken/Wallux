@@ -17,6 +17,7 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
+	exportPending                                                    bool
 	mouseOff, compactColumns                                         bool
 	startup, refreshSeconds                                          int
 	lastAttempt                                                      time.Time
@@ -132,6 +133,8 @@ func (m *app) applyCollection(v result) {
 		m.marks = nil
 	}
 	s.inv, s.host = v.inv, v.host
+	s.view = nil
+	s.audit = nil
 	if s.chain != "" {
 		found := false
 		for _, c := range chainContexts(s.inv) {
@@ -233,6 +236,9 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.recoveryID, m.recoveryNotice = v.id, v.message
 	case trafficSample:
 		m.applySample(v)
+	case exported:
+		m.exportPending = false
+		m.settingsNotice = string(v)
 	case preferencesSaved:
 		m.preferencesPending = false
 		m.settingsNotice = v.message
@@ -501,6 +507,8 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 				return tea.SetClipboard(safe(rows[s.selected].Raw))
 			}
 		}
+	case "ctrl+e", "ctrl+s":
+		return m.exportCmd(k == "ctrl+s")
 	case "f6":
 		return m.savePreferencesCmd()
 	case "s":

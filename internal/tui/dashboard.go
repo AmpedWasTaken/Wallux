@@ -3,8 +3,6 @@ package tui
 import (
 	"fmt"
 	"strings"
-
-	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
 
 func permissionWarning(w string) bool {
@@ -24,9 +22,9 @@ func (m *app) dashboard(g layout) []cell {
 		rules += "*"
 		chains += "*"
 	}
-	metrics := []string{rules + " rules", chains + " chains", fmt.Sprintf("%d local sockets", len(s.host.Sockets)), fmt.Sprintf("%d observations", len(firewall.Audit(s.inv)))}
+	metrics := []string{rules + " rules", chains + " chains", fmt.Sprintf("%d local sockets", len(s.host.Sockets)), fmt.Sprintf("%d observations", len(s.findings()))}
 	if width >= 76 && g.body >= 18 && !s.loading && len(s.inv.Warnings) == 0 && len(s.inv.Sources) > 0 {
-		out = append(out, metricCards(width, []string{rules, chains, fmt.Sprint(len(s.host.Sockets)), fmt.Sprint(len(firewall.Audit(s.inv)))})...)
+		out = append(out, metricCards(width, []string{rules, chains, fmt.Sprint(len(s.host.Sockets)), fmt.Sprint(len(s.findings()))})...)
 	} else if width >= 64 {
 		out = append(out, gridCell(" "+strings.Join(metrics, "   │   "), "brand"))
 	} else {
@@ -74,7 +72,7 @@ func (m *app) dashboard(g layout) []cell {
 			out = append(out, cell{" " + c.Family + " / " + c.Table + " / " + c.Name + "    " + c.Policy, ""})
 		}
 	}
-	findings := firewall.Audit(s.inv)
+	findings := s.findings()
 	if len(findings) > 0 && g.body >= 18 {
 		out = append(out, cell{}, cell{" AUDIT SUMMARY · [5] Audit", "brand"})
 		for _, f := range findings {

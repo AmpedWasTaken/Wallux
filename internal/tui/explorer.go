@@ -25,23 +25,14 @@ func chainContexts(inv firewall.Inventory) []string {
 }
 
 func (s *state) matchesRule(r firewall.Rule) bool {
-	return (s.chain == "" || r.Context() == s.chain) && (s.filter == "" || match(r.Context()+" "+r.Raw, s.filter))
+	return (s.chain == "" || r.Context() == s.chain) && (s.filter == "" || firewall.Filter(r, s.filter))
 }
 
 // Counting must not sort or explain the whole inventory on every mouse move.
 func (s *state) rowCount() int {
 	switch {
 	case s.tab == 1 && !s.chainPicker:
-		if s.chain == "" && s.filter == "" {
-			return len(s.inv.Rules)
-		}
-		n := 0
-		for _, r := range s.inv.Rules {
-			if s.matchesRule(r) {
-				n++
-			}
-		}
-		return n
+		return len(s.visibleRules())
 	case s.tab == 2:
 		if s.filter == "" {
 			return len(s.host.Sockets)
@@ -58,7 +49,27 @@ func (s *state) rowCount() int {
 	}
 }
 
+// Collections replace immutable inventory slices. Keep only the current
+// filtered/sorted projection and invalidate it on every refresh.
+type ruleView struct {
+	query, chain string
+	sort         sortChoice
+	rows         []firewall.Rule
+}
+
+func (s *state) findings() []firewall.Finding {
+	if s.audit == nil {
+		s.audit = firewall.Audit(s.inv)
+	}
+	return s.audit
+}
 func (s *state) visibleRules() []firewall.Rule {
+	if s.filter == "" && s.chain == "" && s.ruleSort.Key == "" {
+		return s.inv.Rules
+	}
+	if v := s.view; v != nil && v.query == s.filter && v.chain == s.chain && v.sort == s.ruleSort {
+		return v.rows
+	}
 	var out []firewall.Rule
 	for _, r := range s.inv.Rules {
 		if s.matchesRule(r) {
@@ -66,6 +77,7 @@ func (s *state) visibleRules() []firewall.Rule {
 		}
 	}
 	s.sortRules(out)
+	s.view = &ruleView{s.filter, s.chain, s.ruleSort, out}
 	return out
 }
 

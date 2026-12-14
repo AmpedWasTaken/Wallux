@@ -174,6 +174,14 @@ func (m *app) tablePointer(v pointerEvent) bool {
 		return true
 	}
 	if v.Action == pointerActionPress {
+		if v.Button == tea.MouseRight && m.s.tab == tabRules && m.pointer.rowHover && !m.s.loading {
+			m.s.selected = m.pointer.hoverRow
+			m.paneFocus = paneMain
+			m.inspectorOffset = 0
+			m.clearPointer()
+			m.commands = &commandPalette{contextual: true}
+			return true
+		}
 		m.pointer.pressedButton = ""
 		if hit != "" {
 			if v.Button == tea.MouseLeft && !m.buttonDisabled(hit) {

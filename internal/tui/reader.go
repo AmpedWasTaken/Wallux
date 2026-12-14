@@ -67,7 +67,7 @@ func shortcutRows(width int) []cell {
 	groups := [][]string{
 		{
 			"NAVIGATION",
-			"1–6 / Tab    Switch views",
+			"1–9,0 / Tab    Switch views",
 			"Shift+Tab    Previous view",
 			"↑↓ / j k     Move or scroll",
 			"PgUp/PgDn    Move one page",
@@ -79,12 +79,18 @@ func shortcutRows(width int) []cell {
 		{
 			"RULES & SERVICES",
 			"/            Filter records",
+			"Try proto:tcp port:443",
+			"chain:INPUT action:ACCEPT",
+			"src: dst: owner: comment:",
+			"backend: family: interface:",
 			"s            Cycle sorting",
 			"c            Choose chain",
 			"Space        Mark a rule",
 			"[ / ]        Prev / next mark",
 			"Ctrl+U       Clear marks",
 			"y            Copy raw rule",
+			"Ctrl+E / S   JSON / CSV export",
+			"Right click  Rule actions",
 		},
 		{
 			"WORKSPACE",

@@ -30,3 +30,9 @@ Implemented raw nft object retention, chain priority tracking, malformed entry e
 ### P1 progress
 
 Implemented searchable builder dropdowns, fuzzy palette abbreviations, scrolling sidebar hit testing and a Settings view. F6 saves the current selection of supported preferences asynchronously. Ctrl+R resets locally in Settings. Tests cover resizing, filtered index mapping and keyboard recovery of mouse reporting. Key remapping and full pointer parity remain open.
+
+### P2 progress
+
+Implemented structured nft payload, metadata and state interpretation, explicit unknowns, rule filters and a right-click action menu. Ctrl+E exports JSON and Ctrl+S CSV to private files. Rule exports prefer marks across filters, otherwise the visible projection. The original syntax stays in JSON. CSV neutralizes formula prefixes. Marked operations remain inspection-only.
+
+The 10,000-rule benchmark on linux/amd64 measured about 16 ms for a new filter plus sort and 0.59 ms for a cached move and render (300 ms run). This measures the local model, excluding terminal transport. Arbitrary nft expressions, quoted xtables extensions and manager ownership are unresolved. Filters describe syntax, including negated operands. They do not simulate reachability.

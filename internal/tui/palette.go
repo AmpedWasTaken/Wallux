@@ -13,11 +13,15 @@ type paletteCommand struct {
 	tab       int
 }
 type commandPalette struct {
-	query    string
-	selected int
+	contextual bool
+	query      string
+	selected   int
 }
 
 func (m *app) paletteCommands() []paletteCommand {
+	if m.commands != nil && m.commands.contextual {
+		return []paletteCommand{{"Inspect rule", "enter", -1}, {"Toggle mark", "space", -1}, {"Edit selected rule", "e", -1}, {"Duplicate selected rule", "d", -1}, {"Stage deletion", "x", -1}}
+	}
 	out := make([]paletteCommand, 0, 20)
 	for i, t := range tabs {
 		out = append(out, paletteCommand{"Open " + t, tabKey(i), i})
@@ -95,6 +99,12 @@ func (m *app) runPalette(index int) tea.Cmd {
 		if m.s.tab != c.tab || m.s.chainPicker || m.s.detail {
 			m.setTab(c.tab)
 		}
+	}
+	if c.key == "enter" {
+		return m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	}
+	if c.key == "space" {
+		return m.key(tea.KeyPressMsg{Code: tea.KeySpace})
 	}
 	if c.key == "f4" {
 		m.focusMode = !m.focusMode

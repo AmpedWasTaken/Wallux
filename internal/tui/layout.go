@@ -325,9 +325,9 @@ func (m *app) renderBase() string {
 	} else {
 		header = m.paint(fit(brand, brandWidth), "brand") + m.paint(status, "muted")
 	}
-	metrics := fmt.Sprintf(" Observed: %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(firewall.Audit(s.inv)))
+	metrics := fmt.Sprintf(" Observed: %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(s.findings()))
 	if !s.loading && (len(s.inv.Sources) == 0 || len(s.inv.Warnings) > 0) {
-		metrics = fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations", len(s.host.Sockets), len(firewall.Audit(s.inv)))
+		metrics = fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations", len(s.host.Sockets), len(s.findings()))
 	}
 	if s.loading {
 		metrics = " Collecting local inventory…"

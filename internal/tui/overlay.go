@@ -28,6 +28,10 @@ func (m *app) modal() (modalSpec, bool) {
 		h = min(12, m.height-5)
 	case m.commands != nil:
 		p.id, p.title = "palette", "Command palette"
+		if m.commands.contextual {
+			p.title = "Rule actions"
+			h = min(h, 9)
+		}
 		if count := len(m.paletteMatches()); count > 0 {
 			p.title += fmt.Sprintf(" · %d/%d", m.commands.selected+1, count)
 		}

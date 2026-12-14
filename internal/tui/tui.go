@@ -11,6 +11,8 @@ import (
 )
 
 type state struct {
+	view                    *ruleView
+	audit                   []firewall.Finding
 	inv                     firewall.Inventory
 	host                    host.State
 	demo                    bool
@@ -84,7 +86,7 @@ func (s *state) rows() []string {
 	var rows []string
 	switch s.tab {
 	case 0:
-		rows = append(rows, fmt.Sprintf("  %d rules     %d chains     %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(firewall.Audit(s.inv))), "", "  COLLECTION SOURCES")
+		rows = append(rows, fmt.Sprintf("  %d rules     %d chains     %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.findings())), "", "  COLLECTION SOURCES")
 		for _, v := range s.inv.Sources {
 			rows = append(rows, "  • "+v)
 		}
@@ -145,7 +147,7 @@ func (s *state) rows() []string {
 			rows = append(rows, fmt.Sprintf("  %-12s RX %d B / %d pkts", v.Name, v.RxBytes, v.RxPackets), fmt.Sprintf("  %-12s TX %d B / %d pkts", "", v.TxBytes, v.TxPackets))
 		}
 	case tabDoctor:
-		for _, f := range firewall.Audit(s.inv) {
+		for _, f := range s.findings() {
 			line := fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence)
 			if match(line, s.filter) {
 				rows = append(rows, line)
@@ -182,7 +184,7 @@ func (s *state) detailLines() []string {
 	}
 	if s.tab == tabDoctor {
 		j := 0
-		for _, f := range firewall.Audit(s.inv) {
+		for _, f := range s.findings() {
 			if !match(fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence), s.filter) {
 				continue
 			}
