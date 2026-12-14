@@ -108,6 +108,7 @@ for scenario in readonly full ioerror restart missing-backend disconnect powercu
             mount -o noatime /dev/mapper/walluxfault "$evidence"
             chmod 700 "$evidence"
             wallux snapshot create "$evidence/previous"
+            wallux recovery boot | grep -q "no pending record"
             sync
             dmsetup suspend walluxfault
             dmsetup load walluxfault --table '0 131072 error'

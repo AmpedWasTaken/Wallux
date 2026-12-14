@@ -5,6 +5,7 @@ import sys
 with subprocess.Popen(sys.argv[1:], stdout=subprocess.PIPE) as guest:
     for line in guest.stdout:
         sys.stdout.buffer.write(line)
+        sys.stdout.buffer.flush()
         if b"WALLUX_CUT_POWER_NOW" in line:
             guest.kill()
             if guest.wait() != -9:
