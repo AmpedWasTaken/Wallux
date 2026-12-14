@@ -63,7 +63,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/tty"
           "$RUNNER_TEMP/tty/bin/pip" install pexpect==4.9.0
           "$RUNNER_TEMP/tty/bin/python" scripts/soak.py ./wallux "$SECONDS_TO_RUN" > soak.jsonl
-          tail -1 soak.jsonl
+          python3 scripts/test-soak.py
+          python3 scripts/check-soak.py soak.jsonl "$SECONDS_TO_RUN"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
