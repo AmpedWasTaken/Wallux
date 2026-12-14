@@ -17,6 +17,8 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
+	windowIndex, windowBack                                          int
+	frozen                                                           *trafficFrame
 	socketPending, socketPaused                                      bool
 	exportPending                                                    bool
 	mouseOff, compactColumns                                         bool
@@ -163,7 +165,7 @@ func (m *app) applyCollection(v result) {
 	for _, v := range s.host.Interfaces {
 		gaps = append(gaps, host.Rate{Name: v.Name})
 	}
-	s.history.recordAt(gaps, s.sampled.Unix())
+	s.history.recordWindow(gaps, s.sampled.Unix(), retentionSeconds)
 	s.loading = false
 	m.lastAttempt = s.sampled
 	if s.tab != tabSettings {
@@ -212,7 +214,13 @@ func (m *app) applySample(v trafficSample) {
 		return
 	}
 	s.rates = host.Rates(s.host.Interfaces, v.counters, v.at.Sub(s.sampled))
-	s.history.recordAt(s.rates, v.at.Unix())
+	s.history.recordWindow(s.rates, v.at.Unix(), retentionSeconds)
+	for _, r := range s.rates {
+		if !r.Valid {
+			s.observe(observation{v.at, "traffic", "INFO", r.Name + " · sampling gap", "New interface or counter reset. No rate inferred."}, false)
+			break
+		}
+	}
 	s.host.Interfaces, s.trafficWarnings, s.sampled = v.counters, v.warnings, v.at
 }
 
@@ -507,6 +515,13 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	}
 	switch k {
 	case "[", "]":
+		if s.tab == tabTraffic {
+			if k == "[" {
+				m.browseHistory(1)
+			} else {
+				m.browseHistory(-1)
+			}
+		}
 		if m.plainTable() && s.tab == 1 {
 			m.jumpMark(k == "[")
 		}
@@ -612,6 +627,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	case "p":
+		if s.tab == tabTraffic {
+			m.freezeTraffic()
+		}
 		if (s.tab == tabServices || s.tab == tabConnections) && !s.demo {
 			m.socketPaused = !m.socketPaused
 		}
@@ -620,6 +638,10 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			m.builder.step = -1
 		}
 	case "w":
+		if s.tab == tabTraffic {
+			m.windowIndex = (m.windowIndex + 1) % len(windows)
+			m.windowBack = 0
+		}
 		if s.tab == 1 {
 			m.draftView = true
 		}
@@ -687,6 +709,9 @@ func (m *app) status() string {
 
 func (m *app) subtitle() string {
 	s := &m.s
+	if s.tab == tabTraffic {
+		return m.trafficLabel()
+	}
 	if s.search {
 		return "Search / "
 	}

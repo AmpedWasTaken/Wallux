@@ -40,3 +40,7 @@ The 10,000-rule benchmark on linux/amd64 measured about 16 ms for a new filter p
 ### P3 local observation progress
 
 Implemented Linux socket parsing and best-effort local descriptor attribution, connection sorting, bounded session events and inventory history, asynchronous five-second refresh on Services and Connections, pause, filtering, details and exports. Dashboard shows observed host context and sample status. Connected UDP is separate from locally bound services. Tests cover malformed records, interruption, retention, pause and concurrent sample suppression. No external probes. Connection age, guaranteed process identity, journal ingestion and incident classification remain unavailable.
+
+### Traffic evidence
+
+Implemented 1/5/15/60 minute windows, frozen inspection with historical paging, local timestamps, peak buckets, sample means and explicit gaps. A simulated 86,400-sample session checks retention and pause isolation. The test does not measure continuous real-time resource usage. Live collection stays at a nominal one-second cadence. Multi-interface overlays and selectable scale limits remain open.

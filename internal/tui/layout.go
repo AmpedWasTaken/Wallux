@@ -195,7 +195,7 @@ func (m *app) inspector(width int) []cell {
 		case 1:
 			lines = []string{"Choose a rule", "", "Press c to choose a chain. Use / to filter. Enter opens the complete original rule."}
 		case 3:
-			lines = []string{"Interface telemetry", "", "RX / TX measured separately. History contains up to 60 samples per interface.", "", "A traffic spike alone is not evidence of an attack."}
+			lines = []string{"Interface telemetry", "", "RX / TX measured separately. History contains up to one hour per interface.", "", "A traffic spike alone is not evidence of an attack."}
 		case tabHistory:
 			lines = []string{"Configuration history", "", "Snapshots are local files. Checksums detect corruption, not authenticity."}
 		default:
@@ -399,7 +399,7 @@ func (m *app) renderBase() string {
 		footer = " Tab Views  ↑↓ Scroll  7 Doctor  t Theme  r Refresh  q Quit"
 	}
 	if s.tab == 3 {
-		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
+		footer = " ↑↓ Interface  w Window  p Pause  [ ] History  g Graph  u Units  Tab Views"
 	}
 	if s.tab == 1 {
 		footer = m.ruleActionFooter()
