@@ -2,11 +2,13 @@
 
 Use Linux with a UTF-8 terminal. The demo needs no elevated permissions. A source build needs Go 1.26 or newer. Live collection depends on the local utilities in the [compatibility matrix](BACKENDS.md). An unprivileged user can use the interface even when some collectors are unavailable.
 
-## From this review branch
+## From main
 
 ```sh
-git clone --branch release/wallux-hardening https://github.com/AmpedWasTaken/Wallux.git
+git clone https://github.com/AmpedWasTaken/Wallux.git
 cd Wallux
+# To test the platform changes before merge, fetch PR 27 and check out FETCH_HEAD.
+# git fetch origin refs/pull/27/head && git switch --detach FETCH_HEAD
 go mod verify
 go build -trimpath -o wallux ./cmd/wallux
 ./wallux version

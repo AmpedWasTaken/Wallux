@@ -2,17 +2,33 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Extended acceptance
+
+- [x] P0. [Exercise full, read-only and failing virtual storage](https://github.com/AmpedWasTaken/Wallux/actions/runs/49316284124/job/151747061257). Confirm the original ruleset, earlier snapshot and management connection survive.
+- [x] P2. Add [UFW and firewalld comparisons](BACKENDS.md#manager-integration-fixtures) in separate Debian and Ubuntu guests. Check all four jobs for the reviewed revision.
+- [x] P5. Add a [continuous PTY driver and trace validator](ENDURANCE.md) with completion and gap checks.
+- [ ] P5. Complete a continuous 48-hour PTY run. Short runs do not establish this result. Physical media tests require dedicated hardware.
+
+## Platform verification
+
+- [x] P0. Record an interrupted transaction across boots and compare the baseline without replay.
+- [x] P2. Collect UFW and firewalld status with explicit unknowns.
+- [x] P5. [Run Go tests and the extracted Debian binary on native ARM64](https://github.com/AmpedWasTaken/Wallux/actions/runs/49310194386/job/151725354514). Exercise four PTY profiles.
+- [ ] P5. Validate longer live monitoring sessions and native distribution installation outside a private package root.
+
+[PR #27](https://github.com/AmpedWasTaken/Wallux/pull/27) includes a repeatable PTY workload and the [offline QEMU power interruption test](../scripts/vm/guest.sh). The operating system owns startup policy. Wallux compares observations and blocks unresolved writes. Manager adapters have simulated output and error coverage in TestManagerEvidence and dedicated VM jobs. They do not prove rule ownership or compare full policies.
+
 ## Production verification follow-up
 
-The merge of #25 landed on the previous feature branch after #24 had already reached main. The new review targets main and includes the missing work. The original implementation evidence below describes the predecessor. At the start of this follow-up, all local packages passed tests, race detection, vet and build on Go 1.26.0.
+The merge of #25 landed on the previous feature branch after #24 had already reached main. The follow-up merged the missing work into main. The original implementation evidence below describes the predecessor. At the start of this follow-up, all local packages passed tests, race detection, vet and build on Go 1.26.0.
 
-[PR #26](https://github.com/AmpedWasTaken/Wallux/pull/26) targets main. The checks below apply only to their stated fixtures.
+[PR #26](https://github.com/AmpedWasTaken/Wallux/pull/26) was merged into main. The checks below apply only to their stated fixtures.
 
 - [x] P0. [Exercise service restart and an abandoned SSH session](https://github.com/AmpedWasTaken/Wallux/actions/runs/49298477389) in a disposable Debian guest. Compare the observed ruleset to the initial one and open another authenticated session.
 - [x] P0. [Reject changed content with a copied tag](https://github.com/AmpedWasTaken/Wallux/actions/runs/49302415490), verify handles and report conflicts. Keep partial inventory visible and block incomplete management requests.
 - [x] P1. Require a current backend check, invalidate stale results, hide unavailable decisions and render the [worker failure state](screenshots/recovery.png) consistently. Covered by TestReviewRequiresCurrentBackendCheck and TestRecoveryControlsReflectWorkerState.
 - [x] P5. Exercise AMD64 Debian install, upgrade, binary ownership and removal. [Build and check preview artifacts](https://github.com/AmpedWasTaken/Wallux/actions/runs/49302415483). Test concurrent snapshot publication and reject named pipes and symlinks.
-- [ ] Verify reboot, power loss, systemd outages, mixed managers, additional distributions and native ARM64. Keep write scope restricted.
+- [ ] Verify physical storage failure, systemd outages, mixed managers and additional distributions. Keep write scope restricted.
 
 ## Baseline
 
@@ -90,6 +106,6 @@ The following measurements cover the code at [3c12ccb](https://github.com/AmpedW
 | Retention | A simulated 86,400-sample session checks a 3,600-slot bound, pause isolation and gaps. Long-running wall-clock resource use remains unverified. |
 | Renderer | 60 ANSI golden hashes cover all ten views and six themes. Geometry checks cover 38×12, 80×24, 100×30, 120×40, 160×50 and 300×66. 26 PNGs illustrate selected combinations and overlays. |
 | Terminal transport | Local pseudo-terminal demo sessions passed in NO_COLOR, mono, ANSI 256 and RGB profiles. CI checks tmux navigation and modal resize. These tests do not establish end-to-end remote terminal compatibility. |
-| Packaging | Matching SHA-256 manifests from two builds with the same toolchain. CI also exercises a private dpkg root and a booted AMD64 Debian guest. Native ARM64 acceptance remains open. |
+| Packaging | Matching SHA-256 manifests from two builds with the same toolchain. CI also exercises a private dpkg root and a booted AMD64 Debian guest. Native ARM64 execution is covered above. |
 
 **Release decision.** Keep this work in preview. The [release gates](RELEASE-GATES.md) and [known limitations](LIMITATIONS.md) describe the remaining acceptance work. No stable publication or live write expansion is authorized by this ledger.

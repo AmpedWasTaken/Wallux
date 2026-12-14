@@ -9,7 +9,7 @@ import (
 )
 
 func TestCLIUsageAndInspection(t *testing.T) {
-	for _, args := range [][]string{{"unsupported"}, {"status", "oops"}, {"snapshot"}, {"snapshot", "inspect"}, {"diff", "one"}, {"demo", "extra"}} {
+	for _, args := range [][]string{{"unsupported"}, {"managers", "extra"}, {"recovery", "boot", "extra"}, {"status", "oops"}, {"snapshot"}, {"snapshot", "inspect"}, {"diff", "one"}, {"demo", "extra"}} {
 		if code := exitCode(run(context.Background(), args)); code != 2 {
 			t.Fatal(args, code)
 		}

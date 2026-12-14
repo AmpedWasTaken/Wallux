@@ -22,6 +22,7 @@ Inspect
   audit | doctor               Review observations and limitations (JSON)
   services | connections       Local sockets or connection records (JSON)
   traffic                      Cumulative interface counters (JSON)
+  managers                     UFW status and firewalld zones (JSON)
   diagnostics | capabilities   Installed tools and scope (JSON)
   version                      Build revision
 
@@ -33,6 +34,7 @@ Inventory files
 
 Experimental management
   manage                       Restricted nftables append with recovery
+  recovery boot                Compare pending evidence after a reboot
   recovery list                Transaction states
   recovery status ID           Inspect transaction
   recovery keep ID             Confirm after independent access test
@@ -104,7 +106,7 @@ func diagnostics() installation {
 	}
 	return installation{buildVersion(), runtime.GOOS + "/" + runtime.GOARCH, runtime.Version(), readiness, firewall.Tools(), readable("/proc/net/tcp"), readable("/proc/net/dev"), []string{
 		"Tool paths indicate installation only. Permissions and runtime capabilities are unverified.",
-		"Firewall inspection uses nftables and xtables. UFW and firewalld policy models are unsupported.",
+		"Firewall inspection uses nftables and xtables. Use wallux managers for separate UFW and firewalld observations.",
 		"Experimental management is confined to tagged native nftables appends with independent recovery.",
 	}}
 }

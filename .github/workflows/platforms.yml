@@ -1,0 +1,71 @@
+name: Native ARM64 and terminal soak
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Demo soak duration (30 to 18000 seconds)
+        type: number
+        default: 7200
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Verify native execution and test
+        run: |
+          uname -m
+          test "$(uname -m)" = aarch64
+          test "$(go env GOHOSTARCH)" = arm64
+          test "$(go env GOARCH)" = arm64
+          go test -count=1 ./...
+          go test -race ./...
+          go vet ./...
+      - name: Execute the extracted ARM64 Debian payload
+        run: |
+          sh scripts/package-linux.sh dist
+          dpkg-deb -x dist/*_arm64.deb "$RUNNER_TEMP/pkg"
+          cmp dist/*_arm64 "$RUNNER_TEMP/pkg/usr/bin/wallux"
+          "$RUNNER_TEMP/pkg/usr/bin/wallux" version
+          "$RUNNER_TEMP/pkg/usr/bin/wallux" diagnostics | grep linux/arm64
+          python3 -m venv "$RUNNER_TEMP/tty"
+          "$RUNNER_TEMP/tty/bin/pip" install pyte==0.8.2 pexpect==4.9.0
+          "$RUNNER_TEMP/tty/bin/python" scripts/demo-pty.py "$RUNNER_TEMP/pkg/usr/bin/wallux"
+      - name: Install, upgrade and remove in a private ARM64 dpkg root
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          bash scripts/ci-install.sh fakeroot
+          fakeroot sh scripts/test-debian.sh
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Exercise repeated navigation, rendering and resize
+        env:
+          SECONDS_TO_RUN: ${{ inputs.seconds || 300 }}
+        run: |
+          go build -trimpath -o wallux ./cmd/wallux
+          python3 -m venv "$RUNNER_TEMP/tty"
+          "$RUNNER_TEMP/tty/bin/pip" install pexpect==4.9.0
+          "$RUNNER_TEMP/tty/bin/python" scripts/soak.py ./wallux "$SECONDS_TO_RUN" > soak.jsonl
+          python3 scripts/test-soak.py
+          python3 scripts/check-soak.py soak.jsonl "$SECONDS_TO_RUN"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wallux-pty-soak
+          path: soak.jsonl

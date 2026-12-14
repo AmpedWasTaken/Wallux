@@ -1,0 +1,31 @@
+name: Offline manager compatibility
+on:
+  pull_request:
+    paths:
+      - 'cmd/**'
+      - 'internal/firewall/**'
+      - 'scripts/vm/manager*'
+      - '.github/workflows/managers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [bookworm, noble]
+        manager: [ufw, firewalld]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - run: |
+          bash scripts/ci-install.sh --no-install-recommends debootstrap debian-archive-keyring ubuntu-keyring qemu-system-x86 seabios
+      - name: Compare native manager reports inside a fresh guest
+        run: bash scripts/vm/manager-run.sh ${{ matrix.distro }} ${{ matrix.manager }}
