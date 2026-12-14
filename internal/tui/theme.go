@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"charm.land/lipgloss/v2/compat"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -43,35 +42,9 @@ func (m *app) paint(v, tone string) string {
 		}
 		return style.Foreground(lipgloss.Color(p.muted)).Background(lipgloss.Color(p.background)).Render(v)
 	}
-	if p.name == "transparent" {
-		// Deliberately never set a background: the terminal owns opacity/blur.
-		style = style.Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#292929"), Dark: lipgloss.Color("#ededed")})
-		switch tone {
-		case "brand", "rx":
-			style = style.Bold(true)
-		case "activeTab":
-			style = style.Bold(true).Underline(true)
-		case "cursor", "fieldFocus":
-			style = style.Bold(true)
-		case "cursorhover", "rowhover":
-			style = style.Underline(true).Bold(tone == "cursorhover")
-		case "disabled":
-			style = style.Faint(true)
-		case "pressed", "selected":
-			style = style.Reverse(true).Bold(true)
-		case "hover":
-			style = style.Underline(true).Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#0055aa"), Dark: lipgloss.Color("#83b9ff")})
-		case "muted", "border", "gridHover", "tx", "caption":
-			style = style.Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#666666"), Dark: lipgloss.Color("#aaaaaa")})
-		case "warning", "error", "success":
-			style = style.Bold(true)
-		}
-		if match {
-			style = style.Bold(true).Underline(true)
-		}
-		return style.Render(v)
-	}
-	if p.name == "mono" {
+	// Use the terminal's own foreground and background together. Guessing
+	// the terminal background makes native themes unreadable over some SSH links.
+	if p.name == "mono" || p.name == "transparent" {
 		switch tone {
 		case "brand", "warning", "error", "success", "info", "rx":
 			style = style.Bold(true)

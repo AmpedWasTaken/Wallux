@@ -20,7 +20,7 @@ type commandPalette struct {
 
 func (m *app) paletteCommands() []paletteCommand {
 	if m.commands != nil && m.commands.contextual {
-		return []paletteCommand{{"Inspect rule", "enter", -1}, {"Toggle mark", "space", -1}, {"Edit selected rule", "e", -1}, {"Duplicate selected rule", "d", -1}, {"Stage deletion", "x", -1}}
+		return m.availableCommands([]paletteCommand{{"Inspect rule", "enter", -1}, {"Toggle mark", "space", -1}, {"Edit selected rule", "e", -1}, {"Duplicate selected rule", "d", -1}, {"Stage deletion", "x", -1}})
 	}
 	out := make([]paletteCommand, 0, 20)
 	for i, t := range tabs {
@@ -29,6 +29,15 @@ func (m *app) paletteCommands() []paletteCommand {
 	out = append(out, paletteCommand{"New rule", "n", 1}, paletteCommand{"Service presets", "p", 1}, paletteCommand{"Change queue", "w", 1}, paletteCommand{"Choose chain", "c", 1}, paletteCommand{"Toggle focus mode", "f4", -1}, paletteCommand{"Cycle theme", "t", -1}, paletteCommand{"Cycle graph mode", "g", 3}, paletteCommand{"Switch traffic units", "u", 3}, paletteCommand{"Keyboard shortcuts", "?", -1})
 	if m.s.tab == 1 && !m.s.detail && !m.s.chainPicker {
 		out = append(out, paletteCommand{"Next marked rule", "]", -1}, paletteCommand{"Previous marked rule", "[", -1}, paletteCommand{"Edit selected rule", "e", -1}, paletteCommand{"Duplicate selected rule", "d", -1}, paletteCommand{"Stage selected rule deletion", "x", -1})
+	}
+	return m.availableCommands(out)
+}
+func (m *app) availableCommands(in []paletteCommand) []paletteCommand {
+	out := in[:0]
+	for _, cmd := range in {
+		if m.actionReason(cmd.key) == "" {
+			out = append(out, cmd)
+		}
 	}
 	return out
 }

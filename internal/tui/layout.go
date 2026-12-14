@@ -90,7 +90,7 @@ func scrollStart(selected, total, visible int) int {
 
 func (m *app) layout() layout {
 	g := geometry(m.width, m.height)
-	if m.dialog != nil || m.commands != nil || m.help {
+	if m.dialog != nil || m.commands != nil || m.help || (m.s.detail && m.builder == nil && !m.draftView && m.changePlan == nil) {
 		g.main += g.sidebar + g.inspector
 		g.sidebar, g.inspector = 0, 0
 		return g
@@ -156,8 +156,9 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 
 func (m *app) nav() []cell {
 	out := make([]cell, 0, len(tabs)+5)
+	start := m.navStart()
 	for i, t := range tabs {
-		if i < m.navStart() {
+		if i < start {
 			continue
 		}
 		prefix, tone := "  ", "muted"
@@ -168,7 +169,7 @@ func (m *app) nav() []cell {
 			prefix = "› "
 			tone = "cursorhover"
 		}
-		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, (i+1)%10, t), tone})
+		out = append(out, cell{fmt.Sprintf("%s%d %s", prefix, (i+1)%10, t), tone})
 	}
 	mode := cell{" Read-only", "info"}
 	if m.managed {
@@ -511,8 +512,12 @@ func (m *app) renderBase() string {
 			if len(m.marks) > 0 {
 				bottom = " " + m.focusLabel() + " · [ / ] Jump to mark · Ctrl+U Clear marks ·" + m.paneStatus() + " · Ctrl+K Commands"
 			}
-			if m.pointer.hoverButton != "" && m.buttonDisabled(m.pointer.hoverButton) {
-				bottom += " · Select a rule first (or wait for refresh)"
+			if key := m.pointer.hoverButton; key != "" {
+				hint := m.actionReason(key)
+				if hint == "" {
+					hint = map[string]string{"n": "Prepare a new local rule", "p": "Choose a service preset", "e": "Edit a supported rule", "d": "Duplicate the current rule", "x": "Review staged removal", "K": "Stage move up in chain order", "J": "Stage move down in chain order", "w": "Review pending drafts"}[key]
+				}
+				bottom = " " + m.focusLabel() + " · " + hint
 			}
 			if s.selected < 0 && s.rowCount() > 0 {
 				filter += " · ↑↓ choose a rule"

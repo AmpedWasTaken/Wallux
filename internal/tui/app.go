@@ -21,6 +21,7 @@ type collected struct {
 type tick time.Time
 
 type app struct {
+	access                                                           *ruleAccess
 	undo, redo                                                       []draftState
 	windowIndex, windowBack                                          int
 	frozen                                                           *trafficFrame
@@ -144,6 +145,7 @@ func (m *app) applyCollection(v result) {
 	s.inv, s.host = v.inv, v.host
 	s.connView = nil
 	s.view = nil
+	m.access = nil
 	s.audit = nil
 	if s.chain != "" {
 		found := false
@@ -512,6 +514,12 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.inspectorOffset = 0
+	if s.tab == tabRules && !s.chainPicker && !s.detail {
+		if msg := m.actionReason(k); msg != "" {
+			m.draftNotice = msg
+			return nil
+		}
+	}
 	if s.tab == tabChanges {
 		switch k {
 		case "enter", "w", "n", "v", "ctrl+z", "ctrl+y":

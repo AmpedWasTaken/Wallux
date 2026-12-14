@@ -138,6 +138,10 @@ func (m *app) nativeCursor(v *tea.View) {
 		if p, ok := m.modal(); ok {
 			row = p.y + 1
 		}
+	case m.builder != nil && m.builder.menu != nil:
+		if p, ok := m.modal(); ok {
+			row = p.y + 2
+		}
 	case m.builder != nil && m.builder.menu == nil:
 		b := m.builder
 		if b.step != 3 && b.step != 4 && b.step != formLocal && b.step != formPosition {

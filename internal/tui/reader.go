@@ -112,12 +112,16 @@ func shortcutRows(width int) []cell {
 			"K / J        Stage move up/down",
 			"w            Open change queue",
 			"v in queue   Preview changes",
+			"Ctrl+Z / Y   Undo / redo drafts",
 		},
 		{
 			"TRAFFIC",
 			"↑↓           Change interface",
 			"g            Change graph",
 			"u            Bits / packets",
+			"w            Time window",
+			"p            Pause display",
+			"[ / ]        Browse history",
 		},
 		{
 			"FILTER INPUT",

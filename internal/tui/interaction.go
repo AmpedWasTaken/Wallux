@@ -102,7 +102,7 @@ func (m *app) ruleUnavailable() bool {
 	return m.s.loading || m.s.selected < 0 || m.s.selected >= m.s.rowCount()
 }
 func (m *app) buttonDisabled(key string) bool {
-	return needsRule(key) && m.ruleUnavailable()
+	return m.actionReason(key) != ""
 }
 
 // Render and hit-test the same button widths. No layout shifts across states.
@@ -117,7 +117,7 @@ func (m *app) toolbarLine(g layout, line int, disabled bool) string {
 		n := len(b.label) + 2
 		state := "brand"
 		switch {
-		case m.s.search || disabled && needsRule(b.key):
+		case m.s.search || disabled && needsRule(b.key) || m.buttonDisabled(b.key):
 			state = "disabled"
 		case m.pointer.pressedButton == b.key && m.pointer.hoverButton == b.key:
 			state = "pressed"
@@ -221,4 +221,55 @@ func (m *app) jumpMark(back bool) {
 		}
 	}
 	m.draftNotice = "No marks in this view · Check filters"
+}
+
+// Resolve the editor capability once for the current selection. The same
+// answer drives the toolbar, context menu and pointer hints.
+type ruleAccess struct {
+	ref              ruleRef
+	chainOK, canEdit bool
+}
+
+func (m *app) actionReason(key string) string {
+	if !needsRule(key) && key != "n" && key != "p" {
+		return ""
+	}
+	if m.s.loading || len(m.s.inv.Sources) == 0 {
+		return "Wait for a complete inventory source"
+	}
+	if key == "n" || key == "p" {
+		for _, c := range m.s.inv.Chains {
+			if direction(c) != "" {
+				return ""
+			}
+		}
+		return "No supported input or output chain"
+	}
+	ref, ok := m.cursorRef()
+	if !ok {
+		return "Select a rule first"
+	}
+	if m.access == nil || m.access.ref != ref {
+		a := &ruleAccess{ref: ref}
+		r := m.s.visibleRules()[m.s.selected]
+		for _, c := range m.s.inv.Chains {
+			if c.Family == r.Family && c.Backend == r.Backend && c.Table == r.Table && c.Name == r.Chain && direction(c) != "" {
+				a.chainOK = true
+				_, err := editableRule(r, c)
+				a.canEdit = err == nil
+				break
+			}
+		}
+		m.access = a
+	}
+	if !m.access.chainOK {
+		return "This chain is outside the editor's supported scope"
+	}
+	if !m.access.canEdit && (key == "e" || key == "d") {
+		return "Editor cannot preserve this rule's syntax · Enter inspects it"
+	}
+	if key == "K" && ref.Position == 1 && len(m.drafts) == 0 {
+		return "Already first in chain order"
+	}
+	return ""
 }
