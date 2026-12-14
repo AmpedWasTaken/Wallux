@@ -51,7 +51,7 @@ All images are generated from Wallux's actual TUI renderer, using a richer synth
 | :---: | :---: |
 | [![Local connections](docs/screenshots/connections.png)](docs/screenshots/connections.png) | [![Doctor](docs/screenshots/doctor.png)](docs/screenshots/doctor.png) |
 
-[Interface comparison](docs/screenshots/interfaces.png) · [Services](docs/screenshots/services.png) · [Events](docs/screenshots/events.png) · [Changes](docs/screenshots/changes.png) · [History](docs/screenshots/history.png) · [Settings](docs/screenshots/settings.png) · [Preview](docs/screenshots/preview.png)
+[Interface comparison](docs/screenshots/interfaces.png) · [Services](docs/screenshots/services.png) · [Service draft](docs/screenshots/service-draft.png) · [Events](docs/screenshots/events.png) · [Changes](docs/screenshots/changes.png) · [History](docs/screenshots/history.png) · [Settings](docs/screenshots/settings.png) · [Preview](docs/screenshots/preview.png)
 
 ### Smart Rule Builder
 

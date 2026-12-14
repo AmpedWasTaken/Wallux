@@ -20,6 +20,9 @@ type commandPalette struct {
 
 func (m *app) paletteCommands() []paletteCommand {
 	if m.commands != nil && m.commands.contextual {
+		if m.s.tab == tabServices {
+			return []paletteCommand{{"Inspect service", "enter", -1}, {"Draft inbound rule", "n", -1}, {"Find related rules", "f", -1}}
+		}
 		return m.availableCommands([]paletteCommand{{"Inspect rule", "enter", -1}, {"Toggle mark", "space", -1}, {"Edit selected rule", "e", -1}, {"Duplicate selected rule", "d", -1}, {"Stage deletion", "x", -1}})
 	}
 	out := make([]paletteCommand, 0, 20)
@@ -29,6 +32,9 @@ func (m *app) paletteCommands() []paletteCommand {
 	out = append(out, paletteCommand{"New rule", "n", 1}, paletteCommand{"Service presets", "p", 1}, paletteCommand{"Change queue", "w", 1}, paletteCommand{"Choose chain", "c", 1}, paletteCommand{"Toggle focus mode", "f4", -1}, paletteCommand{"Cycle theme", "t", -1}, paletteCommand{"Cycle graph mode", "g", 3}, paletteCommand{"Switch traffic units", "u", 3}, paletteCommand{"Keyboard shortcuts", "?", -1})
 	if m.s.tab == 1 && !m.s.detail && !m.s.chainPicker {
 		out = append(out, paletteCommand{"Next marked rule", "]", -1}, paletteCommand{"Previous marked rule", "[", -1}, paletteCommand{"Edit selected rule", "e", -1}, paletteCommand{"Duplicate selected rule", "d", -1}, paletteCommand{"Stage selected rule deletion", "x", -1})
+	}
+	if m.s.tab == tabServices && !m.s.search && m.s.rowCount() > 0 {
+		out = append(out, paletteCommand{"Draft inbound rule for service", "n", -1}, paletteCommand{"Find related rules", "f", -1})
 	}
 	return m.availableCommands(out)
 }

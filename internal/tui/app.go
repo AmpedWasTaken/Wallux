@@ -725,6 +725,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	case "J":
 		m.selectedRuleAction("down")
 	case "n":
+		if s.tab == tabServices {
+			m.draftService()
+		}
 		if s.tab == 1 {
 			m.builder = newBuilder(s.inv, s.chain)
 		}

@@ -174,7 +174,7 @@ func (m *app) tablePointer(v pointerEvent) bool {
 		return true
 	}
 	if v.Action == pointerActionPress {
-		if v.Button == tea.MouseRight && m.s.tab == tabRules && m.pointer.rowHover && !m.s.loading {
+		if v.Button == tea.MouseRight && (m.s.tab == tabRules || m.s.tab == tabServices) && m.pointer.rowHover && !m.s.loading {
 			m.s.selected = m.pointer.hoverRow
 			m.paneFocus = paneMain
 			m.inspectorOffset = 0

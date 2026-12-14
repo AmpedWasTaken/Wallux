@@ -54,6 +54,11 @@ func TestCaptureReadme(t *testing.T) {
 		m.setTab(tab)
 		save(strings.ToLower(tabs[tab]))
 	}
+	m.setTab(tabServices)
+	m.s.selected = 1
+	m.draftService()
+	save("service-draft")
+	m.builder = nil
 	m.setTab(1)
 	m.s.selected = 2
 	m.toggleMark()

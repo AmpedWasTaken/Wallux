@@ -30,6 +30,9 @@ func (m *app) modal() (modalSpec, bool) {
 		p.id, p.title = "palette", "Command palette"
 		if m.commands.contextual {
 			p.title = "Rule actions"
+			if m.s.tab == tabServices {
+				p.title = "Service actions"
+			}
 			h = min(h, 9)
 		}
 		if count := len(m.paletteMatches()); count > 0 {

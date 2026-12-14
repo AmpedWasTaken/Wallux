@@ -75,7 +75,11 @@ func (b *builder) previewLines() []string {
 	if direction(d.target) == "output" {
 		peerLabel, localLabel = localLabel, peerLabel
 	}
-	lines = append(lines, "Verdict: "+d.action, "Protocol: "+strings.ToUpper(d.protocol), "Destination port: "+d.port, peerLabel+d.peer)
+	peerValue := d.peer
+	if peerValue == "" {
+		peerValue = "(required)"
+	}
+	lines = append(lines, "Verdict: "+d.action, "Protocol: "+strings.ToUpper(d.protocol), "Destination port: "+d.port, peerLabel+peerValue)
 	if d.local != "" {
 		lines = append(lines, localLabel+d.local)
 	}

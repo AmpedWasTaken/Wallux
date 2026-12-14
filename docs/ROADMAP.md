@@ -2,6 +2,10 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Service workflow
+
+- [x] Prepare an editable inbound proposal from the selected listener, with explicit peer review and no automatic write. Cover keyboard, context menu, cancellation and queue preview.
+
 ## Extended acceptance
 
 - [x] P0. [Exercise full, read-only and failing virtual storage](https://github.com/AmpedWasTaken/Wallux/actions/runs/49316284124/job/151747061257). Confirm the original ruleset, earlier snapshot and management connection survive.
@@ -104,7 +108,7 @@ The following measurements cover the code at [3c12ccb](https://github.com/AmpedW
 | Parser | 314,492 fuzz executions in a 15-second run with two workers. No failure observed. |
 | 10,000 rules | A new filter and sort averaged 27.77 ms and 11.56 MB per operation. Cached movement and rendering averaged 0.88 ms and 200 kB. Single-run benchmarks exclude terminal transport. |
 | Retention | A simulated 86,400-sample session checks a 3,600-slot bound, pause isolation and gaps. Long-running wall-clock resource use remains unverified. |
-| Renderer | 60 ANSI golden hashes cover all ten views and six themes. Geometry checks cover 38×12, 80×24, 100×30, 120×40, 160×50 and 300×66. 26 PNGs illustrate selected combinations and overlays. |
+| Renderer | 60 ANSI golden hashes cover all ten views and six themes. Geometry checks cover 38×12, 80×24, 100×30, 120×40, 160×50 and 300×66. 27 PNGs illustrate selected combinations and overlays. |
 | Terminal transport | Local pseudo-terminal demo sessions passed in NO_COLOR, mono, ANSI 256 and RGB profiles. CI checks tmux navigation and modal resize. These tests do not establish end-to-end remote terminal compatibility. |
 | Packaging | Matching SHA-256 manifests from two builds with the same toolchain. CI also exercises a private dpkg root and a booted AMD64 Debian guest. Native ARM64 execution is covered above. |
 
