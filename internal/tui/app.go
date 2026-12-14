@@ -17,6 +17,7 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
+	undo, redo                                                       []draftState
 	windowIndex, windowBack                                          int
 	frozen                                                           *trafficFrame
 	socketPending, socketPaused                                      bool
@@ -108,8 +109,8 @@ func (m *app) setTab(t int) {
 }
 
 func (m *app) move(n int) {
-	if m.s.tab == tabSettings {
-		m.s.selected = max(0, min(m.s.selected+n, len(m.settings())-1))
+	if m.s.tab == tabSettings || m.s.tab == tabChanges {
+		m.s.selected = max(0, min(m.s.selected+n, len(m.listRows())-1))
 		return
 	}
 	m.inspectorOffset = 0
@@ -168,7 +169,7 @@ func (m *app) applyCollection(v result) {
 	s.history.recordWindow(gaps, s.sampled.Unix(), retentionSeconds)
 	s.loading = false
 	m.lastAttempt = s.sampled
-	if s.tab != tabSettings {
+	if s.tab != tabSettings && s.tab != tabChanges {
 		s.selected = max(0, min(s.selected, s.rowCount()-1))
 	}
 	if s.tab == 1 && !s.chainPicker && !initial {
@@ -411,6 +412,10 @@ func (m *app) mouse(v pointerEvent) {
 	index := scrollStart(m.s.selected, len(rows), visible) + row
 	if index >= 0 && index < len(rows) {
 		m.s.selected = index
+		if m.s.tab == tabChanges {
+			m.draftView = true
+			m.draftIndex = index
+		}
 		if m.s.tab == tabSettings {
 			m.changeSetting(index)
 		}
@@ -502,6 +507,17 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.inspectorOffset = 0
+	if s.tab == tabChanges {
+		switch k {
+		case "enter", "w", "n", "v", "ctrl+z", "ctrl+y":
+			m.draftView = true
+			m.draftIndex = max(0, min(s.selected, len(m.drafts)-1))
+			if k != "enter" && k != "w" {
+				m.draftKey(v)
+			}
+			return nil
+		}
+	}
 	if s.tab == tabSettings {
 		switch k {
 		case "enter", "space":
@@ -594,8 +610,8 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	case "home":
 		s.selected, s.detailOffset = 0, 0
 	case "end":
-		if s.tab == tabSettings {
-			m.move(len(m.settings()))
+		if s.tab == tabSettings || s.tab == tabChanges {
+			m.move(len(m.listRows()))
 		} else if s.tab == 0 {
 			m.move(len(m.dashboard(m.layout())))
 		} else {

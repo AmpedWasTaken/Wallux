@@ -43,11 +43,12 @@ const (
 	tabConnections
 	tabEvents
 	tabDoctor
+	tabChanges
 	tabHistory
 	tabSettings
 )
 
-var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Connections", "Events", "Doctor", "History", "Settings"}
+var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Connections", "Events", "Doctor", "Changes", "History", "Settings"}
 
 func tabKey(i int) string { return fmt.Sprint((i + 1) % 10) }
 

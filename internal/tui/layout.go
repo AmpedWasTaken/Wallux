@@ -185,6 +185,13 @@ func (m *app) inspector(width int) []cell {
 	} else {
 		lines = m.s.detailLines()
 	}
+	if m.s.tab == tabChanges {
+		lines = []string{"Session drafts", "", "Enter · Open queue", "n · New draft", "v · Preview", "", "Ctrl+Z · Undo", "Ctrl+Y · Redo"}
+		if m.s.selected >= 0 && m.s.selected < len(m.drafts) {
+			d := m.drafts[m.s.selected]
+			lines = append(lines, "", d.summary(), d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
+		}
+	}
 	if m.s.tab == tabSettings {
 		lines = m.settingHelp()
 	}
@@ -258,6 +265,8 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 		msg := "No matching records."
 		if s.filter == "" {
 			switch s.tab {
+			case tabChanges:
+				msg = "No drafts · n New · Enter Queue"
 			case tabHistory:
 				msg = "No session history · r Refresh"
 			case tabEvents:
@@ -422,6 +431,9 @@ func (m *app) renderBase() string {
 	if s.tab == tabEvents || s.tab == tabDoctor || s.tab == tabHistory {
 		footer = " / Search  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV  r Refresh"
 	}
+	if s.tab == tabChanges {
+		footer = " Enter Queue  n New  v Preview  Ctrl+Z Undo  Ctrl+Y Redo"
+	}
 	if s.tab == tabSettings {
 		footer = " Enter Change  F6 Save  Ctrl+R Reset  ↑↓ Choose"
 	}
@@ -440,7 +452,7 @@ func (m *app) renderBase() string {
 	}
 	if m.draftView {
 		filter = "DRAFT QUEUE · SESSION ONLY · " + m.draftNotice
-		footer = " v Preview  n New  e Edit  d Copy  x Remove  J/K Reorder  Esc Back"
+		footer = " v Preview  n New  e Edit  d Copy  x Remove  J/K Reorder  Ctrl+Z Undo  Ctrl+Y Redo  Esc Back"
 	}
 	if m.builder != nil {
 		filter = "Draft only · Review before queuing"

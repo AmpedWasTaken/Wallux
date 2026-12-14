@@ -47,7 +47,7 @@ func (m *app) queueDraft() {
 	}
 	found := false
 	for _, c := range eligibleChains(m.s.inv) {
-		if changes.ChainTarget(c) == changes.ChainTarget(b.draft.target) {
+		if sameChain(c, b.draft.target) {
 			found = true
 			break
 		}
@@ -67,6 +67,7 @@ func (m *app) queueDraft() {
 		return
 	}
 	if b.editIndex >= 0 && b.editIndex < len(m.drafts) {
+		m.rememberDrafts()
 		m.drafts[b.editIndex] = b.draft
 		m.draftIndex = b.editIndex
 	} else {
@@ -102,7 +103,7 @@ func (m *app) editDraft(copyRule bool) {
 	}
 	b := newBuilder(m.s.inv, "")
 	for i, c := range b.chains {
-		if c == d.target {
+		if sameChain(c, d.target) {
 			b.target = i
 			b.draft = d
 			b.sourceBaseline = m.draftBaseline
@@ -124,10 +125,21 @@ func (m *app) editDraft(copyRule bool) {
 func (m *app) draftKey(v tea.KeyPressMsg) {
 	m.draftNotice = ""
 	switch v.String() {
+	case "ctrl+z":
+		m.restoreDrafts(false)
+	case "ctrl+y":
+		m.restoreDrafts(true)
 	case "v":
+		if len(m.drafts) == 0 {
+			m.draftNotice = "No drafts to preview."
+			return
+		}
 		m.openPlan()
 	case "esc":
 		m.draftView = false
+		if m.s.tab == tabChanges {
+			m.s.selected = m.draftIndex
+		}
 	case "up", "k":
 		m.draftIndex = max(0, m.draftIndex-1)
 	case "down", "j":
@@ -141,6 +153,7 @@ func (m *app) draftKey(v tea.KeyPressMsg) {
 		m.editDraft(true)
 	case "x":
 		if len(m.drafts) > 0 {
+			m.rememberDrafts()
 			m.drafts = append(m.drafts[:m.draftIndex], m.drafts[m.draftIndex+1:]...)
 			m.draftIndex = max(0, min(len(m.drafts)-1, m.draftIndex))
 			if len(m.drafts) == 0 {
@@ -150,12 +163,14 @@ func (m *app) draftKey(v tea.KeyPressMsg) {
 		}
 	case "K":
 		if m.draftIndex > 0 {
+			m.rememberDrafts()
 			i := m.draftIndex
 			m.drafts[i], m.drafts[i-1] = m.drafts[i-1], m.drafts[i]
 			m.draftIndex--
 		}
 	case "J":
 		if m.draftIndex+1 < len(m.drafts) {
+			m.rememberDrafts()
 			i := m.draftIndex
 			m.drafts[i], m.drafts[i+1] = m.drafts[i+1], m.drafts[i]
 			m.draftIndex++

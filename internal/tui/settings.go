@@ -47,6 +47,13 @@ func (m *app) settings() []setting {
 	}
 }
 func (m *app) listRows() []string {
+	if m.s.tab == tabChanges {
+		var rows []string
+		for i, d := range m.drafts {
+			rows = append(rows, fmt.Sprintf("%d. %s", i+1, d.summary()))
+		}
+		return rows
+	}
 	if m.s.tab != tabSettings {
 		return m.s.rows()
 	}

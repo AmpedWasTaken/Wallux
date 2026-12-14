@@ -34,9 +34,13 @@ func (m *app) applyRecoveryPoll(v recoveryPolled) {
 		m.recoveryNotice = v.err.Error()
 		return
 	}
+	if m.recoveryStatus.Phase != v.status.Phase {
+		m.s.observe(observation{time.Now(), "recovery", "STATE", v.status.Phase, v.id + " · " + v.status.Message}, true)
+	}
 	m.recoveryStatus = v.status
 	if v.status.Finished() && v.status.Phase == "kept" {
 		m.drafts = nil
+		m.undo, m.redo = nil, nil
 		m.draftIndex = 0
 		m.draftBaseline = ""
 	}
