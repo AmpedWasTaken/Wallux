@@ -26,7 +26,6 @@ jobs:
         with:
           go-version: '1.26.x'
       - run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends debootstrap debian-archive-keyring ubuntu-keyring qemu-system-x86 seabios
+          bash scripts/ci-install.sh --no-install-recommends debootstrap debian-archive-keyring ubuntu-keyring qemu-system-x86 seabios
       - name: Compare native manager reports inside a fresh guest
         run: bash scripts/vm/manager-run.sh ${{ matrix.distro }} ${{ matrix.manager }}

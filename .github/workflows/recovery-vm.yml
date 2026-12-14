@@ -24,7 +24,6 @@ jobs:
           go-version: '1.26.x'
       - name: Install VM build tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends debootstrap debian-archive-keyring qemu-system-x86 seabios
+          bash scripts/ci-install.sh --no-install-recommends debootstrap debian-archive-keyring qemu-system-x86 seabios
       - name: Verify storage faults, service recovery and hard power loss in an offline guest
         run: bash scripts/vm/run.sh
