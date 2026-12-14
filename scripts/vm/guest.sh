@@ -45,7 +45,14 @@ wait_for_phase(){
     while [ "$SECONDS" -lt "$deadline" ]; do
         current=$(phase)
         if [ "$current" = "$1" ]; then return 0; fi
-        case "$current" in failed|kept|rollback-failed) break;; esac
+        case "$current" in
+            failed|kept) break;;
+            rollback-failed)
+                # The last failure stays visible until systemd retries after
+                # we restore nft. Only this test expects that transition.
+                if [ "$scenario" != missing-backend ] || [ "$1" != rolled-back ]; then break; fi
+                ;;
+        esac
         sleep 1
     done
     cat /run/phase
