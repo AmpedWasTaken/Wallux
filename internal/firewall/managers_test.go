@@ -51,3 +51,14 @@ func TestManagerEvidence(t *testing.T) {
 		}
 	}
 }
+
+func TestManagerCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got := managers(ctx, func(name string) string { return name }, func(ctx context.Context, name string, args ...string) ([]byte, error) { return nil, ctx.Err() })
+	for _, r := range got {
+		if r.State != "unknown" || len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "context canceled") {
+			t.Fatal(r)
+		}
+	}
+}
