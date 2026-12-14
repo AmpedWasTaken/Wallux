@@ -10,7 +10,7 @@ root="$work/guest"
 export CGO_ENABLED=0
 go build -trimpath -o "$work/drill" ./internal/changes/testdata/drill
 for n in 1 2; do VERSION=0~drill$n sh scripts/package-linux.sh "$work/packages"; done
-sudo debootstrap --foreign --variant=minbase --include=ca-certificates,systemd-sysv,udev,iproute2,iptables,nftables,openssh-client,openssh-server,linux-image-amd64,initramfs-tools,diffutils bookworm "$root" https://deb.debian.org/debian > "$work/bootstrap.log" || {
+sudo debootstrap --foreign --variant=minbase --include=ca-certificates,systemd-sysv,udev,iproute2,iptables,nftables,openssh-client,openssh-server,linux-image-amd64,initramfs-tools,diffutils,dmsetup,e2fsprogs bookworm "$root" https://deb.debian.org/debian > "$work/bootstrap.log" || {
     tail -30 "$work/bootstrap.log"
     sudo tail -30 "$root/debootstrap/debootstrap.log" || true
     exit 1
@@ -45,9 +45,12 @@ sudo cp "$root"/boot/initrd.img-* "$work/initrd"
 sudo chmod 644 "$work/linux" "$work/initrd"
 truncate -s 4G "$work/guest.img"
 sudo mkfs.ext4 -q -F -d "$root" "$work/guest.img"
+truncate -s 64M "$work/fault.img"
+mkfs.ext4 -q -F -E lazy_itable_init=0,lazy_journal_init=0 "$work/fault.img"
 guest=(qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 1536 -no-reboot \
     -display none -serial stdio -monitor none -nic none -smbios type=1,product=WalluxDrill \
     -drive "file=$work/guest.img,format=raw,if=virtio" -kernel "$work/linux" -initrd "$work/initrd" \
+    -drive "file=$work/fault.img,format=raw,if=none,id=fault" -device virtio-blk-pci,drive=fault,serial=WalluxFault,addr=0xa \
     )
 boot='root=/dev/vda rw console=ttyS0 panic=1 quiet wallux.drill=1'
 timeout 480 python3 scripts/vm/cut.py "${guest[@]}" -append "$boot"

@@ -86,7 +86,35 @@ cp /run/baseline /opt/drill/baseline
 nft list table inet wallux > /etc/nftables.conf
 systemctl enable nftables
 sync
-for scenario in restart missing-backend disconnect powercut; do
+# Only the disposable secondary disk can receive an injected I/O failure.
+evidence=/var/lib/wallux-recovery
+install -d -m 700 "$evidence"
+fault_disk=/dev/disk/by-id/virtio-WalluxFault
+test "$(readlink -f "$fault_disk")" = /dev/vdb
+test "$(blockdev --getsz "$fault_disk")" = 131072
+for scenario in readonly full ioerror restart missing-backend disconnect powercut; do
+    case "$scenario" in
+        readonly)
+            mount -t tmpfs -o ro,mode=0700 tmpfs "$evidence"
+            expected='read-only file system'
+            ;;
+        full)
+            mount -t tmpfs -o size=1M,mode=0700 tmpfs "$evidence"
+            dd if=/dev/zero of="$evidence/fill" bs=1M count=1 status=none
+            expected='no space left on device'
+            ;;
+        ioerror)
+            dmsetup create walluxfault --table "0 131072 linear $fault_disk 0"
+            mount -o noatime /dev/mapper/walluxfault "$evidence"
+            chmod 700 "$evidence"
+            wallux snapshot create "$evidence/previous"
+            sync
+            dmsetup suspend walluxfault
+            dmsetup load walluxfault --table '0 131072 error'
+            dmsetup resume walluxfault
+            expected='input/output error|read-only file system'
+            ;;
+    esac
     echo "Starting $scenario"
     : > /run/terminal
     "${client[@]}" -tt root@192.0.2.1 /usr/local/bin/wallux-drill > /run/terminal 2>&1 &
@@ -98,6 +126,32 @@ for scenario in restart missing-backend disconnect powercut; do
         sleep 1
     done
     if ! [[ "$id" =~ ^[0-9a-f]{32}$ ]]; then cat /run/terminal; exit 1; fi
+    case "$scenario" in
+        readonly|full|ioerror)
+            wait_for_phase failed 45
+            cat /run/phase
+            grep -q 'Cannot persist boot evidence' /run/phase
+            grep -Ei "$expected" /run/phase
+            kill -KILL "$client_pid"
+            wait "$client_pid" || true
+            if wallux snapshot create "$evidence/new" 2>/run/snapshot-error; then exit 1; fi
+            grep -Ei "$expected" /run/snapshot-error
+            if [ "$scenario" = ioerror ]; then
+                dmsetup suspend --noflush walluxfault
+                dmsetup load walluxfault --table "0 131072 linear $fault_disk 0"
+                dmsetup resume walluxfault
+                wallux snapshot verify "$evidence/previous" | grep checksum-verified
+            fi
+            test ! -e "$evidence/new"
+            umount "$evidence"
+            if [ "$scenario" = ioerror ]; then dmsetup remove walluxfault; fi
+            nft -j list ruleset > /run/observed
+            cmp /run/baseline /run/observed
+            access
+            echo "WALLUX_STORAGE_OK $scenario"
+            continue
+            ;;
+    esac
     wait_for_phase awaiting 45
     nft -j list ruleset | grep -F "wallux:$id:0" >/dev/null
     if [ "$scenario" = powercut ]; then
