@@ -82,3 +82,48 @@ func TestNFTEditable(t *testing.T) {
 		t.Fatal("dropped counter silently")
 	}
 }
+
+func TestEditRangeAndLocal(t *testing.T) {
+	m := editorFixture(t)
+	m.s.inv.Rules[0].Raw = "-A INPUT -s 192.0.2.1 -d 198.51.100.2 -p tcp -m tcp --dport 8000:8100 -j ACCEPT"
+	m.selectedRuleAction("replace")
+	b := m.builder
+	if b == nil || !b.advanced || b.draft.local != "198.51.100.2/32" || b.draft.peer != "192.0.2.1/32" || b.draft.port != "8000-8100" {
+		t.Fatal(b)
+	}
+	b.draft.port = "7000-7005"
+	b.step = 5
+	m.queueDraft()
+	m.draftView = false
+	m.selectedRuleAction("replace")
+	if m.builder == nil || m.builder.editIndex != 0 || m.builder.draft.port != "7000-7005" {
+		t.Fatal("lost staged edit")
+	}
+	m.builder.step = 5
+	m.queueDraft()
+	if len(m.drafts) != 1 {
+		t.Fatal("duplicate replacement")
+	}
+	r := m.s.inv.Rules[0]
+	r.Raw = "-A INPUT -p udp --dport 53 -j ACCEPT"
+	d, err := editableRule(r, m.s.inv.Chains[0])
+	if err != nil || d.peer != "0.0.0.0/0" {
+		t.Fatal(d, err)
+	}
+}
+
+func TestEditNativeRangeAndLocal(t *testing.T) {
+	c := firewall.Chain{Backend: "nftables", Family: "inet", Table: "test", Name: "egress", Hook: "output", Type: "filter"}
+	r := firewall.Rule{Backend: c.Backend, Family: c.Family, Table: c.Table, Chain: c.Name, Raw: `{"expr":[{"match":{"op":"==","left":{"payload":{"protocol":"ip6","field":"saddr"}},"right":"2001:db8::1"}},{"match":{"op":"==","left":{"payload":{"protocol":"ip6","field":"daddr"}},"right":"2001:db8::2"}},{"match":{"op":"==","left":{"payload":{"protocol":"udp","field":"dport"}},"right":{"range":[53,60]}}},{"drop":null}]}`}
+	d, err := editableRule(r, c)
+	if err != nil || d.port != "53-60" || d.local != "2001:db8::1/128" || d.peer != "2001:db8::2/128" {
+		t.Fatal(d, err)
+	}
+	for _, bad := range []string{strings.Replace(r.Raw, "saddr", "daddr", 1), strings.Replace(r.Raw, "ip6", "ip", 1), strings.Replace(r.Raw, "53,60", "53,60,61", 1)} {
+		r2 := r
+		r2.Raw = bad
+		if _, err := editableRule(r2, c); err == nil {
+			t.Fatal(bad)
+		}
+	}
+}

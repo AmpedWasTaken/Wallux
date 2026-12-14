@@ -2,6 +2,12 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Editor, staged management and persistent History
+
+- [ ] Preserve ranges and local address matches when editing existing rules.
+- [ ] Check ordered native changes in isolation and preserve the independent append-only live gate.
+- [ ] Save private inventories, reopen across sessions and compare from History.
+
 ## Service workflow
 
 - [x] Prepare an editable inbound proposal from the selected listener, with explicit peer review and no automatic write. Cover keyboard, context menu, cancellation and queue preview.

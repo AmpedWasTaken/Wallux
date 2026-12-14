@@ -22,9 +22,9 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 	if direction(c) == "" || r.Context() != changes.ChainTarget(c).String() {
 		return fail()
 	}
-	peerKey, ifaceKey := "-s", "-i"
+	peerKey, localKey, ifaceKey := "-s", "-d", "-i"
 	if direction(c) == "output" {
-		peerKey, ifaceKey = "-d", "-o"
+		peerKey, localKey, ifaceKey = "-d", "-s", "-o"
 	}
 	if r.Backend == "nftables" {
 		var raw map[string]json.RawMessage
@@ -39,7 +39,7 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 			}
 		}
 		var expr []map[string]json.RawMessage
-		if json.Unmarshal(raw["expr"], &expr) != nil || len(expr) < 3 || len(expr) > 4 {
+		if json.Unmarshal(raw["expr"], &expr) != nil || len(expr) < 3 || len(expr) > 5 {
 			return fail()
 		}
 		var addrFamily string
@@ -85,7 +85,17 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 				addressField = "daddr"
 			}
 			switch {
-			case (proto == "ip" || proto == "ip6") && field == addressField && d.peer == "" && d.protocol == "":
+			case (proto == "ip" || proto == "ip6") && (field == "saddr" || field == "daddr") && d.protocol == "":
+				if addrFamily != "" && addrFamily != proto {
+					return fail()
+				}
+				dst := &d.peer
+				if field != addressField {
+					dst = &d.local
+				}
+				if *dst != "" {
+					return fail()
+				}
 				var p map[string]json.RawMessage
 				if json.Unmarshal(match["right"], &p) == nil && len(p) == 1 {
 					var prefix map[string]json.RawMessage
@@ -94,7 +104,7 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 					if json.Unmarshal(p["prefix"], &prefix) != nil || len(prefix) != 2 || json.Unmarshal(prefix["addr"], &addr) != nil || json.Unmarshal(prefix["len"], &bits) != nil {
 						return fail()
 					}
-					d.peer = fmt.Sprintf("%s/%d", addr, bits)
+					*dst = fmt.Sprintf("%s/%d", addr, bits)
 				} else {
 					var addr string
 					if json.Unmarshal(match["right"], &addr) != nil {
@@ -104,15 +114,21 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 					if err != nil {
 						return fail()
 					}
-					d.peer = netip.PrefixFrom(ip, ip.BitLen()).String()
+					*dst = netip.PrefixFrom(ip, ip.BitLen()).String()
 				}
 				addrFamily = proto
 			case (proto == "tcp" || proto == "udp") && field == "dport" && d.peer != "" && d.protocol == "":
 				var port int
-				if json.Unmarshal(match["right"], &port) != nil {
-					return fail()
+				if json.Unmarshal(match["right"], &port) == nil {
+					d.port = strconv.Itoa(port)
+				} else {
+					var value map[string][]int
+					if json.Unmarshal(match["right"], &value) != nil || len(value) != 1 || len(value["range"]) != 2 {
+						return fail()
+					}
+					d.port = fmt.Sprintf("%d-%d", value["range"][0], value["range"][1])
 				}
-				d.protocol, d.port = proto, strconv.Itoa(port)
+				d.protocol = proto
 			default:
 				return fail()
 			}
@@ -148,6 +164,8 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 			switch key {
 			case peerKey:
 				d.peer = value
+			case localKey:
+				d.local = value
 			case ifaceKey:
 				d.iface = value
 			case "-p":
@@ -155,7 +173,10 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 			case "-m":
 				module = value
 			case "--dport":
-				d.port = value
+				if strings.Contains(value, "-") {
+					return fail()
+				}
+				d.port = strings.Replace(value, ":", "-", 1)
 			case "-j":
 				if i != len(f)-2 || (value != "ACCEPT" && value != "DROP") {
 					return fail()
@@ -168,8 +189,17 @@ func editableRule(r firewall.Rule, c firewall.Chain) (ruleDraft, error) {
 		if module != "" && module != d.protocol {
 			return fail()
 		}
-		if ip, err := netip.ParseAddr(d.peer); err == nil {
-			d.peer = netip.PrefixFrom(ip, ip.BitLen()).String()
+		if d.peer == "" {
+			if c.Family == "ipv4" {
+				d.peer = "0.0.0.0/0"
+			} else {
+				d.peer = "::/0"
+			}
+		}
+		for _, field := range []*string{&d.peer, &d.local} {
+			if ip, err := netip.ParseAddr(*field); err == nil {
+				*field = netip.PrefixFrom(ip, ip.BitLen()).String()
+			}
 		}
 	}
 	if strings.ContainsAny(d.iface, "+*@?[]") || d.validate() != nil {
@@ -236,6 +266,22 @@ func (m *app) selectedRuleAction(kind string) {
 			m.draftNotice = err.Error()
 			return
 		}
+		// Reopening an edited rule must preserve the user's staged changes.
+		for j := len(m.drafts) - 1; j >= 0; j-- {
+			previous := m.drafts[j]
+			if !sameChain(previous.target, c) || previous.existing != d.existing {
+				continue
+			}
+			if previous.kind == "delete" {
+				m.draftNotice = "Rule already staged for deletion."
+				return
+			}
+			if previous.kind == "replace" {
+				m.draftIndex = j
+				m.editDraft(kind == "copy")
+				return
+			}
+		}
 		parsed.kind = "replace"
 		parsed.existing = d.existing
 		parsed.raw = r.Raw
@@ -248,7 +294,7 @@ func (m *app) selectedRuleAction(kind string) {
 		b.chains = []firewall.Chain{c}
 		b.target = 0
 		b.draft = parsed
-		b.advanced = parsed.iface != ""
+		b.advanced = parsed.iface != "" || parsed.local != ""
 		b.sourceBaseline = changes.Baseline(s.inv)
 		m.builder = b
 		m.draftNotice = ""
