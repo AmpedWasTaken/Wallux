@@ -33,6 +33,7 @@ Inventory files
 
 Experimental management
   manage                       Restricted nftables append with recovery
+  recovery boot                Compare pending evidence after a reboot
   recovery list                Transaction states
   recovery status ID           Inspect transaction
   recovery keep ID             Confirm after independent access test

@@ -15,12 +15,30 @@ ip link set wallux0 up
 ip -n client address add 192.0.2.2/30 dev client0
 ip -n client link set client0 up
 ip -n client link set lo up
+if grep -qw 'wallux.resume=1' /proc/cmdline; then
+    systemctl is-active --quiet nftables
+    wallux recovery boot | tee /run/report
+    grep -q '"PreviousBoot": true' /run/report
+    grep -q '"Comparison": "matches"' /run/report
+    nft -j list ruleset > /run/observed
+    cmp /opt/drill/baseline /run/observed
+    wallux diagnostics | grep -q 'unresolved transaction'
+    # A different policy must be reported and left untouched.
+    nft add chain inet wallux extra
+    nft -j list ruleset > /run/changed
+    wallux recovery boot | tee /run/check
+    grep -q '"Comparison": "different"' /run/check
+    nft -j list ruleset > /run/after
+    cmp /run/changed /run/after
+    echo WALLUX_BOOT_CHECK_OK
+else
 for pkg in /opt/drill/*.deb; do
     dpkg -i "$pkg"
     test "$(stat -c '%u:%g:%a' /usr/bin/wallux)" = 0:0:755
     test "$(wallux version)" = "wallux $(dpkg-deb -f "$pkg" Version)"
 done
 echo WALLUX_GUEST_PACKAGES_OK
+fi
 ssh-keygen -A
 install -d -m 700 /root/.ssh
 ssh-keygen -q -t ed25519 -N '' -f /run/drill-key
@@ -33,6 +51,12 @@ access() {
     "${client[@]}" root@192.0.2.1 'wallux version'
 }
 access
+if grep -qw 'wallux.resume=1' /proc/cmdline; then
+    dpkg --remove wallux
+    test ! -e /usr/bin/wallux
+    echo WALLUX_DRILL_PASSED
+    exit 0
+fi
 nft add table inet wallux
 nft 'add chain inet wallux input { type filter hook input priority 10; policy accept; }'
 nft -j list ruleset > /run/baseline
@@ -58,7 +82,11 @@ wait_for_phase(){
     cat /run/phase
     return 1
 }
-for scenario in restart missing-backend disconnect; do
+cp /run/baseline /opt/drill/baseline
+nft list table inet wallux > /etc/nftables.conf
+systemctl enable nftables
+sync
+for scenario in restart missing-backend disconnect powercut; do
     echo "Starting $scenario"
     : > /run/terminal
     "${client[@]}" -tt root@192.0.2.1 /usr/local/bin/wallux-drill > /run/terminal 2>&1 &
@@ -72,6 +100,12 @@ for scenario in restart missing-backend disconnect; do
     if ! [[ "$id" =~ ^[0-9a-f]{32}$ ]]; then cat /run/terminal; exit 1; fi
     wait_for_phase awaiting 45
     nft -j list ruleset | grep -F "wallux:$id:0" >/dev/null
+    if [ "$scenario" = powercut ]; then
+        test -s /var/lib/wallux-recovery/pending.json
+        echo WALLUX_CUT_POWER_NOW
+        sleep 120
+        exit 1
+    fi
     kill -KILL "$client_pid"
     wait "$client_pid" || true
     access
@@ -98,6 +132,4 @@ for scenario in restart missing-backend disconnect; do
     access
     echo "WALLUX_RECOVERY_OK $scenario"
 done
-dpkg --remove wallux
-test ! -e /usr/bin/wallux
-echo WALLUX_DRILL_PASSED
+exit 1

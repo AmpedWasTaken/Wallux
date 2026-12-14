@@ -28,7 +28,7 @@ sudo chroot "$root" systemctl mask ssh.service ssh.socket
 sudo tee "$root/etc/systemd/system/wallux-drill.service" >/dev/null <<'UNIT'
 [Unit]
 Description=Wallux disposable recovery drill
-After=local-fs.target systemd-user-sessions.service
+After=local-fs.target systemd-user-sessions.service nftables.service
 ConditionKernelCommandLine=wallux.drill=1
 [Service]
 Type=oneshot
@@ -45,8 +45,12 @@ sudo cp "$root"/boot/initrd.img-* "$work/initrd"
 sudo chmod 644 "$work/linux" "$work/initrd"
 truncate -s 4G "$work/guest.img"
 sudo mkfs.ext4 -q -F -d "$root" "$work/guest.img"
-timeout 480 qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 1536 -no-reboot \
+guest=(qemu-system-x86_64 -accel tcg -cpu max -smp 2 -m 1536 -no-reboot \
     -display none -serial stdio -monitor none -nic none -smbios type=1,product=WalluxDrill \
     -drive "file=$work/guest.img,format=raw,if=virtio" -kernel "$work/linux" -initrd "$work/initrd" \
-    -append 'root=/dev/vda rw console=ttyS0 panic=1 quiet wallux.drill=1' | tee "$work/console"
+    )
+boot='root=/dev/vda rw console=ttyS0 panic=1 quiet wallux.drill=1'
+timeout 480 python3 scripts/vm/cut.py "${guest[@]}" -append "$boot"
+timeout 200 "${guest[@]}" -append "$boot wallux.resume=1" | tee "$work/console"
+grep -q 'WALLUX_BOOT_CHECK_OK' "$work/console"
 grep -q 'WALLUX_DRILL_PASSED' "$work/console"

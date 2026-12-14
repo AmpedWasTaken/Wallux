@@ -56,6 +56,13 @@ func run(ctx context.Context, args []string) error {
 		}
 		return tui.RunManaged(ctx)
 	case "recovery":
+		if len(args) == 2 && args[1] == "boot" {
+			report, err := changes.InspectBoot(ctx)
+			if err != nil {
+				return err
+			}
+			return printJSON(report)
+		}
 		if len(args) == 2 && args[1] == "list" {
 			v, e := changes.ListRecovery()
 			if e != nil {
@@ -64,7 +71,7 @@ func run(ctx context.Context, args []string) error {
 			return printJSON(v)
 		}
 		if len(args) != 3 {
-			return usage("usage: wallux recovery list|status ID|keep ID|rollback ID")
+			return usage("usage: wallux recovery boot|list|status ID|keep ID|rollback ID")
 		}
 		switch args[1] {
 		case "status":

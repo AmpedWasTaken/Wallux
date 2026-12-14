@@ -195,6 +195,11 @@ func ManagementReady() error {
 	if err := requireHostRoot(); err != nil {
 		return err
 	}
+	if r, err := pendingBoot(); err != nil {
+		return err
+	} else if r != nil {
+		return fmt.Errorf("unresolved transaction %s, inspect wallux recovery boot", r.ID)
+	}
 	if _, err := installedBinary(); err != nil {
 		return err
 	}
@@ -371,10 +376,14 @@ func RunRecoveryWorker(id string) error {
 	if err != nil {
 		return err
 	}
-	return runRecoveryWorker(dir, id, recoveryWindow)
+	return worker(dir, id, recoveryWindow, true)
 }
 
 func runRecoveryWorker(dir, id string, window time.Duration) error {
+	return worker(dir, id, window, false)
+}
+
+func worker(dir, id string, window time.Duration, persistent bool) (result error) {
 	lock, err := os.OpenFile(filepath.Join(dir, "worker.lock"), os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if err != nil {
 		return err
@@ -399,6 +408,13 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 	}
 	if s.ID != id {
 		return fmt.Errorf("status ID mismatch")
+	}
+	if persistent && !s.Finished() {
+		defer func() {
+			if result == nil && s.Finished() {
+				result = finishBoot(id)
+			}
+		}()
 	}
 	save := func(phase, message string) error {
 		s.Phase, s.Message = phase, message
@@ -448,6 +464,11 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 	}
 	if time.Since(req.Created) > 60*time.Second {
 		return save("failed", "Preflight exceeded request lifetime")
+	}
+	if persistent {
+		if err = recordBoot(id, req.Plan.Baseline); err != nil {
+			return save("failed", "Cannot persist boot evidence: "+err.Error())
+		}
 	}
 	s.Deadline = time.Now().Add(window)
 	if err = save("armed", "Independent recovery armed before applying"); err != nil {
