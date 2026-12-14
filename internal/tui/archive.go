@@ -129,7 +129,7 @@ func (m *app) archiveList(save bool) tea.Cmd {
 
 func comparisonLines(a, b snapshot.Snapshot) []string {
 	c := snapshot.Compare(a, b)
-	lines := []string{"Configuration comparison", a.Label+" → "+b.Label, fmt.Sprintf("Comparable coverage: %t", c.CoverageComparable), "", "Rule changes"}
+	lines := []string{"Configuration comparison", a.Label + " → " + b.Label, fmt.Sprintf("Comparable coverage: %t", c.CoverageComparable), "", "Rule changes"}
 	for _, r := range c.RuleChanges {
 		lines = append(lines, fmt.Sprintf("%s ×%d · %s · %s", r.Type, r.Count, r.Context, r.Identity))
 	}
