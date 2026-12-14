@@ -110,7 +110,16 @@ func (m *app) tableColumns(g layout) []column {
 		width = max(1, width-4)
 	}
 	if m.s.tab == 2 {
-		return []column{{"Proto", 6, false}, {"Port", 6, true}, {"Local address", max(5, width-18), false}}
+		cols := []column{{"Proto", 6, false}, {"Port", 6, true}, {"Local address", width - 18, false}}
+		if width >= 53 {
+			cols[2].width -= 18
+			cols = append(cols, column{"Process", 15, false})
+		}
+		if width >= 70 {
+			cols[2].width -= 13
+			cols = append(cols, column{"Binding", 10, false})
+		}
+		return cols
 	}
 	cols := []column{{"#", 3, true}, {"Action", 7, false}, {"Chain", min(10, max(6, width/6)), false}}
 	if width >= 58 && !m.compactColumns {
@@ -188,7 +197,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 			}
 		} else {
 			v := sockets[i]
-			values = []string{v.Protocol, fmt.Sprint(v.Port), v.Address}
+			values = []string{v.Protocol, fmt.Sprint(v.Port), v.Address, processText(v.Process, v.PID), v.Binding()}
 		}
 		prefix, tone := "  ", ""
 		if i == s.selected {

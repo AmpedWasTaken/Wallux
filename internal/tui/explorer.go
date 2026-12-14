@@ -36,16 +36,7 @@ func (s *state) rowCount() int {
 	case s.tab == tabConnections:
 		return len(s.connections())
 	case s.tab == 2:
-		if s.filter == "" {
-			return len(s.host.Sockets)
-		}
-		n := 0
-		for _, v := range s.host.Sockets {
-			if s.matchesSocket(v) {
-				n++
-			}
-		}
-		return n
+		return len(s.visibleSockets())
 	default:
 		return len(s.rows())
 	}

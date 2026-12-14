@@ -11,6 +11,9 @@ import (
 )
 
 type state struct {
+	serviceView             *serviceView
+	baseline                string
+	previousRules           []firewall.Rule
 	byLevel                 bool
 	events, changes         []observation
 	eventsOff               bool
@@ -131,9 +134,7 @@ func (s *state) rows() []string {
 	case 2:
 		for _, v := range s.visibleSockets() {
 			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
-			if match(line, s.filter) {
-				rows = append(rows, line)
-			}
+			rows = append(rows, line+"  "+v.Binding()+"  "+processText(v.Process, v.PID))
 		}
 	case 3:
 		rows = append(rows, "  Live rates per interface (not a sum)", "  Recent samples: RX/TX share a scale; · = missing", "")
@@ -184,6 +185,7 @@ func (s *state) detailLines() []string {
 				e := firewall.Explain(r)
 				lines := []string{"Rule details", r.Context(), "Action: " + e.Action, e.Meaning(), ""}
 				lines = append(lines, e.Details...)
+				lines = append(lines, s.counterLines(r)...)
 				return append(lines, "", "Owner: "+e.Owner, e.OwnerEvidence, fmt.Sprintf("Position: %d", r.Position), "Identity: "+r.Identity, "Raw rule: "+r.Raw, "Identity compares content, not semantic equivalence.")
 			}
 		}
@@ -191,10 +193,7 @@ func (s *state) detailLines() []string {
 	if s.tab == 2 {
 		j := 0
 		for _, v := range s.visibleSockets() {
-			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
-			if !match(line, s.filter) {
-				continue
-			}
+
 			if j == s.selected {
 				return []string{"Local socket", "Protocol: " + v.Protocol, fmt.Sprintf("Port: %d", v.Port), "Address: " + v.Address, "Binding: " + v.Binding(), "Process: " + processText(v.Process, v.PID), s.socketTime(), "f · Related rule syntax", "", "Listening/bound locally does not prove external reachability."}
 			}

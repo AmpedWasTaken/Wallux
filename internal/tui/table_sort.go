@@ -64,10 +64,22 @@ func compareUint(a, b uint64) int {
 }
 
 func (s *state) matchesSocket(v host.Socket) bool {
-	return s.filter == "" || match(fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address), s.filter)
+	return s.filter == "" || match(fmt.Sprintf("%-6s %-6d %s %s %s %s", v.Protocol, v.Port, v.Address, v.Binding(), v.Process, v.PID), s.filter)
+}
+
+type serviceView struct {
+	sort   sortChoice
+	filter string
+	rows   []host.Socket
 }
 
 func (s *state) visibleSockets() []host.Socket {
+	if s.filter == "" && s.socketSort.Key == "" {
+		return s.host.Sockets
+	}
+	if v := s.serviceView; v != nil && v.sort == s.socketSort && v.filter == s.filter {
+		return v.rows
+	}
 	out := make([]host.Socket, 0, len(s.host.Sockets))
 	for _, v := range s.host.Sockets {
 		if s.matchesSocket(v) {
@@ -84,6 +96,10 @@ func (s *state) visibleSockets() []host.Socket {
 				cmp = strings.Compare(a.Protocol, b.Protocol)
 			case "Port":
 				cmp = compareUint(a.Port, b.Port)
+			case "Process":
+				cmp = strings.Compare(a.Process, b.Process)
+			case "Binding":
+				cmp = strings.Compare(a.Binding(), b.Binding())
 			case "Local address":
 				cmp = strings.Compare(a.Address, b.Address)
 			}
@@ -93,6 +109,7 @@ func (s *state) visibleSockets() []host.Socket {
 			return cmp < 0
 		})
 	}
+	s.serviceView = &serviceView{s.socketSort, s.filter, out}
 	return out
 }
 func (m *app) currentSort() *sortChoice {

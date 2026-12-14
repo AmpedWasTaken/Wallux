@@ -16,7 +16,8 @@ import (
 
 type collected struct {
 	result
-	audit []firewall.Finding
+	audit    []firewall.Finding
+	baseline string
 }
 type tick time.Time
 
@@ -95,7 +96,10 @@ func run(ctx context.Context, demo, managed bool) error {
 
 func (m *app) collectCmd() tea.Cmd {
 	ctx, demo := m.ctx, m.s.demo
-	return func() tea.Msg { v := collect(ctx, demo); return collected{v, firewall.Doctor(v.inv)} }
+	return func() tea.Msg {
+		v := collect(ctx, demo)
+		return collected{v, firewall.Doctor(v.inv), changes.Baseline(v.inv)}
+	}
 }
 
 func nextTick() tea.Cmd {
@@ -132,10 +136,22 @@ func (m *app) move(n int) {
 }
 
 func (m *app) applyCollection(v result) {
+	m.installCollection(collected{v, firewall.Doctor(v.inv), changes.Baseline(v.inv)})
+}
+func (m *app) installCollection(v collected) {
 	s := &m.s
 	m.sampleGeneration++
 	ref, ok := m.cursorRef()
-	same := changes.Baseline(s.inv) == changes.Baseline(v.inv)
+	old := s.baseline
+	if old == "" {
+		old = changes.Baseline(s.inv)
+	}
+	same := old == v.baseline
+	s.baseline = v.baseline
+	s.previousRules = nil
+	if same && len(s.inv.Warnings) == 0 && len(s.inv.Sources) > 0 {
+		s.previousRules = s.inv.Rules
+	}
 	initial := s.loading && len(s.inv.Sources) == 0
 	m.clearPointer()
 	if !same {
@@ -147,7 +163,8 @@ func (m *app) applyCollection(v result) {
 	s.connView = nil
 	s.view = nil
 	m.access = nil
-	s.audit = nil
+	s.audit = v.audit
+	s.serviceView = nil
 	if s.chain != "" {
 		found := false
 		for _, c := range chainContexts(s.inv) {
@@ -246,8 +263,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.paneFocus = m.activePane()
 		m.clampInspector()
 	case collected:
-		m.applyCollection(v.result)
-		m.s.audit = v.audit
+		m.installCollection(v)
 	case checkedPlan:
 		if m.changePlan == v.plan && m.planRevision == v.revision {
 			m.planChecking = false

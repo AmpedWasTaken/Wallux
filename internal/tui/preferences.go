@@ -77,7 +77,7 @@ func (p preferences) validate() error {
 		return fmt.Errorf("invalid startup or refresh settings")
 	}
 	if p.Version != 1 || p.Graph < 0 || p.Graph > 2 || palettes[themeIndex(p.Theme)].name != p.Theme ||
-		!validSort(p.RuleSort, "#", "Action", "Chain", "Family", "Packets") || !validSort(p.SocketSort, "Proto", "Port", "Local address") {
+		!validSort(p.RuleSort, "#", "Action", "Chain", "Family", "Packets") || !validSort(p.SocketSort, "Proto", "Port", "Local address", "Process", "Binding") {
 		return fmt.Errorf("invalid preferences")
 	}
 	return nil

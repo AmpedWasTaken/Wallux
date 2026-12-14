@@ -163,7 +163,7 @@ func ValidateSpec(c firewall.Chain, s Spec) error {
 }
 
 // Baseline describes the observed inventory only. It is not a complete ruleset
-// digest: uncollected objects, hook priorities and other namespaces may differ.
+// digest. Uncollected objects and other namespaces may differ.
 func Baseline(i firewall.Inventory) string {
 	type record struct {
 		Target   Target
@@ -176,7 +176,7 @@ func Baseline(i firewall.Inventory) string {
 	}
 	sort.Slice(rules, func(a, b int) bool {
 		x, y := rules[a], rules[b]
-		if x.Target.String() != y.Target.String() {
+		if x.Target != y.Target {
 			return x.Target.String() < y.Target.String()
 		}
 		if x.Position != y.Position {

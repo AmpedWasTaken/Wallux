@@ -578,14 +578,6 @@ func (s *state) ruleSummary() []string {
 	if e.Owner != "Unknown" {
 		lines = append(lines, e.OwnerEvidence)
 	}
-	if r.Packets != nil || r.Bytes != nil {
-		lines = append(lines, "", "COUNTERS")
-	}
-	if r.Packets != nil {
-		lines = append(lines, fmt.Sprintf("Packets  %d", *r.Packets))
-	}
-	if r.Bytes != nil {
-		lines = append(lines, fmt.Sprintf("Bytes    %d", *r.Bytes))
-	}
+	lines = append(lines, s.counterLines(r)...)
 	return append(lines, "", "Enter · full rule")
 }

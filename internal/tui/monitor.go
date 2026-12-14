@@ -168,6 +168,7 @@ func (m *app) applySockets(v socketResult) {
 	s.host.Connections, s.host.Sockets, s.host.Namespace, s.host.SocketWarnings = v.host.Connections, v.host.Sockets, v.host.Namespace, v.host.SocketWarnings
 	s.socketAt = v.at
 	s.connView = nil
+	s.serviceView = nil
 	if s.tab == tabConnections {
 		s.selected = max(0, min(s.selected, len(s.connections())-1))
 		for i, r := range s.connections() {
