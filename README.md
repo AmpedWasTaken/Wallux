@@ -24,7 +24,7 @@ A terminal workbench built with Go, Bubble Tea and Lip Gloss.
 Requires Linux, Go 1.26+ and the local firewall utilities for live inspection.
 
 ```bash
-git clone --branch feat/workbench-readiness https://github.com/AmpedWasTaken/Wallux.git
+git clone --branch release/wallux-hardening https://github.com/AmpedWasTaken/Wallux.git
 cd Wallux
 go build -trimpath -o wallux ./cmd/wallux
 ./wallux diagnostics
@@ -131,6 +131,8 @@ Press 0 to choose the startup view, mouse support, graph preferences, compact co
 
 ## Experimental Safe Apply
 
+[View a simulated recovery failure](docs/screenshots/recovery.png) · [Check release evidence](docs/RELEASE-GATES.md)
+
 The default remains read-only. An opt-in root/systemd management mode supports a restricted native nftables append transaction with independent timeout recovery, conservative socket-port protection and explicit keep/rollback. Read [Safe Apply scope and limitations](docs/SAFE-APPLY.md) before use. Existing rule edits and other backends remain staged only.
 
 ### Keyboard pane focus
@@ -170,7 +172,7 @@ wallux diff before.json after.json
 
 ## Roadmap
 
-The [readiness ledger](docs/ROADMAP.md) links implementation commits, tests and open work. Major release gates include independent recovery drills, manager-specific compatibility, physical terminal verification and package acceptance. This branch publishes no stable releases.
+The [readiness ledger](docs/ROADMAP.md) links implementation commits, tests and open work. Major release gates include broader recovery and power-loss tests, manager-specific compatibility, physical terminal verification and package acceptance. This branch publishes no stable releases.
 
 [Architecture](docs/ARCHITECTURE.md) · [Backend matrix](docs/BACKENDS.md) · [Design](docs/TUI-DESIGN.md) · [Local observations](docs/THREAT-DETECTION.md) · [Limitations](docs/LIMITATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Release gates](docs/RELEASE-GATES.md)
 

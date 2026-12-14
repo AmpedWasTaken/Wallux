@@ -5,7 +5,7 @@ Use Linux with a UTF-8 terminal. The demo needs no elevated permissions. A sourc
 ## From this review branch
 
 ```sh
-git clone --branch feat/workbench-readiness https://github.com/AmpedWasTaken/Wallux.git
+git clone --branch release/wallux-hardening https://github.com/AmpedWasTaken/Wallux.git
 cd Wallux
 go mod verify
 go build -trimpath -o wallux ./cmd/wallux

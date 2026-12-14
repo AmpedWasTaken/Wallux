@@ -45,3 +45,7 @@ sh scripts/capture-readme.sh
 The tmux smoke test navigates the demo on a private socket and resizes its window. The Python checks need pyte, Pillow, pexpect and DejaVu Sans Mono. Inspect the generated demo PNGs before deliberately recording revised ANSI frame hashes with `WALLUX_UPDATE_GOLDEN=1 go test -count=1 ./internal/tui -run '^TestGoldenWorkbench$'`. The hash suite covers every combination of theme and workspace. Its fixtures are independent of terminal transport.
 
 Integration tests that write nftables rules belong exclusively in an isolated disposable environment. The separate GitHub workflow creates a fresh network namespace before loading fixtures. Never set the integration flag on an ordinary host.
+
+## Offline recovery test boundary
+
+The VM workflow builds two Debian package versions and a separate test driver under internal/changes/testdata. The driver uses the recovery API. The installed binary handles the worker. A QEMU guest without an external NIC connects a private SSH client namespace to the test input chain. The test compares the final nft JSON with the initial inventory and authenticates a fresh session. The driver is excluded from distributed binaries. The guest uses a permissive baseline, so successful reconnection only establishes access in this fixture.

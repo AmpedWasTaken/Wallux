@@ -9,10 +9,10 @@ The inspection build is not a production firewall manager yet.
 | Drift check | Observed rule order, chain metadata, retained raw objects, sources and warnings |
 | Kernel/backend transaction validation | Native nftables append-only check mode; other operations/backends open |
 | Existing rule management UI | Staged edit/copy for a conservative subset, delete and move previews; live application open |
-| Independent management-access recovery | Experimental systemd worker and conservative socket guard; real SSH disconnect tests open |
+| Independent management-access recovery | Experimental systemd worker and conservative socket guard; SSH session loss tested inside an offline Debian guest |
 | Rollback and full-fidelity capture | Tagged append inverse only; complete restoration open |
 | Persistence through owning manager | Open |
-| Isolated Linux integration tests | Native nftables check, live tagged append and inverse recovery fixture; service lifecycle tests open |
+| Isolated Linux integration tests | Native nftables check, live tagged append and inverse recovery fixture; systemd restart tested in Debian |
 
 Do not treat snapshots as restorable firewall configurations. Do not overwrite
 manager-owned chains or apply a plan based on partial inventory. Before expanding
@@ -26,9 +26,9 @@ claiming success.
 | Area | Preview evidence | Outstanding acceptance |
 | --- | --- | --- |
 | Correctness | Unit, race, fuzz and parser coverage. Review invalidation and failed-refresh tests. | Distribution-specific mixed backend and unsupported object fixtures. |
-| Terminal | 60 ANSI golden frames, six size targets, 25 synthetic screenshots, four local PTY profiles and a private tmux navigation and resize test in CI. | Live SSH, nested terminal multiplexing, Kitty, Windows Terminal and WSL checks with actual fonts and clipboard behavior. |
+| Terminal | 60 ANSI golden frames, six size targets, 26 synthetic screenshots, four local PTY profiles and a private tmux navigation and resize test in CI. | Live SSH, nested terminal multiplexing, Kitty, Windows Terminal and WSL checks with actual fonts and clipboard behavior. |
 | Performance | A 10,000-rule benchmark and 86,400 simulated sample slots. | Long-running wall-clock CPU and memory measurements under realistic churn. |
-| Recovery | Isolated nftables fixture checks, tagged append, timeout, rollback and abrupt process restart tests. | VM-level interruption, systemd failure, missing utilities, manager conflicts and independent access verification. |
-| Distribution | AMD64 and ARM64 binaries, Debian previews, checksum checks, duplicate build comparison and extracted-package startup on AMD64 and emulated ARM64. | Native ARM64 execution and full distribution install, upgrade and removal with real ownership. Signing and owner-approved licensing. |
+| Recovery | Isolated nftables fixture checks, tagged append, timeout, rollback and abrupt process restart tests. | Host reboot, systemd outage, manager conflicts and external access over real deployment routes. |
+| Distribution | AMD64 and ARM64 binaries, Debian previews, checksum checks, duplicate build comparison and extracted-package startup on AMD64 and emulated ARM64. | Native ARM64 execution and broader distribution coverage. Debian AMD64 install, upgrade, ownership and removal run in the VM. Signing and owner-approved licensing. |
 
 CI creates review artifacts only. No job publishes a stable release. See the [milestone evidence](ROADMAP.md) and [operational limitations](LIMITATIONS.md).
