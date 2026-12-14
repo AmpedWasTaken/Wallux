@@ -53,3 +53,16 @@ func TestPlanRejectsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestBaselinePriorityAndRawCounters(t *testing.T) {
+	i := firewall.Inventory{Chains: []firewall.Chain{{Name: "in", Priority: "0", Raw: "[1:12]"}}}
+	base := Baseline(i)
+	i.Chains[0].Raw = "[2:24]"
+	if Baseline(i) != base {
+		t.Fatal("volatile raw counters")
+	}
+	i.Chains[0].Priority = "-10"
+	if Baseline(i) == base {
+		t.Fatal("priority change missed")
+	}
+}

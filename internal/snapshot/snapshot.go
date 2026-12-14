@@ -8,8 +8,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
+	"strings"
+	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
@@ -17,6 +22,7 @@ import (
 const maxSnapshotSize = 64 << 20
 
 type Snapshot struct {
+	Label     string `json:",omitempty"`
 	Version   int
 	Created   time.Time
 	Inventory firewall.Inventory
@@ -48,7 +54,16 @@ func (s Snapshot) Integrity() string {
 }
 
 func Save(path string, i firewall.Inventory) error {
-	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i}
+	return SaveLabeled(path, i, "")
+}
+func validLabel(v string) bool {
+	return utf8.ValidString(v) && utf8.RuneCountInString(v) <= 80 && strings.IndexFunc(v, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) < 0
+}
+func SaveLabeled(path string, i firewall.Inventory, label string) error {
+	if !validLabel(label) {
+		return fmt.Errorf("invalid label (up to 80 printable characters)")
+	}
+	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i, Label: label}
 	h, err := s.digest()
 	if err != nil {
 		return err
@@ -61,10 +76,17 @@ func Save(path string, i firewall.Inventory) error {
 	if len(data)+1 > maxSnapshotSize {
 		return fmt.Errorf("snapshot exceeds size limit")
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	dir, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
+	defer dir.Close()
+	f, err := os.CreateTemp(filepath.Dir(path), ".wallux-snapshot-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
 	_, err = f.Write(append(data, '\n'))
 	if err == nil {
 		err = f.Sync()
@@ -74,14 +96,24 @@ func Save(path string, i firewall.Inventory) error {
 		err = closeErr
 	}
 	if err != nil {
-		_ = os.Remove(path)
+		return err
 	}
-	return err
+	// Publish only a complete file. A competing writer cannot be overwritten.
+	if err = os.Link(tmp, path); err != nil {
+		return err
+	}
+	if err = os.Remove(tmp); err != nil {
+		return fmt.Errorf("snapshot published, cleanup failed: %w", err)
+	}
+	if err = dir.Sync(); err != nil {
+		return fmt.Errorf("snapshot published, directory sync failed: %w", err)
+	}
+	return nil
 }
 
 func Load(path string) (Snapshot, error) {
 	var s Snapshot
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return s, err
 	}
@@ -110,6 +142,9 @@ func Load(path string) (Snapshot, error) {
 	}
 	if s.Version != 1 && s.Version != 2 {
 		return s, fmt.Errorf("unsupported snapshot version")
+	}
+	if !validLabel(s.Label) {
+		return s, fmt.Errorf("invalid snapshot label")
 	}
 	if s.Integrity() == "invalid" {
 		return s, fmt.Errorf("snapshot checksum mismatch")

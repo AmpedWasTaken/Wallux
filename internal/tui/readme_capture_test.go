@@ -2,10 +2,12 @@ package tui
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +34,11 @@ func TestCaptureReadme(t *testing.T) {
 	}
 	inv.Sources = []string{"SYNTHETIC DEMO"}
 	m.s.inv = inv
+	now := time.Date(2026, 1, 1, 12, 30, 0, 0, time.UTC)
+	m.s.updated, m.s.socketAt = now, now
+	m.s.recordInventory(result{}, false, now.Add(-time.Minute))
+	m.s.recordInventory(result{inv, host.Demo()}, true, now)
+	m.s.observe(observation{now, "sockets", "INFO", "Connection record count changed", "2 → 3 local records. Includes closing connections."}, false)
 	save := func(name string) {
 		t.Helper()
 		view := m.render()
@@ -43,6 +50,10 @@ func TestCaptureReadme(t *testing.T) {
 		}
 	}
 	save("overview")
+	for _, tab := range []int{tabServices, tabConnections, tabEvents, tabDoctor, tabHistory, tabSettings} {
+		m.setTab(tab)
+		save(strings.ToLower(tabs[tab]))
+	}
 	m.setTab(1)
 	m.s.selected = 2
 	m.toggleMark()
@@ -51,6 +62,11 @@ func TestCaptureReadme(t *testing.T) {
 	m.pointer.rowHover = true
 	m.pointer.hoverRow = 4
 	save("rules")
+	m.s.selected = 2
+	m.pointer = pointerState{hoverButton: "e", pressedButton: "e"}
+	save("pressed")
+	m.s.selected = 3
+	m.clearPointer()
 	m.key(tea.KeyPressMsg{Text: "?"})
 	save("shortcuts")
 	m.key(tea.KeyPressMsg{Code: tea.KeyEsc})
@@ -61,6 +77,10 @@ func TestCaptureReadme(t *testing.T) {
 	m.paneHint = false
 	m.theme = themeIndex("light")
 	save("light")
+	for _, theme := range []string{"mono", "dracula", "catppuccin", "transparent"} {
+		m.theme = themeIndex(theme)
+		save(theme)
+	}
 	m.theme = themeIndex("minimal")
 	m.setTab(3)
 	m.focusMode = true
@@ -80,7 +100,7 @@ func TestCaptureReadme(t *testing.T) {
 			rx += 900000
 		}
 		m.s.rates = []host.Rate{{Name: "demo0", RxBPS: rx, TxBPS: tx, RxPPS: rx / 12000, TxPPS: tx / 12000, Valid: true}}
-		m.s.history.record(m.s.rates)
+		m.s.history.recordAt(m.s.rates, now.Unix()-60+int64(i))
 		for j := range m.s.host.Interfaces {
 			if m.s.host.Interfaces[j].Name == "demo0" {
 				m.s.host.Interfaces[j].RxBytes += uint64(rx / 8)
@@ -89,6 +109,14 @@ func TestCaptureReadme(t *testing.T) {
 		}
 	}
 	save("traffic")
+	m.s.sampled = now
+	m.s.host.Interfaces = append(m.s.host.Interfaces, host.Interface{Name: "demo1", RxBytes: 350120, TxBytes: 198454, RxPackets: 1198, TxPackets: 492, RxDrops: 2})
+	m.s.rates = append(m.s.rates, host.Rate{Name: "demo1", RxBPS: 84500, TxBPS: 32210, RxPPS: 88, TxPPS: 42, Valid: true})
+	m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	save("interfaces")
+	m.key(tea.KeyPressMsg{Code: tea.KeyEsc})
+	m.s.host.Interfaces = m.s.host.Interfaces[:1]
+	m.s.rates = m.s.rates[:1]
 	m.focusMode = false
 	m.setTab(1)
 	m.builder = newBuilder(m.s.inv, "")
@@ -103,4 +131,40 @@ func TestCaptureReadme(t *testing.T) {
 	m.builder = nil
 	m.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModCtrl})
 	save("palette")
+	m.commands = &commandPalette{contextual: true}
+	save("context")
+	m.commands = nil
+	m.s.selected = 3
+	m.selectedRuleAction("delete")
+	if m.dialog == nil {
+		t.Fatal("missing confirmation")
+	}
+	save("confirm")
+	m.finishDialog(false)
+	m.builder = newBuilder(m.s.inv, "")
+	m.builder.draft.port = "443"
+	m.builder.draft.peer = "192.0.2.0/24"
+	m.builder.step = 5
+	m.queueDraft()
+	if len(m.drafts) == 0 {
+		t.Fatal(m.draftNotice)
+	}
+	m.draftView = false
+	m.setTab(tabChanges)
+	save("changes")
+	m.draftView = true
+	m.openPlan()
+	if m.changePlan == nil {
+		t.Fatal("no preview")
+	}
+	save("preview")
+	// Render an in-memory worker failure with a synthetic status label.
+	// No command is executed and the normal demo cannot enter manage mode.
+	m = managedPreview(t)
+	m.s.demo = true
+	m.noColor = false
+	m.setTab(tabChanges)
+	m.recoveryID = "00000000000000000000000000000000"
+	m.recoveryStatus = changes.RecoveryStatus{ID: m.recoveryID, Phase: "rollback-failed", Message: "nft unavailable"}
+	save("recovery")
 }

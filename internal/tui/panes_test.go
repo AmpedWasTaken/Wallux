@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -58,7 +59,7 @@ func TestAsyncRecoveryMessages(t *testing.T) {
 	if m.recoveryStatus.Phase != "" || m.recoveryPollPending {
 		t.Fatal("stale poll accepted")
 	}
-	m.applyRecoveryPoll(recoveryPolled{id: "current", status: changes.RecoveryStatus{Phase: "awaiting"}})
+	m.applyRecoveryPoll(recoveryPolled{id: "current", status: changes.RecoveryStatus{Phase: "awaiting", Deadline: time.Now().Add(time.Minute)}})
 	if m.recoveryStatus.Phase != "awaiting" {
 		t.Fatal("current poll missing")
 	}

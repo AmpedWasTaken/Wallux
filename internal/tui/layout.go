@@ -90,7 +90,7 @@ func scrollStart(selected, total, visible int) int {
 
 func (m *app) layout() layout {
 	g := geometry(m.width, m.height)
-	if m.dialog != nil || m.commands != nil || m.help {
+	if m.dialog != nil || m.commands != nil || m.help || (m.s.detail && m.builder == nil && !m.draftView && m.changePlan == nil) {
 		g.main += g.sidebar + g.inspector
 		g.sidebar, g.inspector = 0, 0
 		return g
@@ -156,7 +156,11 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 
 func (m *app) nav() []cell {
 	out := make([]cell, 0, len(tabs)+5)
+	start := m.navStart()
 	for i, t := range tabs {
+		if i < start {
+			continue
+		}
 		prefix, tone := "  ", "muted"
 		if i == m.s.tab {
 			prefix, tone = "▸ ", "activeTab"
@@ -165,7 +169,7 @@ func (m *app) nav() []cell {
 			prefix = "› "
 			tone = "cursorhover"
 		}
-		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, i+1, t), tone})
+		out = append(out, cell{fmt.Sprintf("%s%d %s", prefix, (i+1)%10, t), tone})
 	}
 	mode := cell{" Read-only", "info"}
 	if m.managed {
@@ -182,15 +186,25 @@ func (m *app) inspector(width int) []cell {
 	} else {
 		lines = m.s.detailLines()
 	}
+	if m.s.tab == tabChanges {
+		lines = []string{"Session drafts", "", "Enter · Open queue", "n · New draft", "v · Preview", "", "Ctrl+Z · Undo", "Ctrl+Y · Redo"}
+		if m.s.selected >= 0 && m.s.selected < len(m.drafts) {
+			d := m.drafts[m.s.selected]
+			lines = append(lines, "", d.summary(), d.target.Family+" / "+d.target.Table+" / "+d.target.Name)
+		}
+	}
+	if m.s.tab == tabSettings {
+		lines = m.settingHelp()
+	}
 	if len(lines) == 0 {
 		switch m.s.tab {
 		case 0:
-			lines = []string{"Collection coverage", m.status(), "", fmt.Sprintf("%d source(s)", len(m.s.inv.Sources)), fmt.Sprintf("%d warning(s)", len(m.s.inv.Warnings)+len(m.s.host.Warnings)), "", "No security verdict is inferred from collection success."}
+			lines = []string{"Collection coverage", m.status(), "", fmt.Sprintf("%d source(s)", len(m.s.inv.Sources)), fmt.Sprintf("%d warning(s)", len(m.s.inv.Warnings)+len(m.s.host.Warnings)+len(m.s.host.SocketWarnings)), "", "No security verdict is inferred from collection success."}
 		case 1:
 			lines = []string{"Choose a rule", "", "Press c to choose a chain. Use / to filter. Enter opens the complete original rule."}
 		case 3:
-			lines = []string{"Interface telemetry", "", "RX / TX measured separately. History contains up to 60 samples per interface.", "", "A traffic spike alone is not evidence of an attack."}
-		case 5:
+			lines = []string{"Interface telemetry", "", "RX / TX measured separately. History contains up to one hour per interface.", "", "A traffic spike alone is not evidence of an attack."}
+		case tabHistory:
 			lines = []string{"Configuration history", "", "Snapshots are local files. Checksums detect corruption, not authenticity."}
 		default:
 			lines = []string{"No selected record"}
@@ -241,9 +255,30 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	if m.tableActive() {
 		return m.tableRows(g)
 	}
-	rows := s.rows()
+	if s.tab == tabConnections {
+		return m.connectionRows(g)
+	}
+	if s.tab == tabDoctor {
+		title = "Firewall Doctor"
+		if s.byLevel {
+			title += " · by level"
+		}
+	}
+	rows := m.listRows()
 	if len(rows) == 0 {
 		msg := "No matching records."
+		if s.filter == "" {
+			switch s.tab {
+			case tabChanges:
+				msg = "No drafts · n New · Enter Queue"
+			case tabHistory:
+				msg = "No session history · r Refresh"
+			case tabEvents:
+				msg = "No observations this session"
+			case tabDoctor:
+				msg = "No findings from available data"
+			}
+		}
 		if s.loading {
 			msg = "Collecting local inventory…"
 		}
@@ -253,7 +288,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	out := make([]cell, 0, g.body-2)
 	for i := start; i < len(rows) && len(out) < g.body-2; i++ {
 		line := rows[i]
-		if s.tab == 4 {
+		if s.tab == tabDoctor {
 			// Long collector output belongs to the inspector / detail view.
 			if cut := strings.Index(line, " — "); cut >= 0 {
 				evidence := line[cut+len(" — "):]
@@ -319,9 +354,9 @@ func (m *app) renderBase() string {
 	} else {
 		header = m.paint(fit(brand, brandWidth), "brand") + m.paint(status, "muted")
 	}
-	metrics := fmt.Sprintf(" Observed: %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(firewall.Audit(s.inv)))
+	metrics := fmt.Sprintf(" Observed: %d rules  ·  %d chains  ·  %d local sockets  ·  %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.host.Sockets), len(s.findings()))
 	if !s.loading && (len(s.inv.Sources) == 0 || len(s.inv.Warnings) > 0) {
-		metrics = fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations", len(s.host.Sockets), len(firewall.Audit(s.inv)))
+		metrics = fmt.Sprintf(" Partial inventory  ·  %d local sockets  ·  %d audit observations", len(s.host.Sockets), len(s.findings()))
 	}
 	if s.loading {
 		metrics = " Collecting local inventory…"
@@ -345,7 +380,13 @@ func (m *app) renderBase() string {
 		if m.builder != nil {
 			inspector = m.formInspector(g)
 		}
-		if m.draftView && m.builder == nil {
+		if m.changePlan != nil && (m.planStarting || m.recoveryID != "") {
+			lines := []string{"Recovery service", "", "Starting…"}
+			if m.recoveryID != "" {
+				lines = []string{"Recovery service", "", m.recoverySummary(), "", "Verify the result from a separate session.", "", "wallux recovery status " + m.recoveryID}
+			}
+			inspector = textCells(lines, g.inspector-4)
+		} else if m.draftView && m.builder == nil {
 			lines := []string{"Session drafts", "Not applied or persisted."}
 			if len(m.drafts) > 0 {
 				d := m.drafts[m.draftIndex]
@@ -374,10 +415,10 @@ func (m *app) renderBase() string {
 	}
 	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  t Theme  r Refresh  ? Help"
 	if s.tab == 0 {
-		footer = " Tab Views  ↑↓ Scroll  5 Audit  t Theme  r Refresh  q Quit"
+		footer = " Tab Views  ↑↓ Scroll  7 Doctor  t Theme  r Refresh  q Quit"
 	}
 	if s.tab == 3 {
-		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
+		footer = " " + compareShortcut + "  ↑↓ Interface  w Window  p Pause  [ ] History  g Graph  u Units  Tab Views"
 	}
 	if s.tab == 1 {
 		footer = m.ruleActionFooter()
@@ -388,6 +429,29 @@ func (m *app) renderBase() string {
 	if s.tab == 2 {
 		footer = " s Sort / click headers  ↑↓ Move  / Search  Enter Details  F6 Save"
 	}
+	if s.tab == tabConnections || s.tab == tabServices {
+		footer = " / Search  s Sort  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV"
+		if !s.demo {
+			footer = " p Pause/resume " + footer
+		}
+		if s.tab == tabServices {
+			footer = " f Related rules " + footer
+		} else {
+			footer = " f Same PID " + footer
+		}
+	}
+	if s.tab == tabEvents || s.tab == tabDoctor || s.tab == tabHistory {
+		footer = " / Search  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV  r Refresh"
+	}
+	if s.tab == tabDoctor {
+		footer = " f Affected rules  s Sort  / Filter  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV"
+	}
+	if s.tab == tabChanges {
+		footer = " Enter Queue  n New  v Preview  Ctrl+Z Undo  Ctrl+Y Redo"
+	}
+	if s.tab == tabSettings {
+		footer = " Enter Change  F6 Save  Ctrl+R Reset  ↑↓ Choose"
+	}
 	if s.chainPicker {
 		footer = " ↑↓ Choose  Enter Select  Esc Cancel"
 	}
@@ -396,6 +460,9 @@ func (m *app) renderBase() string {
 	}
 	if s.detail {
 		footer = " ↑↓ Scroll  Esc Back  ? Help  q Quit"
+		if s.tab == tabTraffic {
+			footer = " " + closeCompareShortcut + "  ↑↓ Scroll  PgUp/PgDn  ? Help"
+		}
 	}
 	if m.help {
 		filter = "Scroll with ↑↓ or the mouse wheel · Home / End to jump"
@@ -403,7 +470,7 @@ func (m *app) renderBase() string {
 	}
 	if m.draftView {
 		filter = "DRAFT QUEUE · SESSION ONLY · " + m.draftNotice
-		footer = " v Preview  n New  e Edit  d Copy  x Remove  J/K Reorder  Esc Back"
+		footer = " v Preview  n New  e Edit  d Copy  x Remove  J/K Reorder  Ctrl+Z Undo  Ctrl+Y Redo  Esc Back"
 	}
 	if m.builder != nil {
 		filter = "Draft only · Review before queuing"
@@ -415,9 +482,24 @@ func (m *app) renderBase() string {
 	if m.changePlan != nil {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
 		footer = " ↑↓ Scroll  b NFT check  r Refresh  Esc Back"
+		if s.demo {
+			footer = " ↑↓ Scroll  r Refresh  Esc Back  ·  Demo preview"
+		}
 		if m.managed {
 			footer = " a Review apply  b NFT check  r Refresh  Esc Back"
 			filter = "EXPERIMENTAL MANAGE · EXPLICIT CONFIRMATION"
+		}
+		if !s.demo && m.recoveryID == "" {
+			footer = " ↑↓ Scroll  r Refresh  Esc Back"
+			if m.checkAvailable() {
+				footer = " F3 JSON  b NFT check " + footer
+			}
+			if m.reviewAvailable() {
+				footer = " a Review apply " + footer
+			}
+			if m.showSyntax {
+				footer = " ↑↓ Scroll  F3 / Esc Return to plan"
+			}
 		}
 		if m.planArmed {
 			footer = " A Confirm ownership & start  Esc Cancel"
@@ -426,9 +508,12 @@ func (m *app) renderBase() string {
 			footer = " Starting independent service…"
 		}
 		if m.recoveryID != "" {
-			footer = " C Keep after access test  z Rollback  q Quit"
+			footer = " ↑↓ Scroll  q Quit"
+			if m.canDecide(true) {
+				footer = " z Rollback  C Keep after access test  q Quit"
+			}
 			if m.recoveryStatus.Finished() {
-				footer = " Esc Back  ·  Refresh before next plan"
+				footer = " Esc Back and refresh  ↑↓ Scroll"
 			}
 		}
 	}
@@ -441,6 +526,19 @@ func (m *app) renderBase() string {
 		filter = "COMMAND PALETTE"
 	}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
+	if m.changePlan != nil && m.managed {
+		switch {
+		case m.planStarting:
+			bottom = " Starting recovery service · verify status independently"
+		case m.recoveryID != "":
+			bottom = " Recovery · " + m.recoverySummary()
+			filter = "TRANSACTION · " + m.recoveryID
+		case m.planChecking:
+			bottom = " Checking native transaction · no changes applied"
+		case m.planPassed:
+			bottom = " Backend check passed · no changes applied"
+		}
+	}
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
 		bottom = " " + m.focusLabel() + " ·" + m.paneStatus() + " · Ctrl+K Commands · F6 Save settings"
 		if m.activePane() == paneNav {
@@ -453,8 +551,10 @@ func (m *app) renderBase() string {
 			if len(m.marks) > 0 {
 				bottom = " " + m.focusLabel() + " · [ / ] Jump to mark · Ctrl+U Clear marks ·" + m.paneStatus() + " · Ctrl+K Commands"
 			}
-			if m.pointer.hoverButton != "" && m.buttonDisabled(m.pointer.hoverButton) {
-				bottom += " · Select a rule first (or wait for refresh)"
+			if key := m.pointer.hoverButton; key != "" && m.hintsOff {
+				if reason := m.actionReason(key); reason != "" {
+					bottom = " " + m.focusLabel() + " · " + reason
+				}
 			}
 			if s.selected < 0 && s.rowCount() > 0 {
 				filter += " · ↑↓ choose a rule"
@@ -517,14 +617,6 @@ func (s *state) ruleSummary() []string {
 	if e.Owner != "Unknown" {
 		lines = append(lines, e.OwnerEvidence)
 	}
-	if r.Packets != nil || r.Bytes != nil {
-		lines = append(lines, "", "COUNTERS")
-	}
-	if r.Packets != nil {
-		lines = append(lines, fmt.Sprintf("Packets  %d", *r.Packets))
-	}
-	if r.Bytes != nil {
-		lines = append(lines, fmt.Sprintf("Bytes    %d", *r.Bytes))
-	}
+	lines = append(lines, s.counterLines(r)...)
 	return append(lines, "", "Enter · full rule")
 }

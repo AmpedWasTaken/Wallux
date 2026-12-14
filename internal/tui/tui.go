@@ -11,6 +11,18 @@ import (
 )
 
 type state struct {
+	retention               int
+	serviceView             *serviceView
+	baseline                string
+	previousRules           []firewall.Rule
+	byLevel                 bool
+	events, changes         []observation
+	eventsOff               bool
+	socketAt                time.Time
+	connSort                int
+	connView                *connectionView
+	view                    *ruleView
+	audit                   []firewall.Finding
 	inv                     firewall.Inventory
 	host                    host.State
 	demo                    bool
@@ -28,7 +40,22 @@ type state struct {
 	ruleSort, socketSort    sortChoice
 }
 
-var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History"}
+const (
+	tabOverview = iota
+	tabRules
+	tabServices
+	tabTraffic
+	tabConnections
+	tabEvents
+	tabDoctor
+	tabChanges
+	tabHistory
+	tabSettings
+)
+
+var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Connections", "Events", "Doctor", "Changes", "History", "Settings"}
+
+func tabKey(i int) string { return fmt.Sprint((i + 1) % 10) }
 
 type result struct {
 	inv  firewall.Inventory
@@ -39,7 +66,7 @@ func collect(ctx context.Context, demo bool) result {
 	if demo {
 		return result{firewall.Demo(), host.Demo()}
 	}
-	return result{firewall.Collect(ctx), host.Read()}
+	return result{firewall.Collect(ctx), host.ReadContext(ctx)}
 }
 func safe(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -72,7 +99,7 @@ func (s *state) rows() []string {
 	var rows []string
 	switch s.tab {
 	case 0:
-		rows = append(rows, fmt.Sprintf("  %d rules     %d chains     %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(firewall.Audit(s.inv))), "", "  COLLECTION SOURCES")
+		rows = append(rows, fmt.Sprintf("  %d rules     %d chains     %d audit observations", len(s.inv.Rules), len(s.inv.Chains), len(s.findings())), "", "  COLLECTION SOURCES")
 		for _, v := range s.inv.Sources {
 			rows = append(rows, "  • "+v)
 		}
@@ -108,9 +135,7 @@ func (s *state) rows() []string {
 	case 2:
 		for _, v := range s.visibleSockets() {
 			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
-			if match(line, s.filter) {
-				rows = append(rows, line)
-			}
+			rows = append(rows, line+"  "+v.Binding()+"  "+processText(v.Process, v.PID))
 		}
 	case 3:
 		rows = append(rows, "  Live rates per interface (not a sum)", "  Recent samples: RX/TX share a scale; · = missing", "")
@@ -132,25 +157,36 @@ func (s *state) rows() []string {
 		for _, v := range s.host.Interfaces {
 			rows = append(rows, fmt.Sprintf("  %-12s RX %d B / %d pkts", v.Name, v.RxBytes, v.RxPackets), fmt.Sprintf("  %-12s TX %d B / %d pkts", "", v.TxBytes, v.TxPackets))
 		}
-	case 4:
-		for _, f := range firewall.Audit(s.inv) {
-			line := fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence)
-			if match(line, s.filter) {
-				rows = append(rows, line)
-			}
+	case tabDoctor:
+		for _, f := range s.visibleFindings() {
+			rows = append(rows, f.Summary())
 		}
-	case 5:
-		rows = append(rows, "  Save an explicit local snapshot:", "  wallux snapshot create FILE", "", "  Compare rules, order and chain policies:", "  wallux diff OLD NEW", "", "  Verify checksum: wallux snapshot verify FILE")
+	case tabHistory, tabEvents:
+		for _, o := range s.timeline() {
+			rows = append(rows, fmt.Sprintf("%s  %-7s  %-10s %s", o.At.Format("15:04:05"), o.Level, o.Source, o.Title))
+		}
 	}
 	return rows
 }
 func (s *state) detailLines() []string {
+	if s.tab == tabConnections {
+		return s.connectionDetails()
+	}
+	if s.tab == tabHistory || s.tab == tabEvents {
+		list := s.timeline()
+		if s.selected >= 0 && s.selected < len(list) {
+			o := list[s.selected]
+			return []string{o.Title, o.At.Format(time.RFC3339), o.Source + " · " + o.Level, "", o.Evidence, "", "Local observation only."}
+		}
+		return nil
+	}
 	if s.tab == 1 && !s.chainPicker {
 		for j, r := range s.visibleRules() {
 			if j == s.selected {
 				e := firewall.Explain(r)
 				lines := []string{"Rule details", r.Context(), "Action: " + e.Action, e.Meaning(), ""}
 				lines = append(lines, e.Details...)
+				lines = append(lines, s.counterLines(r)...)
 				return append(lines, "", "Owner: "+e.Owner, e.OwnerEvidence, fmt.Sprintf("Position: %d", r.Position), "Identity: "+r.Identity, "Raw rule: "+r.Raw, "Identity compares content, not semantic equivalence.")
 			}
 		}
@@ -158,26 +194,17 @@ func (s *state) detailLines() []string {
 	if s.tab == 2 {
 		j := 0
 		for _, v := range s.visibleSockets() {
-			line := fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address)
-			if !match(line, s.filter) {
-				continue
-			}
+
 			if j == s.selected {
-				return []string{"Local socket", "Protocol: " + v.Protocol, fmt.Sprintf("Port: %d", v.Port), "Address: " + v.Address, "", "Listening/bound locally does not prove external reachability."}
+				return []string{"Local socket", "Protocol: " + v.Protocol, fmt.Sprintf("Port: %d", v.Port), "Address: " + v.Address, "Binding: " + v.Binding(), "Process: " + processText(v.Process, v.PID), s.socketTime(), "f · Related rule syntax", "", "Listening/bound locally does not prove external reachability."}
 			}
 			j++
 		}
 	}
-	if s.tab == 4 {
-		j := 0
-		for _, f := range firewall.Audit(s.inv) {
-			if !match(fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence), s.filter) {
-				continue
-			}
-			if j == s.selected {
-				return []string{f.Title, "Level: " + f.Level, "Evidence: " + f.Evidence, "Advice: " + f.Advice}
-			}
-			j++
+	if s.tab == tabDoctor {
+		list := s.visibleFindings()
+		if s.selected >= 0 && s.selected < len(list) {
+			return findingDetails(list[s.selected])
 		}
 	}
 	return nil

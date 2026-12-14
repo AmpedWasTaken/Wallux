@@ -11,7 +11,12 @@ table named `wallux` are eligible. Wallux does not create that table, claim owne
 from its name alone, modify another manager's tables, flush the ruleset, or persist
 firewall rules. Explicit uppercase confirmation asserts that the operator owns
 the table. Existing-rule edits, inserts, deletes, moves and iptables remain previews.
-Incomplete inventory is rejected.
+Incomplete inventory is rejected. The review action is available only for a
+plan within the managed scope. F3 in a compatible preview shows the check-mode
+JSON before the independent worker adds its own tags. Displaying that document
+neither runs the backend check nor authorizes a live write.
+
+In management mode, press **b** to check the current plan. A successful check enables **a** to review. Verify ownership and read the complete proposal before pressing uppercase **A**. A refresh or reported loss of terminal focus invalidates the check. The worker validates again before writing.
 
 ## Recovery lifecycle
 
@@ -22,11 +27,10 @@ Incomplete inventory is rejected.
    system service. No live rule writes are made by the TUI.
 4. The service repeats validation and nft check mode, records an armed state,
    and appends uniquely tagged rules in one nft transaction.
-5. Verify the tags, their target chains and the remaining observed baseline.
-6. Operator tests access through an independent connection/console. Confirm within
-   the 90-second window, or request rollback; timeout triggers rollback.
+5. Verify the ordered numeric expressions, tags, target chains and remaining observed baseline. Record the observed rule handles and compare them again before keeping or removing the changes.
+6. Operator tests access through an independent connection/console. Use uppercase **C** to keep within the 90-second window or **z** to request rollback. Timeout triggers rollback. A missing deadline, a failed status read or a pending decision disables both actions.
 7. Recovery deletes only the transaction's uniquely tagged rules and verifies
-   their absence. An interrupted worker restarts into recovery, not reapplication.
+   their absence and the observed baseline. An interrupted worker restarts into recovery. Esc after a terminal result refreshes the inventory.
 
 Use `sudo wallux recovery list` and `sudo wallux recovery status ID` from another
 session. `keep ID` submits confirmation; `rollback ID` submits rollback while
@@ -46,4 +50,17 @@ worker fails. Do not remove recovery records or stop the service during a transa
   its unit, failure of systemd, host reboot, or storage/kernel failure is outside
   that guarantee. /run state is volatile and configuration persistence is absent.
 - Integration tests exercise actual add/check/verify/delete in a disposable network
-  namespace, including timeout, interrupted-state recovery, abrupt worker-process termination and restart, and keep/rollback decisions. Full systemd service restart, SSH disconnect and power-loss tests on a real VM remain mandatory before production use.
+  namespace, including timeout, interrupted-state recovery, abrupt worker-process termination and restart, and keep/rollback decisions. A separate [offline Debian VM](../scripts/vm/guest.sh) exercises systemd restart and an abandoned SSH session. Reboot and power loss remain outside the tested scenarios.
+
+## Review invalidation and status
+
+Losing terminal focus or refreshing inventory cancels an armed review. A delayed backend check cannot authorize a different plan revision. A missing source, collection warning or changed baseline blocks review. The observed baseline now includes retained nft objects and chain priorities. Dynamic objects may conservatively cause extra drift. Unobserved objects and namespaces remain outside the comparison.
+
+Changes shows local drafts. Undo and redo affect the in-memory queue only. History records worker phase observations received during the session. A missing observation cannot prove a transaction finished. Use an independent console and inspect the worker's recorded state with the transaction ID.
+
+```sh
+wallux recovery list
+wallux recovery status ID
+```
+
+If status is unknown or verification failed, preserve the current state and obtain independent operator review before making a decision. A request to keep or roll back is not evidence that the worker completed it. Check the final status, current inventory and independent management access. Never replay a normal inventory snapshot as a repair.

@@ -163,7 +163,7 @@ func ValidateSpec(c firewall.Chain, s Spec) error {
 }
 
 // Baseline describes the observed inventory only. It is not a complete ruleset
-// digest: uncollected objects, hook priorities and other namespaces may differ.
+// digest. Uncollected objects and other namespaces may differ.
 func Baseline(i firewall.Inventory) string {
 	type record struct {
 		Target   Target
@@ -176,7 +176,7 @@ func Baseline(i firewall.Inventory) string {
 	}
 	sort.Slice(rules, func(a, b int) bool {
 		x, y := rules[a], rules[b]
-		if x.Target.String() != y.Target.String() {
+		if x.Target != y.Target {
 			return x.Target.String() < y.Target.String()
 		}
 		if x.Position != y.Position {
@@ -185,6 +185,10 @@ func Baseline(i firewall.Inventory) string {
 		return x.Identity < y.Identity
 	})
 	chains := append([]firewall.Chain(nil), i.Chains...)
+	// Source spelling, handles and chain packet counts are volatile.
+	for j := range chains {
+		chains[j].Raw = ""
+	}
 	sort.Slice(chains, func(a, b int) bool { return ChainTarget(chains[a]).String() < ChainTarget(chains[b]).String() })
 	sources := append([]string(nil), i.Sources...)
 	warnings := append([]string(nil), i.Warnings...)
@@ -194,7 +198,8 @@ func Baseline(i firewall.Inventory) string {
 		Rules             []record
 		Chains            []firewall.Chain
 		Sources, Warnings []string
-	}{rules, chains, sources, warnings})
+		Objects           []firewall.Object `json:",omitempty"`
+	}{rules, chains, sources, warnings, i.Objects})
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }

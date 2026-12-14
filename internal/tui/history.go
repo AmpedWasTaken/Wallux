@@ -32,6 +32,12 @@ func (h trafficHistory) record(rates []host.Rate) {
 }
 
 func (h trafficHistory) recordAt(rates []host.Rate, slot int64) {
+	h.recordWindow(rates, slot, historyLimit)
+}
+
+const retentionSeconds = 3600
+
+func (h trafficHistory) recordWindow(rates []host.Rate, slot int64, limit int) {
 	current := make(map[string]bool, min(len(rates), historyInterfaces))
 	for _, r := range rates {
 		if len(current) >= historyInterfaces {
@@ -46,18 +52,18 @@ func (h trafficHistory) recordAt(rates []host.Rate, slot int64) {
 			} else if slot == last {
 				points = points[:len(points)-1]
 			} else {
-				if slot-last >= historyLimit {
+				if slot-last >= int64(limit) {
 					points = nil
 				}
-				for missing := max(last+1, slot-historyLimit+1); missing < slot; missing++ {
+				for missing := max(last+1, slot-int64(limit)+1); missing < slot; missing++ {
 					points = append(points, trafficPoint{slot: missing})
 				}
 			}
 		}
 		valid := r.Valid && finiteRate(r.RxBPS) && finiteRate(r.TxBPS)
 		points = append(points, trafficPoint{rx: r.RxBPS, tx: r.TxBPS, rxPPS: r.RxPPS, txPPS: r.TxPPS, valid: valid, slot: slot})
-		if len(points) > historyLimit {
-			points = points[len(points)-historyLimit:]
+		if len(points) > limit {
+			points = points[len(points)-limit:]
 		}
 		h[r.Name] = points
 	}

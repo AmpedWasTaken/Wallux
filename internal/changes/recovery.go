@@ -26,6 +26,7 @@ const recoveryWindow = 90 * time.Second
 type RecoveryStatus struct {
 	ID, Phase, Message string
 	Deadline           time.Time
+	Handles            []uint64 `json:",omitempty"`
 }
 
 func (s RecoveryStatus) Finished() bool {
@@ -187,7 +188,32 @@ func installedBinary() (string, error) {
 	}
 	return path, nil
 }
+
+// ManagementReady checks installation prerequisites without creating state,
+// probing live rules or starting a unit. The worker repeats its own checks.
+func ManagementReady() error {
+	if err := requireHostRoot(); err != nil {
+		return err
+	}
+	if _, err := installedBinary(); err != nil {
+		return err
+	}
+	for _, tool := range []string{"nft", "systemd-run"} {
+		if _, err := trustedTool(tool); err != nil {
+			return err
+		}
+	}
+	info, err := os.Stat("/run/systemd/system")
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("independent recovery requires systemd as the system manager")
+	}
+	return nil
+}
+
 func StartRecovery(ctx context.Context, p Plan) (string, error) {
+	if err := ManagementReady(); err != nil {
+		return "", err
+	}
 	if err := ensureRecoveryRoot(); err != nil {
 		return "", err
 	}
@@ -214,7 +240,7 @@ func StartRecovery(ctx context.Context, p Plan) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(entries) > 1024 {
+	if len(entries) >= 1024 {
 		return "", fmt.Errorf("recovery history limit; archive finished records before proceeding")
 	}
 	for _, entry := range entries {
@@ -230,11 +256,9 @@ func StartRecovery(ctx context.Context, p Plan) (string, error) {
 	if err = preflightManaged(inv, p); err != nil {
 		return "", err
 	}
-	// Store only the typed operation list and baseline, never executable input.
-	p, err = Build(inv, p.Operations)
-	if err != nil {
-		return "", err
-	}
+	// preflightManaged rebuilt the typed operations. Keep the durable request
+	// independent of the size and contents of the preview.
+	p = Plan{Operations: p.Operations, Baseline: p.Baseline}
 	var raw [16]byte
 	if _, err = rand.Read(raw[:]); err != nil {
 		return "", err
@@ -318,6 +342,30 @@ func publishDecision(dir string, keep bool) error {
 	return d.Sync()
 }
 
+func readDecision(path string) (string, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != uint32(os.Geteuid()) || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return "", fmt.Errorf("unsafe recovery decision")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 9))
+	if err != nil {
+		return "", err
+	}
+	if string(data) != "keep" && string(data) != "rollback" {
+		return "", fmt.Errorf("invalid recovery decision")
+	}
+	return string(data), nil
+}
+
 func RunRecoveryWorker(id string) error {
 	dir, err := jobDir(id)
 	if err != nil {
@@ -360,17 +408,21 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 		if err := save("rolling-back", reason); err != nil {
 			return err
 		}
-		if err := rollbackTagged(context.Background(), req.Plan, id); err != nil {
+		if err := rollbackVerified(context.Background(), req.Plan, id, s.Handles); err != nil {
 			_ = save("rollback-failed", err.Error())
 			return err // systemd retries on failure
 		}
-		return save("rolled-back", "Transaction-tagged rules removed; unrelated rules were not restored or replaced")
+		return save("rolled-back", reason+". Transaction-tagged rules removed. Observed baseline verified.")
 	}
 	if s.Finished() {
 		return nil
 	}
-	if s.Phase != "pending" {
+	switch s.Phase {
+	case "pending":
+	case "armed", "awaiting", "rolling-back", "rollback-failed":
 		return recoverRules("Recovery service restarted or interrupted")
+	default:
+		return fmt.Errorf("unexpected recovery phase %q, manual review required", s.Phase)
 	}
 	if req.Created.IsZero() || time.Since(req.Created) > 30*time.Second || time.Since(req.Created) < 0 {
 		return save("failed", "Recovery request expired before service started")
@@ -404,17 +456,17 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 	if _, err = nftCommand(ctx, data, "--json", "--file", "-"); err != nil {
 		return recoverRules("Apply failed or uncertain: " + err.Error())
 	}
-	if err = verifyTagged(ctx, req.Plan, id); err != nil {
+	if s.Handles, err = verifyAndRecord(ctx, req.Plan, id, nil); err != nil {
 		return recoverRules("Post-apply verification failed: " + err.Error())
 	}
 	if err = save("awaiting", "Test management access independently before confirming"); err != nil {
 		return recoverRules("Cannot record verification")
 	}
 	for time.Now().Before(s.Deadline) {
-		decision, err := os.ReadFile(filepath.Join(dir, "decision"))
+		decision, err := readDecision(filepath.Join(dir, "decision"))
 		if err == nil {
-			if string(decision) == "keep" && time.Now().Before(s.Deadline) {
-				if err = verifyTagged(ctx, req.Plan, id); err != nil {
+			if decision == "keep" && time.Now().Before(s.Deadline) {
+				if _, err = verifyAndRecord(ctx, req.Plan, id, s.Handles); err != nil {
 					return recoverRules("Final verification failed: " + err.Error())
 				}
 				if time.Now().Before(s.Deadline) {

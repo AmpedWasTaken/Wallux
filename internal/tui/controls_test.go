@@ -12,7 +12,8 @@ import (
 func TestButtonFrameStyles(t *testing.T) {
 	for i, p := range palettes {
 		t.Run(p.name, func(t *testing.T) {
-			m := demoApp(132, 38)
+			m := editorFixture(t)
+			m.width, m.height = 132, 38
 			m.setTab(1)
 			m.noColor, m.theme = false, i
 			for _, tc := range []struct {
@@ -144,5 +145,18 @@ func TestControlGeometryAcrossThemes(t *testing.T) {
 		if strings.Contains(m.render(), "\x1b") {
 			t.Fatal("NO_COLOR emitted escape codes")
 		}
+	}
+}
+
+func TestUnsupportedRuleControls(t *testing.T) {
+	m := demoApp(132, 38)
+	m.setTab(tabRules)
+	if !m.buttonDisabled("e") || !m.buttonDisabled("d") || m.buttonDisabled("w") {
+		t.Fatal("opaque rule actions")
+	}
+	g := m.layout()
+	m.mouse(pointerEvent{X: g.sidebar + 10, Y: 5, Button: tea.MouseLeft})
+	if m.pointer.pressedButton != "" || !strings.Contains(m.render(), "cannot preserve") {
+		t.Fatal("unsupported action offered")
 	}
 }

@@ -4,9 +4,17 @@
 
 Read-only local host telemetry and configuration analysis. No active external scanning, traffic generation, automatic blocking, remote actions or payload exploitation. Treat logs as untrusted text, not instructions. The firewall is not an application vulnerability patcher.
 
-## TUI
+## Implemented observations
 
-Add Threats and Advisor tabs alongside Overview, Rules, Services, Traffic and History. Threats shows active/resolved observations, time, source, affected local service, evidence and coverage. Selecting a finding opens a detail pane with baseline, observed values, time range, related rules and remediation. Advisor groups recommendations by urgency, risk and owner; display a plain-language explanation, prerequisites, verification and recovery steps. No one-key changes. Show a persistent read-only indicator, data freshness and missing-source warnings. Demo data must be marked as synthetic.
+The Events workspace keeps 256 local observations in memory. It records inventory refreshes, changes to the observed baseline, socket count changes, incomplete collection, traffic gaps and transaction phases. History separately keeps a configurable 16, 64 or 128 inventory and recovery records. Neither list is an incident database. Use / to search, Enter for details and Ctrl+E or Ctrl+S to export.
+
+The optional Local journal setting starts at the next live tick. It is off by default. Demo never reads the journal. A background command samples the current boot every 15 seconds. The collector reads at most 128 candidate records and 1 MiB per window with a three-second timeout. It recognizes selected sshd authentication results, Fail2Ban ban and unban messages, and kernel packet log patterns. It retains timestamps, source categories and normalized descriptions. It discards raw journal messages and does not extract usernames or peer addresses into journal observations.
+
+Delayed samples are placed in time order. Non-overlapping windows use an exclusive end. Late journal writes and closed windows can cause omissions. The sample is restricted to what the current user can read. A capped sample, malformed data or failed command can yield a coverage warning. Zero visible matches cannot establish absence of activity. A logged action cannot establish that a ban is currently active or that a user was compromised.
+
+## Future work
+
+The following contracts and acceptance criteria describe proposed work. Service-status queries, correlation, baselines, incident detection and IDS imports remain unimplemented.
 
 ## Telemetry contracts
 

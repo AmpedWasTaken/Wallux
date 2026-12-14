@@ -44,7 +44,9 @@ func normalizePointer(v tea.MouseMsg) pointerEvent {
 func (m *app) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
-	v.MouseMode = tea.MouseModeAllMotion
+	if !m.mouseOff {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
 	v.ReportFocus = true
 	m.nativeCursor(&v)
 	return v
@@ -74,6 +76,7 @@ func (m *app) paste(text string) {
 	}
 	if b := m.builder; b != nil {
 		if b.menu != nil {
+			b.menu.filter(b.menu.query + text)
 			return
 		}
 		var field *string
@@ -134,6 +137,10 @@ func (m *app) nativeCursor(v *tea.View) {
 	case m.commands != nil:
 		if p, ok := m.modal(); ok {
 			row = p.y + 1
+		}
+	case m.builder != nil && m.builder.menu != nil:
+		if p, ok := m.modal(); ok {
+			row = p.y + 2
 		}
 	case m.builder != nil && m.builder.menu == nil:
 		b := m.builder

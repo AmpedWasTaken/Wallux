@@ -40,6 +40,7 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, p, args...)
+	c.WaitDelay = time.Second
 	c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
 	var out, errout limitedBuffer
 	c.Stdout = &out
@@ -50,15 +51,22 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 func Collect(ctx context.Context) Inventory {
+	return collectWith(ctx, tool, run)
+}
+
+func collectWith(ctx context.Context, tool func(string) string, run func(context.Context, string, ...string) ([]byte, error)) Inventory {
 	var i Inventory
 	add := func(v Inventory, source string, e error) {
 		if e != nil {
 			i.Warnings = append(i.Warnings, source+": "+e.Error())
-			return
+		} else {
+			i.Sources = append(i.Sources, source)
 		}
-		i.Sources = append(i.Sources, source)
+		// Retain successfully decoded records from a truncated source. Its
+		// warning prevents authorization and complete-inventory comparisons.
 		i.Rules = append(i.Rules, v.Rules...)
 		i.Chains = append(i.Chains, v.Chains...)
+		i.Objects = append(i.Objects, v.Objects...)
 		i.Warnings = append(i.Warnings, v.Warnings...)
 	}
 	nftOK := false
@@ -106,4 +114,13 @@ func Demo() Inventory {
 	i, _ := ParseIPTables([]byte("*filter\n:INPUT DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n[120:8000] -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n[50:3200] -A INPUT -i lo -j ACCEPT\n[12:800] -A INPUT -p tcp --dport 443 -j ACCEPT\n[0:0] -A INPUT -p tcp --dport 443 -j ACCEPT\nCOMMIT\n"), "ipv4", "demo")
 	i.Sources = []string{"SYNTHETIC DEMO"}
 	return i
+}
+
+// Tools uses the collector's fixed paths. It never executes a discovered utility.
+func Tools() map[string]string {
+	result := map[string]string{}
+	for _, name := range []string{"nft", "iptables", "ip6tables", "iptables-save", "ip6tables-save", "iptables-legacy-save", "ip6tables-legacy-save", "ufw", "firewall-cmd", "systemd-run", "systemctl"} {
+		result[name] = tool(name)
+	}
+	return result
 }
