@@ -36,3 +36,7 @@ Implemented searchable builder dropdowns, fuzzy palette abbreviations, scrolling
 Implemented structured nft payload, metadata and state interpretation, explicit unknowns, rule filters and a right-click action menu. Ctrl+E exports JSON and Ctrl+S CSV to private files. Rule exports prefer marks across filters, otherwise the visible projection. The original syntax stays in JSON. CSV neutralizes formula prefixes. Marked operations remain inspection-only.
 
 The 10,000-rule benchmark on linux/amd64 measured about 16 ms for a new filter plus sort and 0.59 ms for a cached move and render (300 ms run). This measures the local model, excluding terminal transport. Arbitrary nft expressions, quoted xtables extensions and manager ownership are unresolved. Filters describe syntax, including negated operands. They do not simulate reachability.
+
+### P3 local observation progress
+
+Implemented Linux socket parsing and best-effort local descriptor attribution, connection sorting, bounded session events and inventory history, asynchronous five-second refresh on Services and Connections, pause, filtering, details and exports. Dashboard shows observed host context and sample status. Connected UDP is separate from locally bound services. Tests cover malformed records, interruption, retention, pause and concurrent sample suppression. No external probes. Connection age, guaranteed process identity, journal ingestion and incident classification remain unavailable.

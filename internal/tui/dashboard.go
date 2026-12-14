@@ -48,7 +48,37 @@ func (m *app) dashboard(g layout) []cell {
 		if denied {
 			out = append(out, textCells([]string{"Permission denied. Run Wallux with sudo in the Linux environment, or use wallux demo without root."}, width)...)
 		}
-		out = append(out, textCells([]string{"Open Audit (5) for full collector diagnostics. Observed counts may be partial."}, width)...)
+		out = append(out, textCells([]string{"Open Doctor (7) for full collector diagnostics. Observed counts may be partial."}, width)...)
+	}
+	if s.host.Hostname != "" {
+		out = append(out, textCells([]string{s.host.Hostname + " · " + s.host.OS}, width)...)
+	}
+	if !s.updated.IsZero() {
+		out = append(out, cell{" Last complete refresh  " + s.updated.Format("15:04:05"), "muted"})
+	}
+	socketStatus := fmt.Sprintf("[5] Connections  %d records", len(s.host.Connections))
+	if len(s.host.SocketWarnings) > 0 {
+		socketStatus += " · partial"
+	}
+	out = append(out, textCells([]string{socketStatus + fmt.Sprintf("   ·   Pending drafts  %d", len(m.drafts))}, width)...)
+	if iface, ok := m.trafficInterface(); ok {
+		for _, v := range s.rates {
+			if v.Valid && iface.Name == v.Name {
+				out = append(out, textCells([]string{"[4] " + v.Name + "  RX " + rateText(v.RxBPS) + "   TX " + rateText(v.TxBPS)}, width)...)
+				break
+			}
+		}
+	}
+	if len(s.changes) > 0 {
+		out = append(out, cell{" Recent  " + s.changes[0].Title, "muted"})
+	}
+	recovery := "No active recovery tracked"
+	if m.recoveryID != "" {
+		recovery = "Recovery · " + m.recoveryNotice
+	}
+	out = append(out, cell{" " + recovery, "muted"})
+	for _, warning := range append(append([]string{}, s.host.Warnings...), s.host.SocketWarnings...) {
+		out = append(out, textCells([]string{"! " + warning}, width)...)
 	}
 	out = append(out, cell{}, cell{" DATA SOURCES", "brand"})
 	if len(s.inv.Sources) == 0 {
@@ -74,7 +104,7 @@ func (m *app) dashboard(g layout) []cell {
 	}
 	findings := s.findings()
 	if len(findings) > 0 && g.body >= 18 {
-		out = append(out, cell{}, cell{" AUDIT SUMMARY · [5] Audit", "brand"})
+		out = append(out, cell{}, cell{" AUDIT SUMMARY · [7] Doctor", "brand"})
 		for _, f := range findings {
 			out = append(out, gridCell(" "+fit(f.Level, 8)+" │ "+f.Title, "info"))
 		}

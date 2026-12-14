@@ -26,7 +26,7 @@ func (m *app) settings() []setting {
 		}
 		return "Off"
 	}
-	units := "Bytes/s"
+	units := "Bits/s"
 	if m.trafficPackets {
 		units = "Packets/s"
 	}
@@ -42,6 +42,7 @@ func (m *app) settings() []setting {
 		{"Compact rules", onOff(m.compactColumns), "Hide family and packet columns to leave more room for rule conditions.", func() { m.compactColumns = !m.compactColumns }},
 		{"Graph", m.graphMode(), "Area, line or ASCII rendering for traffic samples.", func() { m.trafficGraph = (m.trafficGraph + 1) % 3 }},
 		{"Traffic units", units, "Display measured throughput or packet rates.", func() { m.trafficPackets = !m.trafficPackets }},
+		{"Events", onOff(!m.s.eventsOff), "Record up to 256 session observations. Inventory history is separate.", func() { m.s.eventsOff = !m.s.eventsOff }},
 		{"Inventory", refresh, "Automatic collection pauses during editing, inspection and review. Use r for manual refresh.", func() { m.refreshSeconds = map[int]int{0: 30, 30: 60, 60: 300, 300: 0}[m.refreshSeconds] }},
 	}
 }

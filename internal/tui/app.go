@@ -17,6 +17,7 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
+	socketPending, socketPaused                                      bool
 	exportPending                                                    bool
 	mouseOff, compactColumns                                         bool
 	startup, refreshSeconds                                          int
@@ -132,7 +133,9 @@ func (m *app) applyCollection(v result) {
 		m.chainReturnValid = false
 		m.marks = nil
 	}
+	before := result{s.inv, s.host}
 	s.inv, s.host = v.inv, v.host
+	s.connView = nil
 	s.view = nil
 	s.audit = nil
 	if s.chain != "" {
@@ -145,6 +148,8 @@ func (m *app) applyCollection(v result) {
 		}
 	}
 	s.sampled = time.Now()
+	s.socketAt = s.sampled
+	s.recordInventory(before, same, s.sampled)
 	if len(s.inv.Sources) > 0 && len(s.inv.Warnings) == 0 {
 		s.updated = s.sampled
 	}
@@ -234,6 +239,8 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case recoveryStarted:
 		m.planStarting = false
 		m.recoveryID, m.recoveryNotice = v.id, v.message
+	case socketResult:
+		m.applySockets(v)
 	case trafficSample:
 		m.applySample(v)
 	case exported:
@@ -251,7 +258,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.s.loading = true
 			return m, tea.Batch(nextTick(), m.collectCmd(), m.recoveryPollCmd())
 		}
-		return m, tea.Batch(nextTick(), m.sampleCmd(), m.recoveryPollCmd())
+		return m, tea.Batch(nextTick(), m.sampleCmd(), m.socketCmd(time.Time(v)), m.recoveryPollCmd())
 	case tea.MouseMsg:
 		m.mouse(normalizePointer(v))
 	case tea.PasteMsg:
@@ -373,6 +380,18 @@ func (m *app) mouse(v pointerEvent) {
 		m.draftNotice = ""
 		m.inspectorOffset = 0
 		m.tableClick(v, g)
+		return
+	}
+	if m.s.tab == tabConnections {
+		list := m.s.connections()
+		i := v.Y - 5
+		n := max(1, g.body-3)
+		if i >= 0 && i < n {
+			index := scrollStart(m.s.selected, len(list), n) + i
+			if index < len(list) {
+				m.s.selected = index
+			}
+		}
 		return
 	}
 	rows := m.listRows()
@@ -512,6 +531,10 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	case "f6":
 		return m.savePreferencesCmd()
 	case "s":
+		if s.tab == tabConnections && !s.detail {
+			s.connSort = (s.connSort + 1) % 4
+			s.selected = 0
+		}
 		if m.tableActive() {
 			m.cycleSort()
 		}
@@ -577,7 +600,21 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		if s.tab == 1 {
 			m.builder = newBuilder(s.inv, s.chain)
 		}
+	case "f":
+		if s.tab == tabServices {
+			rows := s.visibleSockets()
+			if s.selected >= 0 && s.selected < len(rows) {
+				v := rows[s.selected]
+				m.setTab(tabRules)
+				s.chain = ""
+				s.filter = fmt.Sprintf("proto:%s port:%d", strings.TrimSuffix(v.Protocol, "6"), v.Port)
+				m.draftNotice = "Syntax matches only · no reachability inference"
+			}
+		}
 	case "p":
+		if (s.tab == tabServices || s.tab == tabConnections) && !s.demo {
+			m.socketPaused = !m.socketPaused
+		}
 		if s.tab == 1 {
 			m.builder = newBuilder(s.inv, s.chain)
 			m.builder.step = -1
@@ -595,7 +632,7 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	case "/":
-		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == tabDoctor) {
+		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == tabDoctor || s.tab == tabConnections || s.tab == tabEvents || s.tab == tabHistory) {
 			s.search = true
 			s.detail = false
 		}
@@ -662,6 +699,9 @@ func (m *app) subtitle() string {
 			chain = "All chains"
 		}
 		return chain + " · " + fmt.Sprintf("%d matching rules", s.rowCount())
+	}
+	if s.filter == "" && (s.tab == tabConnections || s.tab == tabServices || s.tab == tabEvents || s.tab == tabHistory) {
+		return m.monitorTitle()
 	}
 	if s.filter != "" {
 		return "Filter: " + s.filter

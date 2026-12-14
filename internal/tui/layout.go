@@ -247,9 +247,25 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	if m.tableActive() {
 		return m.tableRows(g)
 	}
+	if s.tab == tabConnections {
+		return m.connectionRows(g)
+	}
+	if s.tab == tabDoctor {
+		title = "Firewall Doctor"
+	}
 	rows := m.listRows()
 	if len(rows) == 0 {
 		msg := "No matching records."
+		if s.filter == "" {
+			switch s.tab {
+			case tabHistory:
+				msg = "No session history · r Refresh"
+			case tabEvents:
+				msg = "No observations this session"
+			case tabDoctor:
+				msg = "No findings from available data"
+			}
+		}
 		if s.loading {
 			msg = "Collecting local inventory…"
 		}
@@ -380,7 +396,7 @@ func (m *app) renderBase() string {
 	}
 	footer := " Tab Views  ↑↓ Move  / Search  Enter Details  t Theme  r Refresh  ? Help"
 	if s.tab == 0 {
-		footer = " Tab Views  ↑↓ Scroll  5 Audit  t Theme  r Refresh  q Quit"
+		footer = " Tab Views  ↑↓ Scroll  7 Doctor  t Theme  r Refresh  q Quit"
 	}
 	if s.tab == 3 {
 		footer = " ↑↓ Interface  g Graph  u Units  t Theme  Tab Views  q Quit"
@@ -393,6 +409,18 @@ func (m *app) renderBase() string {
 	}
 	if s.tab == 2 {
 		footer = " s Sort / click headers  ↑↓ Move  / Search  Enter Details  F6 Save"
+	}
+	if s.tab == tabConnections || s.tab == tabServices {
+		footer = " / Search  s Sort  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV"
+		if !s.demo {
+			footer = " p Pause/resume " + footer
+		}
+		if s.tab == tabServices {
+			footer = " f Related rules " + footer
+		}
+	}
+	if s.tab == tabEvents || s.tab == tabDoctor || s.tab == tabHistory {
+		footer = " / Search  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV  r Refresh"
 	}
 	if s.tab == tabSettings {
 		footer = " Enter Change  F6 Save  Ctrl+R Reset  ↑↓ Choose"

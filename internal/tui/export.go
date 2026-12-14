@@ -43,11 +43,23 @@ func (s *state) report(marks map[ruleRef]bool) report {
 			}
 			r.Records = append(r.Records, []string{v.Backend, v.Family, v.Table, v.Chain, fmt.Sprint(v.Position), firewall.Explain(v).Action, v.Identity, v.Raw})
 		}
+	case tabEvents, tabHistory:
+		r.Columns = []string{"timestamp", "source", "level", "title", "evidence"}
+		for _, v := range s.timeline() {
+			r.Records = append(r.Records, []string{v.At.Format(time.RFC3339Nano), v.Source, v.Level, v.Title, v.Evidence})
+		}
+	case tabConnections:
+		r.Warnings = append(r.Warnings, s.host.SocketWarnings...)
+		r.Columns = []string{"protocol", "local", "remote", "state", "process", "pid", "namespace"}
+		for _, v := range s.connections() {
+			r.Records = append(r.Records, []string{v.Protocol, v.Local, v.Remote, v.State, v.Process, v.PID, s.host.Namespace})
+		}
 	case tabServices:
+		r.Warnings = append(r.Warnings, s.host.SocketWarnings...)
 		r.Warnings = append(r.Warnings, s.host.Warnings...)
-		r.Columns = []string{"protocol", "address", "port"}
+		r.Columns = []string{"protocol", "address", "port", "binding", "process", "pid"}
 		for _, v := range s.visibleSockets() {
-			r.Records = append(r.Records, []string{v.Protocol, v.Address, fmt.Sprint(v.Port)})
+			r.Records = append(r.Records, []string{v.Protocol, v.Address, fmt.Sprint(v.Port), v.Binding(), v.Process, v.PID})
 		}
 	case tabDoctor:
 		r.Columns = []string{"level", "title", "evidence", "advice"}
@@ -129,7 +141,7 @@ func (m *app) exportCmd(asCSV bool) tea.Cmd {
 		return nil
 	}
 	switch m.s.tab {
-	case tabRules, tabServices, tabDoctor:
+	case tabRules, tabServices, tabDoctor, tabConnections, tabEvents, tabHistory:
 	default:
 		return nil
 	}

@@ -11,6 +11,11 @@ import (
 )
 
 type state struct {
+	events, changes         []observation
+	eventsOff               bool
+	socketAt                time.Time
+	connSort                int
+	connView                *connectionView
 	view                    *ruleView
 	audit                   []firewall.Finding
 	inv                     firewall.Inventory
@@ -35,12 +40,14 @@ const (
 	tabRules
 	tabServices
 	tabTraffic
+	tabConnections
+	tabEvents
 	tabDoctor
 	tabHistory
 	tabSettings
 )
 
-var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History", "Settings"}
+var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Connections", "Events", "Doctor", "History", "Settings"}
 
 func tabKey(i int) string { return fmt.Sprint((i + 1) % 10) }
 
@@ -53,7 +60,7 @@ func collect(ctx context.Context, demo bool) result {
 	if demo {
 		return result{firewall.Demo(), host.Demo()}
 	}
-	return result{firewall.Collect(ctx), host.Read()}
+	return result{firewall.Collect(ctx), host.ReadContext(ctx)}
 }
 func safe(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -153,12 +160,25 @@ func (s *state) rows() []string {
 				rows = append(rows, line)
 			}
 		}
-	case tabHistory:
-		rows = append(rows, "  Save an explicit local snapshot:", "  wallux snapshot create FILE", "", "  Compare rules, order and chain policies:", "  wallux diff OLD NEW", "", "  Verify checksum: wallux snapshot verify FILE")
+	case tabHistory, tabEvents:
+		for _, o := range s.timeline() {
+			rows = append(rows, fmt.Sprintf("%s  %-7s  %-10s %s", o.At.Format("15:04:05"), o.Level, o.Source, o.Title))
+		}
 	}
 	return rows
 }
 func (s *state) detailLines() []string {
+	if s.tab == tabConnections {
+		return s.connectionDetails()
+	}
+	if s.tab == tabHistory || s.tab == tabEvents {
+		list := s.timeline()
+		if s.selected >= 0 && s.selected < len(list) {
+			o := list[s.selected]
+			return []string{o.Title, o.At.Format(time.RFC3339), o.Source + " · " + o.Level, "", o.Evidence, "", "Local observation only."}
+		}
+		return nil
+	}
 	if s.tab == 1 && !s.chainPicker {
 		for j, r := range s.visibleRules() {
 			if j == s.selected {
@@ -177,7 +197,7 @@ func (s *state) detailLines() []string {
 				continue
 			}
 			if j == s.selected {
-				return []string{"Local socket", "Protocol: " + v.Protocol, fmt.Sprintf("Port: %d", v.Port), "Address: " + v.Address, "", "Listening/bound locally does not prove external reachability."}
+				return []string{"Local socket", "Protocol: " + v.Protocol, fmt.Sprintf("Port: %d", v.Port), "Address: " + v.Address, "Binding: " + v.Binding(), "Process: " + processText(v.Process, v.PID), s.socketTime(), "f · Related rule syntax", "", "Listening/bound locally does not prove external reachability."}
 			}
 			j++
 		}

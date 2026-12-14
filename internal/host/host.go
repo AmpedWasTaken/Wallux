@@ -2,6 +2,7 @@ package host
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -11,55 +12,29 @@ import (
 type Socket struct {
 	Protocol, Address string
 	Port              uint64
+	Process, PID      string
+	inode             string
 }
 type Interface struct {
 	Name                                   string
 	RxBytes, TxBytes, RxPackets, TxPackets uint64
 }
 type State struct {
-	Sockets    []Socket
-	Interfaces []Interface
-	Warnings   []string
+	Hostname, OS, Namespace string
+	Connections             []Connection
+	SocketWarnings          []string
+	Links                   []Link
+	Sockets                 []Socket
+	Interfaces              []Interface
+	Warnings                []string
 }
 
-func Read() State {
-	var s State
-	for _, proto := range []string{"tcp", "tcp6", "udp", "udp6"} {
-		f, e := os.Open("/proc/net/" + proto)
-		if e != nil {
-			s.Warnings = append(s.Warnings, proto+": unavailable")
-			continue
-		}
-		sc := bufio.NewScanner(f)
-		sc.Scan()
-		for sc.Scan() {
-			a := strings.Fields(sc.Text())
-			if len(a) < 4 {
-				continue
-			}
-			if strings.HasPrefix(proto, "tcp") && a[3] != "0A" {
-				continue
-			}
-			parts := strings.Split(a[1], ":")
-			if len(parts) != 2 {
-				continue
-			}
-			port, e := strconv.ParseUint(parts[1], 16, 16)
-			if e != nil {
-				continue
-			}
-			address, ok := DecodeAddress(parts[0])
-			if !ok {
-				s.Warnings = append(s.Warnings, proto+": invalid socket address")
-				continue
-			}
-			s.Sockets = append(s.Sockets, Socket{proto, address, port})
-		}
-		if sc.Err() != nil {
-			s.Warnings = append(s.Warnings, proto+": read incomplete")
-		}
-		f.Close()
-	}
+func Read() State { return ReadContext(context.Background()) }
+func ReadContext(ctx context.Context) State {
+	s := ReadSockets(ctx)
+	s.Hostname, _ = os.Hostname()
+	s.OS = operatingSystem()
+	s.Links, s.Warnings = readLinks(s.Warnings)
 	s.Interfaces, s.Warnings = readInterfaces(s.Warnings)
 	return s
 }
@@ -86,6 +61,7 @@ func readInterfaces(warnings []string) ([]Interface, []string) {
 		}
 		a := strings.Fields(line)
 		if len(a) < 16 {
+			s.Warnings = append(s.Warnings, "Incomplete interface counters: "+name)
 			continue
 		}
 		var values [4]uint64
@@ -100,6 +76,8 @@ func readInterfaces(warnings []string) ([]Interface, []string) {
 		}
 		if valid {
 			s.Interfaces = append(s.Interfaces, Interface{strings.TrimSpace(name), values[0], values[1], values[2], values[3]})
+		} else {
+			s.Warnings = append(s.Warnings, "Invalid interface counters: "+name)
 		}
 	}
 	if sc.Err() != nil {
@@ -109,5 +87,11 @@ func readInterfaces(warnings []string) ([]Interface, []string) {
 }
 
 func Demo() State {
-	return State{Sockets: []Socket{{"tcp", "0.0.0.0", 443}, {"tcp", "127.0.0.1", 5432}}, Interfaces: []Interface{{"demo0", 1280000, 420000, 1500, 600}}}
+	return State{Hostname: "demo-host", OS: "Linux (synthetic)", Namespace: "demo",
+		Connections: []Connection{
+			{Protocol: "tcp", Local: "192.0.2.10:443", Remote: "198.51.100.8:51082", State: "ESTABLISHED", Process: "demo-web", PID: "401"},
+			{Protocol: "tcp", Local: "192.0.2.10:443", Remote: "203.0.113.5:47220", State: "TIME_WAIT"},
+			{Protocol: "tcp6", Local: "[2001:db8::1]:22", Remote: "[2001:db8::2]:43300", State: "ESTABLISHED", Process: "demo-ssh", PID: "902"},
+		},
+		Sockets: []Socket{{Protocol: "tcp", Address: "0.0.0.0", Port: 443, Process: "demo-web", PID: "401"}, {Protocol: "tcp", Address: "127.0.0.1", Port: 5432, Process: "demo-db", PID: "402"}}, Interfaces: []Interface{{"demo0", 1280000, 420000, 1500, 600}}}
 }

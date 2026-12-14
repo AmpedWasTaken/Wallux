@@ -33,6 +33,8 @@ func (s *state) rowCount() int {
 	switch {
 	case s.tab == 1 && !s.chainPicker:
 		return len(s.visibleRules())
+	case s.tab == tabConnections:
+		return len(s.connections())
 	case s.tab == 2:
 		if s.filter == "" {
 			return len(s.host.Sockets)

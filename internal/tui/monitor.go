@@ -1,0 +1,252 @@
+package tui
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/AmpedWasTaken/Wallux/internal/host"
+)
+
+type observation struct {
+	At                             time.Time
+	Source, Level, Title, Evidence string
+}
+
+const eventLimit = 256
+
+func (s *state) observe(o observation, history bool) {
+	// Copy on write keeps an in-flight export immutable.
+	if history {
+		s.changes = append([]observation{o}, s.changes[:min(len(s.changes), 63)]...)
+	}
+	if !s.eventsOff {
+		s.events = append([]observation{o}, s.events[:min(len(s.events), eventLimit-1)]...)
+	}
+}
+func (s *state) timeline() []observation {
+	list := s.events
+	if s.tab == tabHistory {
+		list = s.changes
+	}
+	if s.filter == "" {
+		return list
+	}
+	var out []observation
+	for _, o := range list {
+		if match(o.Source+" "+o.Level+" "+o.Title+" "+o.Evidence, s.filter) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+func (s *state) recordInventory(before result, same bool, now time.Time) {
+	ok := len(s.inv.Sources) > 0 && len(s.inv.Warnings) == 0
+	prev := len(before.inv.Sources) > 0 && len(before.inv.Warnings) == 0
+	o := observation{now, "inventory", "INFO", "Inventory collected", fmt.Sprintf("%d rules, %d chains · %s", len(s.inv.Rules), len(s.inv.Chains), strings.Join(s.inv.Sources, ", "))}
+	switch {
+	case !ok:
+		o.Level = "UNKNOWN"
+		o.Title = "Incomplete inventory"
+		o.Evidence = "No comparison. " + strings.Join(s.inv.Warnings, " · ")
+	case prev && !same:
+		o.Level = "REVIEW"
+		o.Title = "Inventory baseline changed"
+		o.Evidence = fmt.Sprintf("Rules %d → %d, chains %d → %d. Configuration, order or coverage changed. Origin unknown.", len(before.inv.Rules), len(s.inv.Rules), len(before.inv.Chains), len(s.inv.Chains))
+	case prev:
+		o.Title = "Inventory unchanged"
+	}
+	s.observe(o, true)
+	if len(s.host.SocketWarnings) > 0 {
+		s.observe(observation{now, "sockets", "UNKNOWN", "Socket coverage limited", strings.Join(s.host.SocketWarnings, " · ")}, false)
+	}
+}
+
+func processText(process, pid string) string {
+	if pid == "" {
+		return "Unknown"
+	}
+	if process == "" {
+		process = "Unknown"
+	}
+	return process + " (" + pid + ")"
+}
+func (s *state) connections() []host.Connection {
+	if s.filter == "" && s.connSort == 0 {
+		return s.host.Connections
+	}
+	if v := s.connView; v != nil && v.sort == s.connSort && v.filter == s.filter {
+		return v.rows
+	}
+	var rows []host.Connection
+	for _, c := range s.host.Connections {
+		if match(strings.Join([]string{c.Protocol, c.State, c.Local, c.Remote, c.Process, c.PID}, " "), s.filter) {
+			rows = append(rows, c)
+		}
+	}
+	if s.connSort != 0 {
+		sort.SliceStable(rows, func(i, j int) bool {
+			a, b := rows[i], rows[j]
+			switch s.connSort {
+			case 1:
+				return a.State < b.State
+			case 2:
+				return a.Remote < b.Remote
+			default:
+				return processText(a.Process, a.PID) < processText(b.Process, b.PID)
+			}
+		})
+	}
+	s.connView = &connectionView{s.connSort, s.filter, rows}
+	return rows
+}
+
+type connectionView struct {
+	sort   int
+	filter string
+	rows   []host.Connection
+}
+
+func (s *state) connectionDetails() []string {
+	list := s.connections()
+	if s.selected < 0 || s.selected >= len(list) {
+		return nil
+	}
+	c := list[s.selected]
+	ns := s.host.Namespace
+	if ns == "" {
+		ns = "Unknown"
+	}
+	return []string{c.Protocol + " · " + c.State, "", "LOCAL", c.Local, "", "REMOTE", c.Remote, "", "PROCESS", processText(c.Process, c.PID), "First observed descriptor holder. Attribution can change.", "", "Namespace: " + ns, "Age and route unknown.", s.socketTime()}
+}
+func (s *state) socketTime() string {
+	if s.socketAt.IsZero() {
+		return "No refresh timestamp"
+	}
+	return "Sample " + s.socketAt.Format("15:04:05")
+}
+
+type socketResult struct {
+	generation uint64
+	host       host.State
+	at         time.Time
+}
+
+func (m *app) socketCmd(now time.Time) tea.Cmd {
+	if m.socketPending || m.s.loading || m.s.demo || m.socketPaused || (m.s.tab != tabConnections && m.s.tab != tabServices) || !m.workspaceActive() || now.Sub(m.s.socketAt) < 5*time.Second {
+		return nil
+	}
+	m.socketPending = true
+	generation, ctx := m.sampleGeneration, m.ctx
+	return func() tea.Msg { return socketResult{generation, host.ReadSockets(ctx), time.Now()} }
+}
+func (m *app) applySockets(v socketResult) {
+	m.socketPending = false
+	s := &m.s
+	if v.generation != m.sampleGeneration || s.loading || m.socketPaused || !m.workspaceActive() || !v.at.After(s.socketAt) {
+		return
+	}
+	var old host.Connection
+	if s.tab == tabConnections && s.selected >= 0 && s.selected < len(s.connections()) {
+		old = s.connections()[s.selected]
+	}
+	var socket host.Socket
+	if s.tab == tabServices {
+		rows := s.visibleSockets()
+		if s.selected >= 0 && s.selected < len(rows) {
+			socket = rows[s.selected]
+		}
+	}
+	if len(s.host.Connections) != len(v.host.Connections) {
+		s.observe(observation{v.at, "sockets", "INFO", "Connection record count changed", fmt.Sprintf("%d → %d local records. Includes closing connections.", len(s.host.Connections), len(v.host.Connections))}, false)
+	}
+	if len(v.host.SocketWarnings) > 0 && strings.Join(v.host.SocketWarnings, " ") != strings.Join(s.host.SocketWarnings, " ") {
+		s.observe(observation{v.at, "sockets", "UNKNOWN", "Socket coverage limited", strings.Join(v.host.SocketWarnings, " · ")}, false)
+	}
+	s.host.Connections, s.host.Sockets, s.host.Namespace, s.host.SocketWarnings = v.host.Connections, v.host.Sockets, v.host.Namespace, v.host.SocketWarnings
+	s.socketAt = v.at
+	s.connView = nil
+	if s.tab == tabConnections {
+		s.selected = max(0, min(s.selected, len(s.connections())-1))
+		for i, r := range s.connections() {
+			if r.Local == old.Local && r.Remote == old.Remote && r.Protocol == old.Protocol {
+				s.selected = i
+				break
+			}
+		}
+	} else if s.tab == tabServices {
+		rows := s.visibleSockets()
+		s.selected = max(0, min(s.selected, len(rows)-1))
+		for i, r := range rows {
+			if r == socket {
+				s.selected = i
+				break
+			}
+		}
+	}
+}
+func (m *app) monitorTitle() string {
+	s := &m.s
+	if s.tab == tabEvents {
+		if s.eventsOff {
+			return "Event recording off · Settings"
+		}
+		return "Session observations · newest first"
+	}
+	if s.tab == tabHistory {
+		return "Session history · inventory and transactions"
+	}
+	status := s.socketTime()
+	if m.socketPaused {
+		status = "Paused · " + status
+	}
+	if s.demo {
+		status = "Static fixture"
+	}
+	if len(s.host.SocketWarnings) > 0 {
+		status = "Partial · " + s.host.SocketWarnings[0] + " · " + status
+	}
+	if s.tab == tabConnections {
+		status += " · " + []string{"source order", "by state", "by remote", "by process"}[s.connSort]
+	}
+	return status
+}
+
+func (m *app) connectionRows(g layout) ([]cell, string) {
+	rows := m.s.connections()
+	title := fmt.Sprintf("Connections · %d", len(rows))
+	if len(rows) == 0 {
+		msg := "No local connection records"
+		if m.s.filter != "" {
+			msg = "No matches · Esc clears filter"
+		} else if len(m.s.host.SocketWarnings) > 0 {
+			msg = "Limited data · " + m.s.host.SocketWarnings[0]
+		}
+		return textCells([]string{msg}, g.main-4), title
+	}
+	width := g.main - 6
+	columns := []column{{"Proto", 5, false}, {"State", 11, false}, {"Remote", width - 22, false}}
+	if width >= 68 {
+		columns[2].width = (width - 25) / 2
+		columns = append(columns, column{"Local", width - 25 - columns[2].width, false})
+	}
+	if width >= 94 {
+		columns[2].width -= 10
+		columns[3].width -= 11
+		columns = append(columns, column{"Process", 18, false})
+	}
+	out := []cell{gridCell("  "+tableLine(columns, []string{"Proto", "State", "Remote", "Local", "Process"}), "brand")}
+	n := max(1, g.body-3)
+	start := scrollStart(m.s.selected, len(rows), n)
+	for i := start; i < min(start+n, len(rows)); i++ {
+		c := rows[i]
+		prefix, tone := "  ", ""
+		if i == m.s.selected {
+			prefix, tone = "▸ ", "cursor"
+		}
+		out = append(out, cell{prefix + tableLine(columns, []string{c.Protocol, c.State, c.Remote, c.Local, processText(c.Process, c.PID)}) + scrollbar(i-start, start, len(rows), n), "record:" + tone})
+	}
+	return out, title
+}
