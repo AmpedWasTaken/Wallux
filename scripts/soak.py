@@ -9,8 +9,8 @@ import time
 import pexpect
 
 seconds = int(sys.argv[2])
-if not 30 <= seconds <= 18000:
-    raise ValueError("duration must be 30 to 18000 seconds")
+if not 30 <= seconds <= 172800:
+    raise ValueError("duration must be 30 to 172800 seconds")
 sizes = [(40, 120), (30, 100), (50, 160), (24, 80), (12, 38), (66, 300)]
 with tempfile.TemporaryDirectory() as config:
     env = dict(os.environ, XDG_CONFIG_HOME=config, TERM="xterm-256color",
@@ -60,3 +60,5 @@ with tempfile.TemporaryDirectory() as config:
     finally:
         if child.isalive():
             child.close(force=True)
+    print(json.dumps(dict(completed=True, elapsed=time.monotonic()-start,
+                          requested_seconds=seconds, cycles=cycles)), flush=True)
