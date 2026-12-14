@@ -74,7 +74,7 @@ func (m *app) dashboard(g layout) []cell {
 	}
 	recovery := "No active recovery tracked"
 	if m.recoveryID != "" {
-		recovery = "Recovery · " + m.recoveryNotice
+		recovery = "Recovery · " + m.recoverySummary()
 	}
 	out = append(out, cell{" " + recovery, "muted"})
 	for _, warning := range append(append([]string{}, s.host.Warnings...), s.host.SocketWarnings...) {

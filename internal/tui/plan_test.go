@@ -48,7 +48,7 @@ func TestRefreshRevokesReview(t *testing.T) {
 	m.planArmed = true
 	rev := m.planRevision
 	m.planKey(tea.KeyPressMsg{Text: "r"})
-	m.Update(checkedPlan{m.changePlan, "stale", rev})
+	m.Update(checkedPlan{m.changePlan, "stale", rev, true})
 	if m.planArmed || m.planCheckResult != "" {
 		t.Fatal("stale result")
 	}

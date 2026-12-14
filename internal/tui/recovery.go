@@ -15,7 +15,10 @@ type recoveryPolled struct {
 	status changes.RecoveryStatus
 	err    error
 }
-type recoveryDecided struct{ id, message string }
+type recoveryDecided struct {
+	id, message string
+	sent        bool
+}
 
 func (m *app) recoveryPollCmd() tea.Cmd {
 	if m.recoveryID == "" || m.recoveryStatus.Finished() || m.recoveryPollPending {
@@ -31,10 +34,14 @@ func (m *app) applyRecoveryPoll(v recoveryPolled) {
 		return
 	}
 	if v.err != nil {
-		m.recoveryNotice = v.err.Error()
+		m.recoveryReadError = v.err.Error()
+		m.planOffset = 0
 		return
 	}
+	m.recoveryReadError = ""
 	if m.recoveryStatus.Phase != v.status.Phase {
+		m.planOffset = 0
+		m.recoveryNotice = ""
 		m.s.observe(observation{time.Now(), "recovery", "STATE", v.status.Phase, v.id + " · " + v.status.Message}, true)
 	}
 	m.recoveryStatus = v.status
@@ -45,8 +52,29 @@ func (m *app) applyRecoveryPoll(v recoveryPolled) {
 		m.draftBaseline = ""
 	}
 }
+func (m *app) recoverySummary() string {
+	if m.recoveryReadError != "" {
+		return "Unknown · " + m.recoveryReadError
+	}
+	if m.recoveryStatus.Phase == "" {
+		return "Waiting for worker status"
+	}
+	if m.recoveryDecisionPending || m.decisionSent && !m.recoveryStatus.Finished() {
+		return m.recoveryNotice
+	}
+	return m.recoveryStatus.Phase + " · " + m.recoveryStatus.Message
+}
+
+func (m *app) canDecide(keep bool) bool {
+	s := m.recoveryStatus
+	if m.recoveryID == "" || s.Phase != "awaiting" || m.recoveryDecisionPending || m.decisionSent || m.recoveryReadError != "" {
+		return false
+	}
+	return time.Now().Before(s.Deadline)
+}
+
 func (m *app) recoveryDecision(keep bool) tea.Cmd {
-	if m.recoveryID == "" || m.recoveryDecisionPending || m.recoveryStatus.Finished() {
+	if !m.canDecide(keep) {
 		return nil
 	}
 	id := m.recoveryID
@@ -55,15 +83,17 @@ func (m *app) recoveryDecision(keep bool) tea.Cmd {
 	return func() tea.Msg {
 		err := changes.RequestRecovery(id, keep)
 		if err != nil {
-			return recoveryDecided{id, err.Error()}
+			return recoveryDecided{id, err.Error(), false}
 		}
-		return recoveryDecided{id, "Decision submitted; awaiting independent service verification."}
+		return recoveryDecided{id, "Decision submitted. Waiting for verification.", true}
 	}
 }
 func (m *app) applyRecoveryDecision(v recoveryDecided) {
 	m.recoveryDecisionPending = false
 	if v.id == m.recoveryID && !m.recoveryStatus.Finished() {
 		m.recoveryNotice = v.message
+		m.decisionSent = v.sent
+		m.planOffset = 0
 	}
 }
 func (m *app) recoveryLines() []string {
@@ -76,15 +106,28 @@ func (m *app) recoveryLines() []string {
 	}
 	if m.recoveryID != "" {
 		s := m.recoveryStatus
-		out = append(out, "Transaction: "+m.recoveryID, "State: "+s.Phase, s.Message)
-		if !s.Deadline.IsZero() && !s.Finished() {
+		if m.recoveryReadError != "" {
+			out = append(out, "Status unknown · "+m.recoveryReadError, "Check from an independent console.", "wallux recovery status "+m.recoveryID)
+			return out
+		}
+		if s.Phase != "" {
+			out = append(out, "State: "+s.Phase, s.Message)
+		}
+		out = append(out, "Transaction: "+m.recoveryID)
+		if !s.Deadline.IsZero() && s.Phase == "awaiting" {
 			out = append(out, fmt.Sprintf("Recovery deadline: %s (%d seconds left)", s.Deadline.Format("15:04:05"), max(0, int(time.Until(s.Deadline).Seconds()))))
 		}
-		if s.Phase == "awaiting" {
-			out = append(out, "C (uppercase) keep only after independent access test; z rollback.")
+		if m.canDecide(true) {
+			out = append(out, "C (uppercase) keep only after independent access test. z requests rollback.")
+		}
+		if s.Phase == "rollback-failed" {
+			out = append(out, "Inspect the independent service now. Recovery has not been verified.", "wallux recovery status "+m.recoveryID)
+		}
+		if s.Phase == "awaiting" && !s.Deadline.IsZero() && !time.Now().Before(s.Deadline) {
+			out = append(out, "Deadline passed. Waiting for the worker result.")
 		}
 		if s.Finished() {
-			out = append(out, "Esc returns; refresh inventory before preparing new changes.")
+			out = append(out, "Esc returns and refreshes the inventory.")
 		}
 	}
 	if m.recoveryNotice != "" {

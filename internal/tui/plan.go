@@ -43,13 +43,35 @@ func (m *app) openPlan() {
 		}
 	}
 	m.planOffset = 0
-	m.planChecking = false
+	m.planChecking, m.planPassed = false, false
+	m.planRevision++
+	m.recoveryReadError = ""
+	m.decisionSent = false
 	m.planCheckResult = ""
 	m.planArmed = false
 	m.recoveryID, m.recoveryNotice = "", ""
 	m.recoveryStatus = changes.RecoveryStatus{}
 }
 
+// Use the immutable collection's precomputed baseline during rendering.
+// Manually constructed models have no collection result yet.
+func (m *app) planCurrent() bool {
+	if m.changePlan == nil {
+		return false
+	}
+	if m.s.baseline != "" {
+		return m.s.baseline == m.changePlan.Baseline
+	}
+	return m.changePlan.Check(m.s.inv) == nil
+}
+func (m *app) checkAvailable() bool {
+	return !m.s.demo && !m.s.loading && !m.planChecking && !m.planStarting &&
+		m.recoveryID == "" && m.planSyntax != "" && m.syntaxReason == "" && m.planCurrent()
+}
+func (m *app) reviewAvailable() bool {
+	return m.managed && m.planPassed && m.checkAvailable() && len(m.s.inv.Sources) > 0 &&
+		len(m.s.inv.Warnings) == 0 && changes.ManagedScope(*m.changePlan) == nil
+}
 func (m *app) planLines() []string {
 	p := m.changePlan
 	if p == nil {
@@ -66,9 +88,19 @@ func (m *app) planLines() []string {
 		if err := changes.ManagedScope(*p); err != nil {
 			out = append(out, "Live review unavailable · "+err.Error())
 		}
+		if m.recoveryID == "" && !m.planStarting {
+			switch {
+			case len(m.s.inv.Sources) == 0 || len(m.s.inv.Warnings) > 0:
+				out = append(out, "Live review blocked by incomplete inventory.")
+			case !m.planPassed && !m.planChecking && m.checkAvailable() && changes.ManagedScope(*p) == nil:
+				out = append(out, "Press b to check this plan before live review.")
+			}
+		}
 		out = append(out, m.recoveryLines()...)
 	}
-	if m.recoveryID != "" {
+	if m.planStarting {
+		out[0] = "REQUESTING INDEPENDENT RECOVERY"
+	} else if m.recoveryID != "" {
 		out[0] = "EXPERIMENTAL LIVE TRANSACTION"
 	}
 	if m.planChecking {
@@ -77,24 +109,38 @@ func (m *app) planLines() []string {
 	if m.planCheckResult != "" {
 		out = append(out, m.planCheckResult)
 	}
-	if err := p.Check(m.s.inv); err != nil {
-		out = append(out, "STALE: "+err.Error())
-	} else {
+	if !m.planCurrent() {
+		out = append(out, "STALE: observed configuration changed. Rebuild and review the plan.")
+	} else if m.recoveryID == "" && !m.planStarting {
 		out = append(out, "Observed baseline matches the collected inventory.")
 	}
 	if m.s.loading {
 		out = append(out, "Refreshing inventory…")
 	}
-	for _, warning := range p.Warnings {
-		out = append(out, "! "+warning)
+	if m.recoveryID == "" && !m.planStarting {
+		for _, warning := range p.Warnings {
+			out = append(out, "! "+warning)
+		}
 	}
 	for _, op := range p.Operations {
-		out = append(out, fmt.Sprintf(" %s · %s · original #%d · position %d", strings.ToUpper(op.Kind), op.Target, op.Existing.Position, op.Position))
+		label := strings.ToUpper(op.Kind) + " · " + op.Target.String()
+		if op.Existing.Position > 0 {
+			label += fmt.Sprintf(" · original #%d", op.Existing.Position)
+		}
+		if op.Position > 0 {
+			label += fmt.Sprintf(" · position %d", op.Position)
+		} else if op.Kind == "add" {
+			label += " · append"
+		}
+		out = append(out, label)
 	}
 	for _, c := range p.Chains {
 		out = append(out, "", c.Target.String()+" · policy "+c.Policy, "BEFORE")
 		for i, r := range c.Before {
 			out = append(out, fmt.Sprintf("  %d  %s", i+1, r.Raw))
+		}
+		if len(c.Before) == 0 {
+			out = append(out, "  No rules in this chain")
 		}
 		out = append(out, "AFTER (proposed)")
 		for i, r := range c.After {
@@ -123,7 +169,15 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	if m.showSyntax {
 		return nil
 	}
-	if m.recoveryID != "" && !m.recoveryStatus.Finished() {
+	if m.recoveryID != "" && m.recoveryStatus.Finished() {
+		if v.String() == "esc" {
+			m.changePlan = nil
+			m.s.loading = true
+			return m.collectCmd()
+		}
+		return nil
+	}
+	if m.recoveryID != "" {
 		switch v.String() {
 		case "C":
 			return m.recoveryDecision(true)
@@ -136,31 +190,23 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	}
 	switch v.String() {
 	case "f3":
-		if m.planSyntax != "" && !m.s.loading && !m.planArmed && m.recoveryID == "" && m.changePlan.Check(m.s.inv) == nil {
+		if m.checkAvailable() && !m.planArmed {
 			m.showSyntax = true
 			m.planOffset = 0
 		}
 	case "a":
-		if m.managed && (m.syntaxReason != "" || changes.ManagedScope(*m.changePlan) != nil) {
-			m.planArmed = false
-			m.planOffset = 0
-			m.planCheckResult = "Review unavailable for this plan."
-			return nil
-		}
-		if m.managed && (len(m.s.inv.Sources) == 0 || len(m.s.inv.Warnings) > 0 || m.changePlan.Check(m.s.inv) != nil) {
-			m.planArmed = false
-			m.planOffset = 0
-			m.planCheckResult = "Review unavailable. Refresh a complete inventory and rebuild the plan."
-			return nil
-		}
-		if m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
-			m.planArmed = true
-			m.planOffset = 0
+		m.planArmed = m.reviewAvailable()
+		m.planOffset = 0
+		if m.managed && !m.planArmed && m.planCheckResult == "" && !m.planChecking {
+			m.planCheckResult = "Review requires a complete inventory and a successful check of a supported plan."
 		}
 	case "A":
-		if m.planArmed && m.syntaxReason == "" && changes.ManagedScope(*m.changePlan) == nil && len(m.s.inv.Sources) > 0 && len(m.s.inv.Warnings) == 0 && m.changePlan.Check(m.s.inv) == nil && m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
+		if m.planArmed && m.reviewAvailable() {
 			m.planArmed = false
 			m.planStarting = true
+			m.planPassed = false
+			m.planOffset = 0
+			m.recoveryNotice = ""
 			plan, ctx := *m.changePlan, m.ctx
 			return func() tea.Msg {
 				id, err := changes.StartRecovery(ctx, plan)
@@ -178,13 +224,16 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 		}
 		m.changePlan = nil
 	case "b":
-		m.planArmed = false
+		m.planArmed, m.planPassed = false, false
 		m.planOffset = 0
 		if m.s.demo {
 			m.planCheckResult = "Backend checks are unavailable in demo mode."
 			return nil
 		}
-		if m.syntaxReason != "" || m.changePlan.Check(m.s.inv) != nil {
+		if m.planChecking {
+			return nil
+		}
+		if !m.checkAvailable() {
 			m.planCheckResult = "Backend check unavailable. Review plan compatibility and refresh."
 			return nil
 		}
@@ -194,14 +243,15 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 			plan, ctx, revision := m.changePlan, m.ctx, m.planRevision
 			return func() tea.Msg {
 				message := "Native nftables backend check passed (no changes applied)."
-				if err := changes.CheckNFT(ctx, *plan); err != nil {
+				err := changes.CheckNFT(ctx, *plan)
+				if err != nil {
 					message = "Backend check unavailable or failed: " + err.Error()
 				}
-				return checkedPlan{plan, message, revision}
+				return checkedPlan{plan, message, revision, err == nil}
 			}
 		}
 	case "r":
-		m.planArmed = false
+		m.planArmed, m.planPassed = false, false
 		m.planRevision++
 		m.planChecking = false
 		m.planCheckResult = ""
@@ -217,4 +267,5 @@ type checkedPlan struct {
 	plan     *changes.Plan
 	message  string
 	revision uint64
+	passed   bool
 }

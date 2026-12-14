@@ -22,6 +22,8 @@ type collected struct {
 type tick time.Time
 
 type app struct {
+	planPassed, decisionSent                                         bool
+	recoveryReadError                                                string
 	comparison                                                       *interfaceReport
 	planSyntax, syntaxReason                                         string
 	showSyntax                                                       bool
@@ -185,7 +187,7 @@ func (m *app) installCollection(v collected) {
 	if len(s.inv.Sources) > 0 && len(s.inv.Warnings) == 0 {
 		s.updated = s.sampled
 	}
-	m.planArmed = false
+	m.planArmed, m.planPassed = false, false
 	m.planCheckResult = ""
 	m.planChecking = false
 	m.planRevision++
@@ -279,6 +281,11 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case tea.BlurMsg:
 		m.planArmed = false
+		if m.planPassed || m.planChecking {
+			m.planRevision++
+			m.planChecking, m.planPassed = false, false
+			m.planCheckResult = "Focus lost. Repeat the backend check before review."
+		}
 		m.clearPointer()
 	case tea.WindowSizeMsg:
 		m.clearPointer()
@@ -291,13 +298,18 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case collected:
 		m.installCollection(v)
 	case checkedPlan:
-		if m.changePlan == v.plan && m.planRevision == v.revision {
+		if m.changePlan == v.plan && m.planRevision == v.revision && m.planChecking {
 			m.planChecking = false
+			m.planPassed = v.passed
+			m.planOffset = 0
 			m.planCheckResult = v.message
 		}
 	case recoveryStarted:
 		m.planStarting = false
 		m.recoveryID, m.recoveryNotice = v.id, v.message
+		m.planOffset = 0
+		m.planPassed = false
+		m.planCheckResult = ""
 	case journalResult:
 		m.applyJournal(v)
 	case socketResult:

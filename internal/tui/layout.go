@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
 
@@ -381,7 +380,13 @@ func (m *app) renderBase() string {
 		if m.builder != nil {
 			inspector = m.formInspector(g)
 		}
-		if m.draftView && m.builder == nil {
+		if m.changePlan != nil && (m.planStarting || m.recoveryID != "") {
+			lines := []string{"Recovery service", "", "Starting…"}
+			if m.recoveryID != "" {
+				lines = []string{"Recovery service", "", m.recoverySummary(), "", "Verify the result from a separate session.", "", "wallux recovery status " + m.recoveryID}
+			}
+			inspector = textCells(lines, g.inspector-4)
+		} else if m.draftView && m.builder == nil {
 			lines := []string{"Session drafts", "Not applied or persisted."}
 			if len(m.drafts) > 0 {
 				d := m.drafts[m.draftIndex]
@@ -486,10 +491,10 @@ func (m *app) renderBase() string {
 		}
 		if !s.demo && m.recoveryID == "" {
 			footer = " ↑↓ Scroll  r Refresh  Esc Back"
-			if m.planSyntax != "" {
+			if m.checkAvailable() {
 				footer = " F3 JSON  b NFT check " + footer
 			}
-			if m.managed && m.planSyntax != "" && changes.ManagedScope(*m.changePlan) == nil {
+			if m.reviewAvailable() {
 				footer = " a Review apply " + footer
 			}
 			if m.showSyntax {
@@ -503,9 +508,12 @@ func (m *app) renderBase() string {
 			footer = " Starting independent service…"
 		}
 		if m.recoveryID != "" {
-			footer = " C Keep after access test  z Rollback  q Quit"
+			footer = " ↑↓ Scroll  q Quit"
+			if m.canDecide(true) {
+				footer = " z Rollback  C Keep after access test  q Quit"
+			}
 			if m.recoveryStatus.Finished() {
-				footer = " Esc Back  ·  Refresh before next plan"
+				footer = " Esc Back and refresh  ↑↓ Scroll"
 			}
 		}
 	}
@@ -518,6 +526,19 @@ func (m *app) renderBase() string {
 		filter = "COMMAND PALETTE"
 	}
 	bottom := " LOCAL ONLY  ·  No automatic firewall changes"
+	if m.changePlan != nil && m.managed {
+		switch {
+		case m.planStarting:
+			bottom = " Starting recovery service · verify status independently"
+		case m.recoveryID != "":
+			bottom = " Recovery · " + m.recoverySummary()
+			filter = "TRANSACTION · " + m.recoveryID
+		case m.planChecking:
+			bottom = " Checking native transaction · no changes applied"
+		case m.planPassed:
+			bottom = " Backend check passed · no changes applied"
+		}
+	}
 	if m.dialog == nil && m.commands == nil && m.builder == nil && !m.draftView && m.changePlan == nil && !m.help && !s.search && !s.detail {
 		bottom = " " + m.focusLabel() + " ·" + m.paneStatus() + " · Ctrl+K Commands · F6 Save settings"
 		if m.activePane() == paneNav {

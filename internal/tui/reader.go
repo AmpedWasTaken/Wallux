@@ -10,7 +10,11 @@ import (
 func (m *app) readerRows(g layout) ([]cell, string, *int) {
 	switch {
 	case m.changePlan != nil:
-		return textCells(m.planLines(), g.main-4), "CHANGE PREVIEW", &m.planOffset
+		title := "CHANGE PREVIEW"
+		if m.planStarting || m.recoveryID != "" {
+			title = "TRANSACTION"
+		}
+		return textCells(m.planLines(), g.main-4), title, &m.planOffset
 	case m.help:
 		return shortcutRows(g.main - 4), "Keyboard shortcuts", &m.helpOffset
 	case m.s.tab == tabTraffic && m.comparison != nil:

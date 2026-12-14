@@ -2,6 +2,7 @@ package tui
 
 import (
 	tea "charm.land/bubbletea/v2"
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 	"os"
@@ -157,4 +158,13 @@ func TestCaptureReadme(t *testing.T) {
 		t.Fatal("no preview")
 	}
 	save("preview")
+	// Render an in-memory worker failure with a synthetic status label.
+	// No command is executed and the normal demo cannot enter manage mode.
+	m = managedPreview(t)
+	m.s.demo = true
+	m.noColor = false
+	m.setTab(tabChanges)
+	m.recoveryID = "00000000000000000000000000000000"
+	m.recoveryStatus = changes.RecoveryStatus{ID: m.recoveryID, Phase: "rollback-failed", Message: "nft unavailable"}
+	save("recovery")
 }
