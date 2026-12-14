@@ -1,0 +1,77 @@
+#!/bin/bash
+# Executed exclusively by the disposable guest service, never on a runner.
+set -euo pipefail
+grep -qw 'wallux.drill=1' /proc/cmdline
+test "$(cat /sys/class/dmi/id/product_name)" = WalluxDrill
+test "$(ls /sys/class/net)" = lo
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "WALLUX_DRILL_FAILED line $LINENO"; journalctl -b --no-pager -n 40; fi; systemctl --no-block poweroff' EXIT
+ip link set lo up
+for pkg in /opt/drill/*.deb; do
+    dpkg -i "$pkg"
+    test "$(stat -c '%u:%g:%a' /usr/bin/wallux)" = 0:0:755
+    test "$(wallux version)" = "wallux $(dpkg-deb -f "$pkg" Version)"
+done
+echo WALLUX_GUEST_PACKAGES_OK
+ssh-keygen -A
+install -d -m 700 /root/.ssh
+ssh-keygen -q -t ed25519 -N '' -f /run/drill-key
+cp /run/drill-key.pub /root/.ssh/authorized_keys
+install -d -m 755 /run/sshd
+/usr/sbin/sshd -f /dev/null -o UsePAM=yes -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o PermitRootLogin=prohibit-password -p 2222
+printf '[127.0.0.1]:2222 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /run/known_hosts
+client=(ssh -p 2222 -o ConnectTimeout=8 -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile=/run/known_hosts -i /run/drill-key)
+access() {
+    "${client[@]}" root@127.0.0.1 'wallux version'
+}
+access
+nft add table inet wallux
+nft 'add chain inet wallux input { type filter hook input priority 10; policy accept; }'
+nft -j list ruleset > /run/baseline
+phase() {
+    wallux recovery status "$id" > /run/phase
+    sed -n 's/.*"Phase": "\([^"]*\)".*/\1/p' /run/phase
+}
+wait_for_phase(){
+    local deadline=$((SECONDS + $2))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        current=$(phase)
+        if [ "$current" = "$1" ]; then return 0; fi
+        case "$current" in failed|kept|rollback-failed) break;; esac
+        sleep 1
+    done
+    cat /run/phase
+    return 1
+}
+for scenario in restart disconnect; do
+    echo "Starting $scenario"
+    : > /run/terminal
+    "${client[@]}" -tt root@127.0.0.1 /usr/local/bin/wallux-drill > /run/terminal 2>&1 &
+    client_pid=$!
+    for _ in {1..45}; do
+        id=$(tr -d '\r' < /run/terminal | grep -Ex '[0-9a-f]{32}' || true)
+        if [ -n "$id" ]; then break; fi
+        kill -0 "$client_pid" || break
+        sleep 1
+    done
+    if ! [[ "$id" =~ ^[0-9a-f]{32}$ ]]; then cat /run/terminal; exit 1; fi
+    wait_for_phase awaiting 45
+    nft -j list ruleset | grep -F "wallux:$id:0" >/dev/null
+    kill -KILL "$client_pid"
+    wait "$client_pid" || true
+    access
+    if [ "$scenario" = restart ]; then
+        systemctl kill --kill-whom=main --signal=KILL "wallux-recovery-$id.service"
+        wait_for_phase rolled-back 35
+    else
+        start=$SECONDS
+        wait_for_phase rolled-back 125
+        test $((SECONDS-start)) -ge 60
+    fi
+    nft -j list ruleset > /run/observed
+    cmp /run/baseline /run/observed
+    access
+    echo "WALLUX_RECOVERY_OK $scenario"
+done
+dpkg --remove wallux
+test ! -e /usr/bin/wallux
+echo WALLUX_DRILL_PASSED
