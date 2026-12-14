@@ -26,6 +26,7 @@ const recoveryWindow = 90 * time.Second
 type RecoveryStatus struct {
 	ID, Phase, Message string
 	Deadline           time.Time
+	Handles            []uint64 `json:",omitempty"`
 }
 
 func (s RecoveryStatus) Finished() bool {
@@ -230,11 +231,9 @@ func StartRecovery(ctx context.Context, p Plan) (string, error) {
 	if err = preflightManaged(inv, p); err != nil {
 		return "", err
 	}
-	// Store only the typed operation list and baseline, never executable input.
-	p, err = Build(inv, p.Operations)
-	if err != nil {
-		return "", err
-	}
+	// preflightManaged rebuilt the typed operations. Keep the durable request
+	// independent of the size and contents of the preview.
+	p = Plan{Operations: p.Operations, Baseline: p.Baseline}
 	var raw [16]byte
 	if _, err = rand.Read(raw[:]); err != nil {
 		return "", err
@@ -360,11 +359,11 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 		if err := save("rolling-back", reason); err != nil {
 			return err
 		}
-		if err := rollbackTagged(context.Background(), req.Plan, id); err != nil {
+		if err := rollbackVerified(context.Background(), req.Plan, id, s.Handles); err != nil {
 			_ = save("rollback-failed", err.Error())
 			return err // systemd retries on failure
 		}
-		return save("rolled-back", "Transaction-tagged rules removed; unrelated rules were not restored or replaced")
+		return save("rolled-back", reason+". Transaction-tagged rules removed. Observed baseline verified.")
 	}
 	if s.Finished() {
 		return nil
@@ -404,7 +403,7 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 	if _, err = nftCommand(ctx, data, "--json", "--file", "-"); err != nil {
 		return recoverRules("Apply failed or uncertain: " + err.Error())
 	}
-	if err = verifyTagged(ctx, req.Plan, id); err != nil {
+	if s.Handles, err = verifyAndRecord(ctx, req.Plan, id, nil); err != nil {
 		return recoverRules("Post-apply verification failed: " + err.Error())
 	}
 	if err = save("awaiting", "Test management access independently before confirming"); err != nil {
@@ -414,7 +413,7 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 		decision, err := os.ReadFile(filepath.Join(dir, "decision"))
 		if err == nil {
 			if string(decision) == "keep" && time.Now().Before(s.Deadline) {
-				if err = verifyTagged(ctx, req.Plan, id); err != nil {
+				if _, err = verifyAndRecord(ctx, req.Plan, id, s.Handles); err != nil {
 					return recoverRules("Final verification failed: " + err.Error())
 				}
 				if time.Now().Before(s.Deadline) {

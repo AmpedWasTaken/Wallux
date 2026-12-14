@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,13 +42,13 @@ func trustedTool(name string) (string, error) {
 	return "", fmt.Errorf("%s unavailable", name)
 }
 
-type cappedOutput struct{ bytes.Buffer }
+type cappedOutput struct{ buf bytes.Buffer }
 
 func (b *cappedOutput) Write(p []byte) (int, error) {
-	if len(p) > 32<<20-b.Len() {
+	if len(p) > 32<<20-b.buf.Len() {
 		return 0, fmt.Errorf("nft output exceeds limit")
 	}
-	return b.Buffer.Write(p)
+	return b.buf.Write(p)
 }
 func nftCommand(ctx context.Context, data []byte, args ...string) ([]byte, error) {
 	path, err := trustedTool("nft")
@@ -57,6 +58,7 @@ func nftCommand(ctx context.Context, data []byte, args ...string) ([]byte, error
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.WaitDelay = time.Second
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
 	if data != nil {
 		cmd.Stdin = bytes.NewReader(data)
@@ -68,7 +70,7 @@ func nftCommand(ctx context.Context, data []byte, args ...string) ([]byte, error
 	if err = cmd.Run(); err != nil {
 		return nil, fmt.Errorf("nft: %w: %s", err, diag.data)
 	}
-	return out.Bytes(), nil
+	return out.buf.Bytes(), nil
 }
 
 type taggedRule struct {
@@ -104,11 +106,11 @@ func taggedTransaction(inv firewall.Inventory, p Plan, id string) ([]byte, error
 	return json.Marshal(doc)
 }
 func taggedRules(ctx context.Context, p Plan, id string) ([]taggedRule, error) {
-	data, err := nftCommand(ctx, nil, "-j", "-a", "list", "ruleset")
+	data, err := nftCommand(ctx, nil, "-j", "-a", "-n", "list", "ruleset")
 	if err != nil {
 		return nil, err
 	}
-	return parseTagged(data, p, id)
+	return matchTransaction(data, p, id)
 }
 func parseTagged(data []byte, p Plan, id string) ([]taggedRule, error) {
 	var doc struct {
@@ -143,6 +145,9 @@ func parseTagged(data []byte, p Plan, id string) ([]taggedRule, error) {
 	return out, nil
 }
 func rollbackTagged(ctx context.Context, p Plan, id string) error {
+	return rollbackVerified(ctx, p, id, nil)
+}
+func rollbackVerified(ctx context.Context, p Plan, id string, receipt []uint64) error {
 	if err := managedPlan(p); err != nil {
 		return err
 	}
@@ -151,6 +156,9 @@ func rollbackTagged(ctx context.Context, p Plan, id string) error {
 		return err
 	}
 	if len(rows) > 0 {
+		if len(rows) != len(p.Operations) || !receiptMatches(rows, receipt) {
+			return fmt.Errorf("transaction incomplete or handles changed, manual review required")
+		}
 		type obj = map[string]any
 		commands := []obj{}
 		for _, r := range rows {
@@ -163,6 +171,15 @@ func rollbackTagged(ctx context.Context, p Plan, id string) error {
 		if _, err = nftCommand(ctx, data, "--check", "--json", "--file", "-"); err != nil {
 			return err
 		}
+		// Check the full content and handles again after check mode. This narrows
+		// the race window but cannot replace exclusive ownership of the table.
+		fresh, e := taggedRules(ctx, p, id)
+		if e != nil {
+			return e
+		}
+		if !slices.Equal(rows, fresh) {
+			return fmt.Errorf("transaction changed while preparing rollback")
+		}
 		if _, err = nftCommand(ctx, data, "--json", "--file", "-"); err != nil {
 			return err
 		}
@@ -174,36 +191,50 @@ func rollbackTagged(ctx context.Context, p Plan, id string) error {
 	if len(rows) != 0 {
 		return fmt.Errorf("tagged rules remain after rollback")
 	}
+	if err := p.Check(firewall.Collect(ctx)); err != nil {
+		return fmt.Errorf("transaction tags absent but the original baseline is unverified: %w", err)
+	}
 	return nil
 }
 func verifyTagged(ctx context.Context, p Plan, id string) error {
+	_, err := verifyAndRecord(ctx, p, id, nil)
+	return err
+}
+
+func verifyAndRecord(ctx context.Context, p Plan, id string, receipt []uint64) ([]uint64, error) {
 	rows, err := taggedRules(ctx, p, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if len(rows) != len(p.Operations) {
-		return fmt.Errorf("not all transaction rules were observed")
+	if len(rows) != len(p.Operations) || !receiptMatches(rows, receipt) {
+		return nil, fmt.Errorf("transaction incomplete or handles changed")
 	}
 	inv := firewall.Collect(ctx)
-	expected := map[string]bool{}
-	for i := range p.Operations {
-		expected[tagFor(id, i)] = true
-	}
 	kept := make([]firewall.Rule, 0, len(inv.Rules))
-	count := 0
+	next := 0
 	for _, r := range inv.Rules {
 		var raw struct{ Comment string }
-		if r.Backend == "nftables" && json.Unmarshal([]byte(r.Raw), &raw) == nil && expected[raw.Comment] {
-			count++
+		if r.Backend == "nftables" && json.Unmarshal([]byte(r.Raw), &raw) == nil && strings.HasPrefix(raw.Comment, "wallux:"+id+":") {
+			if next >= len(rows) || rows[next].Comment != raw.Comment || rows[next].Chain != r.Chain || rows[next].Family != r.Family || rows[next].Table != r.Table {
+				return nil, fmt.Errorf("transaction inventory changed during verification")
+			}
+			next++
 			continue
 		}
 		kept = append(kept, r)
 	}
-	if count != len(p.Operations) {
-		return fmt.Errorf("transaction inventory incomplete")
+	if next != len(rows) {
+		return nil, fmt.Errorf("transaction inventory incomplete")
 	}
 	inv.Rules = kept
-	return p.Check(inv)
+	if err = p.Check(inv); err != nil {
+		return nil, err
+	}
+	handles := make([]uint64, len(rows))
+	for i, r := range rows {
+		handles[i] = r.Handle
+	}
+	return handles, nil
 }
 
 // Reject restrictive changes touching any observed local socket port, even if
