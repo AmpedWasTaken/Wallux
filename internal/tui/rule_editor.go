@@ -331,22 +331,39 @@ func (m *app) appendDraft(d ruleDraft) {
 }
 
 // Rule actions use the same visible footer text and mouse offsets.
-var ruleActions = []struct{ label, key string }{
-	{"n New", "n"}, {"e Edit", "e"}, {"d Copy", "d"}, {"x Delete", "x"}, {"K Up", "K"}, {"J Down", "J"}, {"w Queue", "w"}, {"c Chains", "c"}, {"/ Search", "/"},
+func (m *app) ruleActions() []toolButton {
+	actions := []toolButton{
+		{"n New", "n"}, {"e Edit", "e"}, {"/ Search", "/"}, {"? Help", "?"},
+		{"w Queue", "w"}, {"c Chains", "c"}, {"s Sort", "s"}, {"Space Mark", "space"},
+		{"d Copy", "d"}, {"x Delete", "x"}, {"K Up", "K"}, {"J Down", "J"}, {"p Presets", "p"},
+	}
+	used := 1
+	for i, action := range actions {
+		if used+len(action.label) > m.width {
+			return actions[:i]
+		}
+		used += len(action.label) + 2
+	}
+	return actions
 }
 
-func ruleActionFooter() string {
+func (m *app) ruleActionFooter() string {
 	var labels []string
-	for _, a := range ruleActions {
+	for _, a := range m.ruleActions() {
 		labels = append(labels, a.label)
 	}
 	return " " + strings.Join(labels, "  ")
 }
+
 func (m *app) ruleFooterClick(x int) {
 	pos := 1
-	for _, a := range ruleActions {
+	for _, a := range m.ruleActions() {
 		if x >= pos && x < pos+len(a.label) {
-			m.key(tea.KeyPressMsg{Text: a.key})
+			if a.key == "space" {
+				m.key(tea.KeyPressMsg{Code: tea.KeySpace})
+			} else {
+				m.key(tea.KeyPressMsg{Text: a.key})
+			}
 			return
 		}
 		pos += len(a.label) + 2

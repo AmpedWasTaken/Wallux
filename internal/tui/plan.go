@@ -93,16 +93,15 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	if m.planStarting {
 		return nil
 	}
+	if m.scrollReader(v.String()) {
+		return nil
+	}
 	if m.recoveryID != "" && !m.recoveryStatus.Finished() {
 		switch v.String() {
 		case "C":
 			return m.recoveryDecision(true)
 		case "z":
 			return m.recoveryDecision(false)
-		case "up", "k":
-			m.planOffset = max(0, m.planOffset-1)
-		case "down", "j":
-			m.planOffset++
 		case "q":
 			return tea.Quit
 		}
@@ -134,18 +133,6 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		m.changePlan = nil
-	case "up", "k":
-		m.planOffset = max(0, m.planOffset-1)
-	case "down", "j":
-		m.planOffset++
-	case "pgup":
-		m.planOffset = max(0, m.planOffset-max(1, m.height-8))
-	case "pgdown":
-		m.planOffset += max(1, m.height-8)
-	case "home":
-		m.planOffset = 0
-	case "end":
-		m.planOffset = 1 << 30
 	case "b":
 		if !m.planChecking && !m.s.demo && !m.s.loading {
 			m.planChecking = true

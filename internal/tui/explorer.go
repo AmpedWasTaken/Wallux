@@ -24,13 +24,44 @@ func chainContexts(inv firewall.Inventory) []string {
 	return out
 }
 
+func (s *state) matchesRule(r firewall.Rule) bool {
+	return (s.chain == "" || r.Context() == s.chain) && (s.filter == "" || match(r.Context()+" "+r.Raw, s.filter))
+}
+
+// Counting must not sort or explain the whole inventory on every mouse move.
+func (s *state) rowCount() int {
+	switch {
+	case s.tab == 1 && !s.chainPicker:
+		if s.chain == "" && s.filter == "" {
+			return len(s.inv.Rules)
+		}
+		n := 0
+		for _, r := range s.inv.Rules {
+			if s.matchesRule(r) {
+				n++
+			}
+		}
+		return n
+	case s.tab == 2:
+		if s.filter == "" {
+			return len(s.host.Sockets)
+		}
+		n := 0
+		for _, v := range s.host.Sockets {
+			if s.matchesSocket(v) {
+				n++
+			}
+		}
+		return n
+	default:
+		return len(s.rows())
+	}
+}
+
 func (s *state) visibleRules() []firewall.Rule {
 	var out []firewall.Rule
 	for _, r := range s.inv.Rules {
-		if s.chain != "" && r.Context() != s.chain {
-			continue
-		}
-		if match(r.Context()+" "+r.Raw, s.filter) {
+		if s.matchesRule(r) {
 			out = append(out, r)
 		}
 	}
@@ -61,4 +92,22 @@ func (s *state) selectChain() {
 	s.selected = 0
 	s.detail = false
 	s.filter = ""
+}
+
+func (m *app) openChainPicker() {
+	m.chainReturn, m.chainReturnValid = m.cursorRef()
+	s := &m.s
+	s.chainPicker, s.detail = true, false
+	s.selected, s.detailOffset = 0, 0
+	for i, context := range chainContexts(s.inv) {
+		if context == s.chain {
+			s.selected = i + 1
+			break
+		}
+	}
+}
+func (m *app) cancelChainPicker() {
+	m.s.chainPicker = false
+	m.restoreCursor(m.chainReturn, m.chainReturnValid)
+	m.chainReturnValid = false
 }

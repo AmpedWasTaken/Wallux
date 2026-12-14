@@ -227,7 +227,7 @@ func (m *app) hintLayer() *lipgloss.Layer {
 	w := min(m.width-2, max(24, lipgloss.Width(msg)+4))
 	// Place tips above the footer, away from the toolbar click targets.
 	content := strings.Join(m.panel("Hint", []cell{{" " + msg, "info"}}, w, 3), "\n")
-	return lipgloss.NewLayer(content).ID("hint").X(max(0, (m.width-w)/2)).Y(m.height - 5).Z(5)
+	return lipgloss.NewLayer(content).ID("hint").X(max(0, (m.width-w)/2)).Y(m.height - 6).Z(5)
 }
 func (m *app) paneStatus() string { return fmt.Sprintf(" F7 Pane: %s · F1 Hint", m.paneLabel()) }
 

@@ -81,9 +81,9 @@ func (m *app) dialogRows(g layout) []cell {
 		stage = "▸Stage deletion "
 	}
 	out = append(out,
-		cell{prefix + "┌" + strings.Repeat("─", 8) + "┐ ┌" + strings.Repeat("─", 16) + "┐", "muted"},
-		cell{prefix + "│" + cancel + "│ │" + stage + "│", "brand"},
-		cell{prefix + "└" + strings.Repeat("─", 8) + "┘ └" + strings.Repeat("─", 16) + "┘", "muted"})
+		cell{prefix + "┌" + strings.Repeat("─", 8) + "┐ ┌" + strings.Repeat("─", 16) + "┐", "border"},
+		gridCell(prefix+"│"+cancel+"│ │"+stage+"│", "brand"),
+		cell{prefix + "└" + strings.Repeat("─", 8) + "┘ └" + strings.Repeat("─", 16) + "┘", "border"})
 	return out
 }
 func (m *app) dialogMouse(v pointerEvent, g layout) {

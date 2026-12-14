@@ -29,7 +29,10 @@ type app struct {
 	s                                                                state
 	width, height                                                    int
 	help                                                             bool
-	noColor                                                          bool
+	helpOffset                                                       int
+	chainReturn                                                      ruleRef
+	chainReturnValid                                                 bool
+	noColor, dimmed                                                  bool
 	theme                                                            int
 	managed                                                          bool
 	planArmed, planStarting                                          bool
@@ -106,11 +109,7 @@ func (m *app) move(n int) {
 		m.s.selected = max(0, min(m.s.selected+n, max(0, len(m.dashboard(m.layout()))-(m.layout().body-2))))
 		return
 	}
-	if m.s.detail {
-		m.s.detailOffset = max(0, m.s.detailOffset+n)
-	} else {
-		m.s.selected = max(0, min(m.s.selected+n, len(m.s.rows())-1))
-	}
+	m.s.selected = max(0, min(m.s.selected+n, m.s.rowCount()-1))
 }
 
 func (m *app) applyCollection(v result) {
@@ -121,6 +120,7 @@ func (m *app) applyCollection(v result) {
 	initial := s.loading && len(s.inv.Sources) == 0
 	m.clearPointer()
 	if !same {
+		m.chainReturnValid = false
 		m.marks = nil
 	}
 	s.inv, s.host = v.inv, v.host
@@ -143,7 +143,7 @@ func (m *app) applyCollection(v result) {
 	}
 	s.history.recordAt(gaps, s.sampled.Unix())
 	s.loading = false
-	s.selected = max(0, min(s.selected, len(s.rows())-1))
+	s.selected = max(0, min(s.selected, s.rowCount()-1))
 	if s.tab == 1 && !s.chainPicker && !initial {
 		m.restoreCursor(ref, ok && same)
 	}
@@ -255,14 +255,18 @@ func (m *app) mouse(v pointerEvent) {
 		}
 		return
 	}
-	if m.changePlan != nil {
-		if v.Button == tea.MouseWheelUp {
-			m.planOffset = max(0, m.planOffset-3)
+	if m.changePlan != nil || m.help || (m.s.detail && m.builder == nil && !m.draftView) {
+		switch v.Button {
+		case tea.MouseWheelUp:
+			m.scrollReader("wheelup")
+			return
+		case tea.MouseWheelDown:
+			m.scrollReader("wheeldown")
+			return
 		}
-		if v.Button == tea.MouseWheelDown {
-			m.planOffset += 3
+		if m.help || m.changePlan != nil {
+			return
 		}
-		return
 	}
 	if m.builder != nil {
 		g := m.layout()
@@ -291,7 +295,7 @@ func (m *app) mouse(v pointerEvent) {
 		}
 		return
 	}
-	if m.help || m.s.search {
+	if m.s.search {
 		return
 	}
 	if !m.s.detail && v.Action == pointerActionPress && v.Button == tea.MouseLeft && v.Y == m.height-1 && v.X >= 1 && v.X < 1+len(m.focusLabel()) && m.layout().valid {
@@ -314,7 +318,7 @@ func (m *app) mouse(v pointerEvent) {
 	if !g.valid {
 		return
 	}
-	if m.s.tab == 1 && !m.s.chainPicker && !m.s.detail && v.Y == m.height-2 {
+	if m.activePane() == paneMain && m.s.tab == 1 && !m.s.chainPicker && !m.s.detail && v.Y == m.height-2 {
 		m.ruleFooterClick(v.X)
 		return
 	}
@@ -335,6 +339,7 @@ func (m *app) mouse(v pointerEvent) {
 		return
 	}
 	if m.tableActive() {
+		m.draftNotice = ""
 		m.inspectorOffset = 0
 		m.tableClick(v, g)
 		return
@@ -382,12 +387,16 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	if m.help {
+		m.scrollReader(k)
 		if k == "?" || k == "esc" || k == "enter" {
 			m.help = false
 		}
 		if k == "q" {
 			return tea.Quit
 		}
+		return nil
+	}
+	if s.detail && m.scrollReader(k) {
 		return nil
 	}
 	if s.search {
@@ -406,6 +415,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 				s.filter = string(r[:len(r)-1])
 			}
 		default:
+			if v.Code == tea.KeySpace && v.Text == "" {
+				v.Text = " "
+			}
 			if v.Text != "" {
 				for _, r := range v.Text {
 					if !unicode.IsControl(r) && !unicode.In(r, unicode.Cf) && len([]rune(s.filter)) < 128 {
@@ -421,11 +433,19 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if !m.preferencesPending {
+		m.settingsNotice = ""
+	}
+	m.draftNotice = ""
 	if m.paneKey(k) {
 		return nil
 	}
 	m.inspectorOffset = 0
 	switch k {
+	case "[", "]":
+		if m.plainTable() && s.tab == 1 {
+			m.jumpMark(k == "[")
+		}
 	case "space":
 		if m.plainTable() && s.tab == 1 {
 			m.toggleMark()
@@ -473,17 +493,23 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		m.move(-1)
 	case "down", "j":
 		m.move(1)
-	case "pgup":
-		m.move(-max(1, m.height-8))
-	case "pgdown":
-		m.move(max(1, m.height-8))
+	case "pgup", "pgdown":
+		g := m.layout()
+		page := max(1, g.body-2)
+		if m.tableActive() {
+			page = max(1, page-m.tableHeaderRows(g))
+		}
+		if k == "pgup" {
+			page = -page
+		}
+		m.move(page)
 	case "home":
 		s.selected, s.detailOffset = 0, 0
 	case "end":
-		if s.detail {
-			s.detailOffset = len(wrapPanel(s.detailLines(), max(1, m.width-4)))
+		if s.tab == 0 {
+			m.move(len(m.dashboard(m.layout())))
 		} else {
-			s.selected = max(0, len(s.rows())-1)
+			s.selected = max(0, s.rowCount()-1)
 		}
 	case "e":
 		m.selectedRuleAction("replace")
@@ -510,9 +536,11 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		}
 	case "c":
 		if s.tab == 1 {
-			s.chainPicker = !s.chainPicker
-			s.selected, s.detailOffset = 0, 0
-			s.detail = false
+			if s.chainPicker {
+				m.cancelChainPicker()
+			} else {
+				m.openChainPicker()
+			}
 		}
 	case "/":
 		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == 4) {
@@ -528,8 +556,7 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		}
 	case "esc":
 		if s.chainPicker {
-			s.chainPicker = false
-			s.selected = 0
+			m.cancelChainPicker()
 		} else if s.detail {
 			s.detail = false
 		} else {
@@ -548,6 +575,7 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		}
 	case "?":
 		m.help = true
+		m.helpOffset = 0
 	}
 	return nil
 }
@@ -571,7 +599,7 @@ func (m *app) status() string {
 func (m *app) subtitle() string {
 	s := &m.s
 	if s.search {
-		return "Search / " + s.filter + "▏"
+		return "Search / "
 	}
 	if s.tab == 1 && s.chainPicker {
 		return "Choose a chain · Enter to select"
@@ -581,7 +609,7 @@ func (m *app) subtitle() string {
 		if chain == "" {
 			chain = "All chains"
 		}
-		return chain + " · " + fmt.Sprintf("%d matching rules", len(s.visibleRules()))
+		return chain + " · " + fmt.Sprintf("%d matching rules", s.rowCount())
 	}
 	if s.filter != "" {
 		return "Filter: " + s.filter

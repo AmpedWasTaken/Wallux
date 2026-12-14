@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -27,6 +28,9 @@ func (m *app) modal() (modalSpec, bool) {
 		h = min(12, m.height-5)
 	case m.commands != nil:
 		p.id, p.title = "palette", "Command palette"
+		if count := len(m.paletteMatches()); count > 0 {
+			p.title += fmt.Sprintf(" · %d/%d", m.commands.selected+1, count)
+		}
 	case m.builder != nil && m.builder.menu != nil:
 		p.id, p.title = "dropdown", "SELECT · Enter / Esc"
 		h = min(h, max(7, len(m.builder.menu.options)+4))
@@ -59,6 +63,7 @@ func (m *app) render() string {
 	}
 	// A shallow copy avoids mutating live state while rendering the background.
 	base := *m
+	base.dimmed = true
 	base.dialog, base.commands = nil, nil
 	base.pointer = pointerState{}
 	if base.builder != nil {
@@ -76,7 +81,7 @@ func (m *app) render() string {
 		if p.id == "palette" {
 			footer = " Type to filter  ↑↓ Choose  Enter Open  Esc Close"
 		}
-		lines[len(lines)-2] = m.paint(fit(footer, m.width), "muted")
+		lines[len(lines)-2] = m.shortcutBar(footer)
 		lines[len(lines)-1] = m.paint(fit(" MODAL · Background controls inactive", m.width), "muted")
 		frame = strings.Join(lines, "\n")
 	}

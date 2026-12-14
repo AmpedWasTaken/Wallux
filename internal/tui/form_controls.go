@@ -29,15 +29,16 @@ func (b *builder) controlRows(g layout) []formRow {
 		// Form labels and values remain visible in compact mode. Every
 		// actionable row has an explicit border and a stable hit target.
 		tone := r.cell.tone
-		borderTone := "muted"
-		if tone == "selected" {
-			borderTone = "brand"
-		} else if tone == "hover" {
-			borderTone = "hover"
-		}
+		borderTone := frameTone(tone)
 		n := min(width, max(8, lipgloss.Width(safe(label))+2))
 		if r.id >= 0 && r.id <= 4 || r.id == formInterface || r.id == formLocal || r.id == formPosition {
 			n = width
+		}
+		switch r.id {
+		case formMode, formPreset:
+			n = min(width, 34)
+		case formCancel, 5:
+			n = min(width, 15)
 		}
 		boxed := tall && r.id != formMode && r.id != formPreset
 		if boxed {
@@ -47,7 +48,10 @@ func (b *builder) controlRows(g layout) []formRow {
 		if boxed {
 			left, right = "│", "│"
 		}
-		out = append(out, formRow{r.id, cell{prefix + left + fit(" "+label, n) + right, tone}})
+		if tone == "selected" && (r.id == 3 || r.id == 4 || r.id == formLocal || r.id == formPosition) {
+			label = inputWindow(label, n-2)
+		}
+		out = append(out, formRow{r.id, cell{prefix + left + fit(" "+label, n) + right, "field:" + tone}})
 		if boxed {
 			out = append(out, formRow{r.id, cell{" └" + strings.Repeat("─", n) + "┘", borderTone}})
 		}
@@ -92,6 +96,10 @@ func (m *app) formInspector(g layout) []cell {
 	lines := append([]string{"FIELD HELP"}, b.contextHelp()...)
 	help := textCells(lines, g.inspector-4)
 	preview := textCells(b.previewLines(), g.inspector-4)
+	preview[0].tone, help[0].tone = "brand", "brand"
+	if len(preview) > 1 {
+		preview[1].tone = "muted"
+	}
 	// Preserve the preview even on medium-sized windows; long originals
 	// are still available in the existing rule inspector and change preview.
 	limit := max(1, g.body-2)

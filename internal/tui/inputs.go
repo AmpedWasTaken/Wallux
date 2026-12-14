@@ -208,3 +208,27 @@ func (b *builder) inputValue(id int, value string) string {
 	}
 	return value[:pos] + "▏" + value[pos:]
 }
+
+// Builder text inputs contain ASCII labels and ASCII values. Keep the
+// label pinned and scroll the value under the caret within the frame.
+func inputWindow(label string, width int) string {
+	before, after, ok := strings.Cut(label, "▏")
+	if !ok || len(before)+1+len(after) <= width {
+		return label
+	}
+	start := strings.LastIndexByte(before, ' ') + 1
+	if width-start < 4 {
+		start = 0
+	}
+	room := width - start
+	left := before[start:]
+	if len(left) >= room-1 {
+		keep := room - 2
+		if after != "" {
+			keep--
+		}
+		left = "…" + left[len(left)-keep:]
+	}
+	text := before[:start] + left + "▏" + after
+	return fit(text, width)
+}

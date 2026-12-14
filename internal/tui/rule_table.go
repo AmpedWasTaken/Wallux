@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
+	"github.com/AmpedWasTaken/Wallux/internal/host"
 )
 
 // Table layout and mouse hit testing use the same dimensions.
@@ -34,37 +34,18 @@ func toolbarButtons(width int) []toolButton {
 	}
 	return out
 }
-func (m *app) toolbar(g layout) []cell {
-	buttons := toolbarButtons(g.main - 4)
-	var top, mid, bottom strings.Builder
-	for _, b := range buttons {
-		n := len(b.label) + 2
-		top.WriteString("┌" + strings.Repeat("─", n) + "┐ ")
-		mid.WriteString("│ " + b.label + " │ ")
-		bottom.WriteString("└" + strings.Repeat("─", n) + "┘ ")
-	}
-	return []cell{{" " + strings.TrimRight(top.String(), " "), "muted"}, {" " + strings.TrimRight(mid.String(), " "), "brand"}, {" " + strings.TrimRight(bottom.String(), " "), "muted"}}
-}
 func (m *app) tableHeaderRows(g layout) int {
 	if m.s.tab == 1 && g.body >= 12 {
+		if g.body >= 20 {
+			return 6
+		}
 		return 5
 	}
 	return 2
 }
 func (m *app) tableClick(v pointerEvent, g layout) {
 	row := v.Y - 4
-	if m.s.tab == 1 && m.tableHeaderRows(g) == 5 && row >= 0 && row < 3 {
-		x := v.X - g.sidebar - 2
-		for _, b := range toolbarButtons(g.main - 4) {
-			n := len(b.label) + 4
-			if x >= 0 && x < n {
-				m.key(tea.KeyPressMsg{Text: b.key})
-				return
-			}
-			x -= n + 1
-		}
-		return
-	}
+	// Toolbar actions are handled exclusively on release by tablePointer.
 	if row == m.tableHeaderRows(g)-2 {
 		x := v.X - g.sidebar - 3
 		if m.s.tab == 1 {
@@ -81,7 +62,7 @@ func (m *app) tableClick(v pointerEvent, g layout) {
 	}
 	row -= m.tableHeaderRows(g)
 	visible := max(1, g.body-2-m.tableHeaderRows(g))
-	total := len(m.s.rows())
+	total := m.s.rowCount()
 	if row >= 0 && row < visible && v.X == g.sidebar+g.main-3 && total > visible {
 		m.s.selected = row * (total - 1) / max(1, visible-1)
 		return
@@ -90,6 +71,9 @@ func (m *app) tableClick(v pointerEvent, g layout) {
 		idx := scrollStart(m.s.selected, total, visible) + row
 		if idx < total {
 			m.s.selected = idx
+			if m.s.tab == 1 && v.X >= g.sidebar+3 && v.X <= g.sidebar+5 {
+				m.toggleMark()
+			}
 		}
 	}
 }
@@ -110,6 +94,14 @@ func tableLine(cols []column, values []string) string {
 		out = append(out, fit(v, c.width))
 	}
 	return strings.Join(out, " │ ")
+}
+
+func tableDivider(cols []column) string {
+	parts := make([]string, len(cols))
+	for i, c := range cols {
+		parts[i] = strings.Repeat("─", c.width)
+	}
+	return strings.Join(parts, "─┼─")
 }
 
 func (m *app) tableColumns(g layout) []column {
@@ -140,35 +132,22 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 		width = max(1, width-4)
 	}
 	cols := m.tableColumns(g)
-	var rows [][]string
+	var rules []firewall.Rule
+	var sockets []host.Socket
 	title := "Rules"
 	if s.tab == 1 {
-		for _, r := range s.visibleRules() {
-			e := firewall.Explain(r)
-			val := []string{fmt.Sprint(r.Position), e.Action, r.Chain}
-			if width >= 58 {
-				packets := "—"
-				if r.Packets != nil {
-					packets = fmt.Sprint(*r.Packets)
-				}
-				val = append(val, r.Family, packets)
-			}
-			if len(val) < len(cols) {
-				val = append(val, compactMatches(e.Details))
-			}
-			rows = append(rows, val)
-		}
+		rules = s.visibleRules()
 	} else {
 		title = "Local services"
-		for _, v := range s.visibleSockets() {
-			if match(fmt.Sprintf("%-6s %-6d %s", v.Protocol, v.Port, v.Address), s.filter) {
-				rows = append(rows, []string{v.Protocol, fmt.Sprint(v.Port), v.Address})
-			}
-		}
+		sockets = s.visibleSockets()
 	}
+	total := len(rules) + len(sockets)
 	out := []cell{}
-	if s.tab == 1 && m.tableHeaderRows(g) == 5 {
-		out = append(out, m.toolbar(g)...)
+	if m.tableHeaderRows(g) >= 5 {
+		out = append(out, cell{"", "toolbar"}, cell{"", "toolbar"}, cell{"", "toolbar"})
+		if m.tableHeaderRows(g) == 6 {
+			out = append(out, cell{})
+		}
 	}
 	labels := []string{}
 	for _, c := range cols {
@@ -187,14 +166,30 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 	if s.tab == 1 {
 		prefix = "      "
 	}
-	out = append(out, cell{prefix + header, "brand"}, cell{prefix + strings.Repeat("─", min(width, lipgloss.Width(header))), "border"})
+	out = append(out, gridCell(prefix+header, "brand"), cell{prefix + tableDivider(cols), "border"})
 	visible := max(1, g.body-2-len(out))
-	start := scrollStart(s.selected, len(rows), visible)
-	var rules []firewall.Rule
-	if s.tab == 1 {
-		rules = s.visibleRules()
-	}
-	for i := start; i < len(rows) && i < start+visible; i++ {
+	start := scrollStart(s.selected, total, visible)
+	// Only explain and format rows inside the viewport.
+	for i := start; i < total && i < start+visible; i++ {
+		var values []string
+		if s.tab == 1 {
+			r := rules[i]
+			e := firewall.Explain(r)
+			values = []string{fmt.Sprint(r.Position), e.Action, r.Chain}
+			if width >= 58 {
+				packets := "—"
+				if r.Packets != nil {
+					packets = fmt.Sprint(*r.Packets)
+				}
+				values = append(values, r.Family, packets)
+			}
+			if len(values) < len(cols) {
+				values = append(values, compactMatches(e.Details))
+			}
+		} else {
+			v := sockets[i]
+			values = []string{v.Protocol, fmt.Sprint(v.Port), v.Address}
+		}
 		prefix, tone := "  ", ""
 		if i == s.selected {
 			prefix, tone = "▸ ", "cursor"
@@ -213,10 +208,19 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 				tone = "rowhover"
 			}
 		}
-		out = append(out, cell{fit(prefix+tableLine(cols, rows[i]), g.main-4) + scrollbar(i-start, start, len(rows), visible), tone})
+		out = append(out, cell{fit(prefix+tableLine(cols, values), g.main-4) + scrollbar(i-start, start, total, visible), "record:" + tone})
 	}
-	if len(rows) == 0 {
-		out = append(out, cell{"  No matching records", "muted"})
+	if total == 0 {
+		msg := "No records collected · r Refresh"
+		switch {
+		case s.loading:
+			msg = "Collecting local inventory…"
+		case s.filter != "":
+			msg = "No matches · Esc clears filter"
+		case s.tab == 1 && s.chain != "":
+			msg = "Empty chain · c Choose chain"
+		}
+		out = append(out, cell{"  " + msg, "muted"})
 	}
 	order := "original order"
 	if c := m.currentSort(); c.Key != "" {
@@ -227,10 +231,25 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 			order += " ↑"
 		}
 	}
+	heading := title
 	if s.tab == 1 {
-		title += " · " + m.selectionLabel()
+		heading += " · " + m.selectionLabel()
 	}
-	return out, fmt.Sprintf("%s · %d records · %s", title, len(rows), order)
+	if s.tab == 1 {
+		heading += " · " + order
+	} else {
+		heading = fmt.Sprintf("%s · %d records · %s", heading, total, order)
+	}
+	if lipgloss.Width(heading) > g.main-8 {
+		heading = fmt.Sprintf("%s · %d", title, total)
+		if s.tab == 1 && len(m.marks) > 0 {
+			heading += fmt.Sprintf(" · %d marked", len(m.marks))
+		}
+		if lipgloss.Width(heading+" · "+order) <= g.main-8 {
+			heading += " · " + order
+		}
+	}
+	return out, heading
 }
 
 func compactMatches(details []string) string {
