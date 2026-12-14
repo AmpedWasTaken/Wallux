@@ -11,6 +11,7 @@ import (
 )
 
 type state struct {
+	archive                 historyArchive
 	retention               int
 	serviceView             *serviceView
 	baseline                string
@@ -162,6 +163,9 @@ func (s *state) rows() []string {
 			rows = append(rows, f.Summary())
 		}
 	case tabHistory, tabEvents:
+		if s.tab == tabHistory && s.archive.active {
+			return s.archiveRows()
+		}
 		for _, o := range s.timeline() {
 			rows = append(rows, fmt.Sprintf("%s  %-7s  %-10s %s", o.At.Format("15:04:05"), o.Level, o.Source, o.Title))
 		}
@@ -171,6 +175,9 @@ func (s *state) rows() []string {
 func (s *state) detailLines() []string {
 	if s.tab == tabConnections {
 		return s.connectionDetails()
+	}
+	if s.tab == tabHistory && s.archive.active {
+		return s.archiveDetails()
 	}
 	if s.tab == tabHistory || s.tab == tabEvents {
 		list := s.timeline()

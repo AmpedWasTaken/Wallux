@@ -21,12 +21,19 @@ import (
 
 const maxSnapshotSize = 64 << 20
 
+type RecoveryObservation struct {
+	At              time.Time
+	Title, Evidence string
+}
+
 type Snapshot struct {
 	Label     string `json:",omitempty"`
 	Version   int
 	Created   time.Time
 	Inventory firewall.Inventory
 	Checksum  string `json:",omitempty"`
+
+	Recovery []RecoveryObservation `json:",omitempty"`
 }
 
 func (s Snapshot) digest() (string, error) {
@@ -60,10 +67,15 @@ func validLabel(v string) bool {
 	return utf8.ValidString(v) && utf8.RuneCountInString(v) <= 80 && strings.IndexFunc(v, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) < 0
 }
 func SaveLabeled(path string, i firewall.Inventory, label string) error {
+	return SaveRecorded(path, i, label, nil)
+}
+
+// SaveRecorded publishes an observation, not a restorable ruleset.
+func SaveRecorded(path string, i firewall.Inventory, label string, recovery []RecoveryObservation) error {
 	if !validLabel(label) {
 		return fmt.Errorf("invalid label (up to 80 printable characters)")
 	}
-	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i, Label: label}
+	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i, Label: label, Recovery: recovery}
 	h, err := s.digest()
 	if err != nil {
 		return err
