@@ -62,3 +62,25 @@ func TestManagerCancellation(t *testing.T) {
 		}
 	}
 }
+
+func TestFirewalldZoneMarkers(t *testing.T) {
+	for _, tc := range []struct {
+		header          string
+		active, primary bool
+	}{
+		{"public (default)", false, true},
+		{"public (active)", true, false},
+		{"public (active, default)", true, true},
+		{"public (default, active)", true, true},
+		{"public (default) (active)", true, true},
+		{"public", false, false},
+	} {
+		got, err := parseZones(tc.header + "\n  target: default")
+		if err != nil || len(got) != 1 || got[0].Name != "public" || got[0].Active != tc.active || got[0].Default != tc.primary {
+			t.Fatal(tc, got, err)
+		}
+	}
+	if _, err := parseZones("public (unsupported)\n  target: default"); err == nil {
+		t.Fatal("unknown marker")
+	}
+}

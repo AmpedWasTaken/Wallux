@@ -23,6 +23,7 @@ case "$1" in
         firewall-cmd --permanent --new-zone=walluxtest
         firewall-cmd --list-all-zones > /run/native
         firewall-cmd --permanent --list-all-zones > /run/permanent
+        grep -E "^[^[:space:]]" /run/native /run/permanent
         ;;
     *) exit 2;;
 esac

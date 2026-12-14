@@ -20,6 +20,7 @@ type ManagerReport struct {
 type Zone struct {
 	Name    string
 	Active  bool
+	Default bool
 	Details string
 }
 
@@ -108,7 +109,23 @@ func parseZones(raw string) ([]Zone, error) {
 			continue
 		}
 		header, details, ok := strings.Cut(block, "\n")
-		name := strings.TrimSuffix(header, " (active)")
+		name, flags, marked := strings.Cut(header, " ")
+		zone := Zone{Name: name, Details: details}
+		if marked {
+			if !strings.HasPrefix(flags, "(") || !strings.HasSuffix(flags, ")") {
+				return nil, fmt.Errorf("invalid zone header %q", header)
+			}
+			for _, flag := range strings.Split(strings.ReplaceAll(flags[1:len(flags)-1], ") (", ","), ",") {
+				switch strings.TrimSpace(flag) {
+				case "active":
+					zone.Active = true
+				case "default":
+					zone.Default = true
+				default:
+					return nil, fmt.Errorf("unsupported zone marker in %q", header)
+				}
+			}
+		}
 		if !ok || name == "" || strings.ContainsAny(name, " \t:()") || seen[name] || !strings.Contains(details, ":") {
 			return nil, fmt.Errorf("unrecognized or duplicate zone")
 		}
@@ -118,7 +135,7 @@ func parseZones(raw string) ([]Zone, error) {
 			}
 		}
 		seen[name] = true
-		zones = append(zones, Zone{name, name != header, details})
+		zones = append(zones, zone)
 	}
 	if len(zones) == 0 {
 		return nil, fmt.Errorf("empty zone report")
