@@ -29,6 +29,6 @@ claiming success.
 | Terminal | 60 ANSI golden frames, six size targets, 25 synthetic screenshots, four local PTY profiles and a private tmux navigation and resize test in CI. | Live SSH, nested terminal multiplexing, Kitty, Windows Terminal and WSL checks with actual fonts and clipboard behavior. |
 | Performance | A 10,000-rule benchmark and 86,400 simulated sample slots. | Long-running wall-clock CPU and memory measurements under realistic churn. |
 | Recovery | Isolated nftables fixture checks, tagged append, timeout, rollback and abrupt process restart tests. | VM-level interruption, systemd failure, missing utilities, manager conflicts and independent access verification. |
-| Distribution | AMD64 and ARM64 binaries, Debian previews, checksum checks, duplicate build comparison and extracted-package startup on AMD64 and emulated ARM64. | Native ARM64 execution, clean install, upgrade, removal, signing and owner-approved licensing. |
+| Distribution | AMD64 and ARM64 binaries, Debian previews, checksum checks, duplicate build comparison and extracted-package startup on AMD64 and emulated ARM64. | Native ARM64 execution and full distribution install, upgrade and removal with real ownership. Signing and owner-approved licensing. |
 
 CI creates review artifacts only. No job publishes a stable release. See the [milestone evidence](ROADMAP.md) and [operational limitations](LIMITATIONS.md).

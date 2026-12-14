@@ -30,6 +30,8 @@ dpkg-deb --info dist/*_amd64.deb
 
 The version defaults to a development identifier based on the commit. The builder uses the commit timestamp, trimpath, disabled CGO and a fixed build ID setting. CI compares two builds of the same commit using the same toolchain. A checksum supplied with a binary detects corruption. Verify provenance separately before installation.
 
+To test local package operations on the build architecture without touching the host database, install the fakeroot test utility in a disposable build environment. Run `fakeroot sh scripts/test-debian.sh` after building the previews. This creates a temporary dpkg root, compares installed files, checks version and help, upgrades to a test build, then removes the executable. It cannot certify native root ownership or a full distribution upgrade.
+
 For an isolated Debian test machine, inspect the package contents first. From a fresh artifact directory with a single matching version, run the following commands.
 
 ```sh

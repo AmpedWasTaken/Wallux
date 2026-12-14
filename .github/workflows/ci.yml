@@ -80,12 +80,14 @@ jobs:
       - name: Smoke test extracted packages without installing Wallux
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-user
+          sudo apt-get install -y qemu-user fakeroot
           dpkg-deb --extract dist/*_amd64.deb "$RUNNER_TEMP/amd64"
           dpkg-deb --extract dist/*_arm64.deb "$RUNNER_TEMP/arm64"
           "$RUNNER_TEMP/amd64/usr/bin/wallux" version
           qemu-aarch64 "$RUNNER_TEMP/arm64/usr/bin/wallux" version
           qemu-aarch64 "$RUNNER_TEMP/arm64/usr/bin/wallux" help
+      - name: Test Debian lifecycle in a private package root
+        run: fakeroot sh scripts/test-debian.sh
       - uses: actions/upload-artifact@v4
         with:
           name: wallux-linux-preview

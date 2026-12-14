@@ -78,6 +78,6 @@ The following measurements cover the code at [3c12ccb](https://github.com/AmpedW
 | Retention | A simulated 86,400-sample session checks a 3,600-slot bound, pause isolation and gaps. Long-running wall-clock resource use remains unverified. |
 | Renderer | 60 ANSI golden hashes cover all ten views and six themes. Geometry checks cover 38×12, 80×24, 100×30, 120×40, 160×50 and 300×66. 25 PNGs illustrate selected combinations and overlays. |
 | Terminal transport | Local pseudo-terminal demo sessions passed in NO_COLOR, mono, ANSI 256 and RGB profiles. CI checks tmux navigation and modal resize. These tests do not establish end-to-end remote terminal compatibility. |
-| Packaging | Matching SHA-256 manifests from two builds with the same toolchain. Package startup checks are distinct from installing on a clean distribution. |
+| Packaging | Matching SHA-256 manifests from two builds with the same toolchain. The following CI revision adds a separate fakeroot lifecycle test with a private dpkg root. Native package acceptance remains open. |
 
 **Release decision.** Keep this work in preview. The [release gates](RELEASE-GATES.md) and [known limitations](LIMITATIONS.md) describe the remaining acceptance work. No stable publication or live write expansion is authorized by this ledger.
