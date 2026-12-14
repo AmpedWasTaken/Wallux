@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -74,10 +76,17 @@ func SaveLabeled(path string, i firewall.Inventory, label string) error {
 	if len(data)+1 > maxSnapshotSize {
 		return fmt.Errorf("snapshot exceeds size limit")
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	dir, err := os.Open(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
+	defer dir.Close()
+	f, err := os.CreateTemp(filepath.Dir(path), ".wallux-snapshot-*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
 	_, err = f.Write(append(data, '\n'))
 	if err == nil {
 		err = f.Sync()
@@ -87,14 +96,24 @@ func SaveLabeled(path string, i firewall.Inventory, label string) error {
 		err = closeErr
 	}
 	if err != nil {
-		_ = os.Remove(path)
+		return err
 	}
-	return err
+	// Publish only a complete file. A competing writer cannot be overwritten.
+	if err = os.Link(tmp, path); err != nil {
+		return err
+	}
+	if err = os.Remove(tmp); err != nil {
+		return fmt.Errorf("snapshot published, cleanup failed: %w", err)
+	}
+	if err = dir.Sync(); err != nil {
+		return fmt.Errorf("snapshot published, directory sync failed: %w", err)
+	}
+	return nil
 }
 
 func Load(path string) (Snapshot, error) {
 	var s Snapshot
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return s, err
 	}

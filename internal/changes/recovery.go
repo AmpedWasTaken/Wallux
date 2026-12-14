@@ -240,7 +240,7 @@ func StartRecovery(ctx context.Context, p Plan) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(entries) > 1024 {
+	if len(entries) >= 1024 {
 		return "", fmt.Errorf("recovery history limit; archive finished records before proceeding")
 	}
 	for _, entry := range entries {
