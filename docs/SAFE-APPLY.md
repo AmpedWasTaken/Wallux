@@ -50,7 +50,7 @@ worker fails. Do not remove recovery records or stop the service during a transa
   its unit, failure of systemd, host reboot, or storage/kernel failure is outside
   that guarantee. /run state is volatile and configuration persistence is absent.
 - Integration tests exercise actual add/check/verify/delete in a disposable network
-  namespace, including timeout, interrupted-state recovery, abrupt worker-process termination and restart, and keep/rollback decisions. A separate [offline Debian VM](../scripts/vm/guest.sh) exercises systemd restart and an abandoned SSH session. Reboot and power loss remain outside the tested scenarios.
+  namespace, including timeout, interrupted-state recovery, abrupt worker-process termination and restart, and keep/rollback decisions. A separate [offline Debian VM](../scripts/vm/guest.sh) exercises systemd restart and an abandoned SSH session. The guest is also killed during an unconfirmed transaction and restarted on the same virtual disk. This simulates abrupt loss of guest memory. It does not simulate loss of host disk caches.
 
 ## Review invalidation and status
 
@@ -64,3 +64,13 @@ wallux recovery status ID
 ```
 
 If status is unknown or verification failed, preserve the current state and obtain independent operator review before making a decision. A request to keep or roll back is not evidence that the worker completed it. Check the final status, current inventory and independent management access. Never replay a normal inventory snapshot as a repair.
+
+## After an unexpected reboot
+
+Management requires persistent, private local storage under /var/lib. Before the worker arms an append it syncs a small root-only record at `/var/lib/wallux-recovery/pending.json`. This contains the transaction ID, boot ID and observed baseline digest. The worker clears it after recording a terminal outcome. An interruption between those steps can leave a conservative warning.
+
+1. From an independent administrative session, run `sudo wallux recovery boot`. If PreviousBoot is false, check the current service and transaction before taking any action. Never move a record while its worker might still run.
+2. On a new boot, the operating system's configured firewall manager loads its own persistent policy. Wallux never reapplies the interrupted transaction. A comparison of **matches** covers only the observed baseline. **different** requires inspection of the current rules and the owning manager. **unknown** indicates incomplete observations. An absent record proves no outcome.
+3. Verify current policy, ownership and independent access. Correct any discrepancy using the owning manager. New management sessions remain blocked while evidence is pending. Only after independent review of a previous boot and verification of the expected configuration should an administrator archive the pending file under a unique name in a private root-only directory. Preserve the audit evidence.
+
+A read-only or ephemeral /var/lib, loss of the underlying storage, systemd outage, and changes captured by another manager while the transaction was open require operator recovery. No snapshot is used to write rules.

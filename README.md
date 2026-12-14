@@ -24,7 +24,7 @@ A terminal workbench built with Go, Bubble Tea and Lip Gloss.
 Requires Linux, Go 1.26+ and the local firewall utilities for live inspection.
 
 ```bash
-git clone --branch release/wallux-hardening https://github.com/AmpedWasTaken/Wallux.git
+git clone https://github.com/AmpedWasTaken/Wallux.git
 cd Wallux
 go build -trimpath -o wallux ./cmd/wallux
 ./wallux diagnostics
@@ -158,6 +158,8 @@ Press `y` in Rules to request copying the original displayed rule through OSC 52
 ```bash
 wallux help
 wallux diagnostics
+wallux managers
+sudo wallux recovery boot
 wallux status
 wallux rules
 wallux doctor
