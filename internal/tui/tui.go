@@ -11,6 +11,7 @@ import (
 )
 
 type state struct {
+	retention               int
 	serviceView             *serviceView
 	baseline                string
 	previousRules           []firewall.Rule

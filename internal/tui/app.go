@@ -22,6 +22,7 @@ type collected struct {
 type tick time.Time
 
 type app struct {
+	journal                                                          journalMonitor
 	hintsOff                                                         bool
 	access                                                           *ruleAccess
 	undo, redo                                                       []draftState
@@ -272,6 +273,8 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case recoveryStarted:
 		m.planStarting = false
 		m.recoveryID, m.recoveryNotice = v.id, v.message
+	case journalResult:
+		m.applyJournal(v)
 	case socketResult:
 		m.applySockets(v)
 	case trafficSample:
@@ -291,7 +294,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.s.loading = true
 			return m, tea.Batch(nextTick(), m.collectCmd(), m.recoveryPollCmd())
 		}
-		return m, tea.Batch(nextTick(), m.sampleCmd(), m.socketCmd(time.Time(v)), m.recoveryPollCmd())
+		return m, tea.Batch(nextTick(), m.sampleCmd(), m.socketCmd(time.Time(v)), m.journalCmd(time.Time(v)), m.recoveryPollCmd())
 	case tea.MouseMsg:
 		m.mouse(normalizePointer(v))
 	case tea.PasteMsg:

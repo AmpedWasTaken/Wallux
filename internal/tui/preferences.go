@@ -13,6 +13,8 @@ import (
 )
 
 type preferences struct {
+	Journal   bool   `json:"journal,omitempty"`
+	Retention int    `json:"session_retention,omitempty"`
 	HintsOff  bool   `json:"hints_off,omitempty"`
 	EventsOff bool   `json:"events_off,omitempty"`
 	MouseOff  bool   `json:"mouse_off,omitempty"`
@@ -75,6 +77,9 @@ func validSort(c sortChoice, keys ...string) bool {
 func (p preferences) validate() error {
 	if _, ok := tabIndex(p.Startup); !ok || (p.Refresh != 0 && p.Refresh != 30 && p.Refresh != 60 && p.Refresh != 300) {
 		return fmt.Errorf("invalid startup or refresh settings")
+	}
+	if p.Retention != 0 && p.Retention != 16 && p.Retention != 128 {
+		return fmt.Errorf("invalid history retention")
 	}
 	if p.Version != 1 || p.Graph < 0 || p.Graph > 2 || palettes[themeIndex(p.Theme)].name != p.Theme ||
 		!validSort(p.RuleSort, "#", "Action", "Chain", "Family", "Packets") || !validSort(p.SocketSort, "Proto", "Port", "Local address", "Process", "Binding") {
@@ -163,6 +168,8 @@ func (m *app) loadPreferences() error {
 	return nil
 }
 func (m *app) applyPreferences(p preferences) {
+	m.configureJournal(p.Journal)
+	m.s.setRetention(p.Retention)
 	m.s.eventsOff = p.EventsOff
 	m.hintsOff = p.HintsOff
 	m.startup, _ = tabIndex(p.Startup)
@@ -182,7 +189,7 @@ func (m *app) savePreferences() error {
 type preferencesSaved struct{ message string }
 
 func (m *app) preferenceSnapshot() preferences {
-	return preferences{Version: 1, HintsOff: m.hintsOff, EventsOff: m.s.eventsOff, Startup: tabs[m.startup], MouseOff: m.mouseOff, Compact: m.compactColumns, Refresh: m.refreshSeconds, Theme: palettes[m.theme].name, Graph: m.trafficGraph, Packets: m.trafficPackets, Focus: m.focusMode, RuleSort: m.s.ruleSort, SocketSort: m.s.socketSort}
+	return preferences{Version: 1, Retention: m.s.retention, Journal: m.journal.enabled, HintsOff: m.hintsOff, EventsOff: m.s.eventsOff, Startup: tabs[m.startup], MouseOff: m.mouseOff, Compact: m.compactColumns, Refresh: m.refreshSeconds, Theme: palettes[m.theme].name, Graph: m.trafficGraph, Packets: m.trafficPackets, Focus: m.focusMode, RuleSort: m.s.ruleSort, SocketSort: m.s.socketSort}
 }
 func (m *app) savePreferencesCmd() tea.Cmd {
 	if m.preferencesPending {

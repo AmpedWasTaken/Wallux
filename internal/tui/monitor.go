@@ -17,13 +17,48 @@ type observation struct {
 
 const eventLimit = 256
 
+func (s *state) historySize() int {
+	if s.retention == 0 {
+		return 64
+	}
+	return s.retention
+}
+func (s *state) setRetention(n int) {
+	s.retention = n
+	s.changes = s.changes[:min(len(s.changes), s.historySize())]
+}
 func (s *state) observe(o observation, history bool) {
+	var anchor observation
+	keep := (s.tab == tabEvents || s.tab == tabHistory) && (s.detail || s.selected > 0)
+	if keep {
+		rows := s.timeline()
+		if s.selected >= 0 && s.selected < len(rows) {
+			anchor = rows[s.selected]
+		}
+	}
 	// Copy on write keeps an in-flight export immutable.
 	if history {
-		s.changes = append([]observation{o}, s.changes[:min(len(s.changes), 63)]...)
+		s.changes = append([]observation{o}, s.changes[:min(len(s.changes), s.historySize()-1)]...)
 	}
 	if !s.eventsOff {
-		s.events = append([]observation{o}, s.events[:min(len(s.events), eventLimit-1)]...)
+		at := sort.Search(len(s.events), func(i int) bool { return !s.events[i].At.After(o.At) })
+		if at < eventLimit {
+			list := make([]observation, 0, min(eventLimit, len(s.events)+1))
+			list = append(list, s.events[:at]...)
+			list = append(list, o)
+			s.events = append(list, s.events[at:min(len(s.events), eventLimit-1)]...)
+		}
+	}
+	if keep {
+		rows := s.timeline()
+		for i, v := range rows {
+			if v == anchor {
+				s.selected = i
+				return
+			}
+		}
+		s.detail = false
+		s.selected = max(0, min(s.selected, len(rows)-1))
 	}
 }
 func (s *state) timeline() []observation {
@@ -193,6 +228,12 @@ func (m *app) monitorTitle() string {
 	if s.tab == tabEvents {
 		if s.eventsOff {
 			return "Event recording off · Settings"
+		}
+		if m.journal.enabled && !s.demo {
+			if m.journal.status == "" {
+				return "Waiting for first journal sample"
+			}
+			return m.journal.status
 		}
 		return "Session observations · newest first"
 	}

@@ -11,7 +11,7 @@ func TestConnectionSamplingAndEvents(t *testing.T) {
 	m := demoApp(120, 40)
 	m.setTab(tabConnections)
 	m.s.demo = false
-	now := time.Now()
+	now := time.Unix(0, 0)
 	if m.socketCmd(now) == nil || m.socketCmd(now) != nil {
 		t.Fatal("overlapping refresh")
 	}
@@ -32,7 +32,7 @@ func TestConnectionSamplingAndEvents(t *testing.T) {
 		t.Fatal("retention")
 	}
 	m.s.eventsOff = true
-	m.s.observe(observation{}, false)
+	m.s.observe(observation{At: time.Unix(401, 0)}, false)
 	if m.s.events[0].At.Unix() != 399 {
 		t.Fatal("events setting ignored")
 	}
@@ -49,5 +49,52 @@ func TestDoctorNavigation(t *testing.T) {
 	m.key(tea.KeyPressMsg{Text: "f"})
 	if m.s.tab != tabRules || m.s.visibleRules()[m.s.selected].Position != rows[0].Position {
 		t.Fatal("wrong affected rule")
+	}
+}
+
+func TestJournalOptInAndMidFlightDisable(t *testing.T) {
+	m := demoApp(120, 40)
+	now := time.Now().Truncate(time.Second)
+	m.configureJournal(true)
+	if m.journalCmd(now) != nil {
+		t.Fatal("demo touched live journal")
+	}
+	m.s.demo = false
+	if m.journalCmd(now) != nil {
+		t.Fatal("lookback before opt in")
+	}
+	if m.journalCmd(now.Add(16*time.Second)) == nil || m.journalCmd(now.Add(32*time.Second)) != nil {
+		t.Fatal("journal cadence")
+	}
+	v := journalResult{revision: m.journal.revision, at: now, records: []host.JournalEvent{{At: now, Source: "sshd", Title: "fixture"}}}
+	m.configureJournal(false)
+	m.applyJournal(v)
+	if m.journal.pending || len(m.s.events) != 0 {
+		t.Fatal("stale journal result")
+	}
+	m.configureJournal(true)
+	v.revision = m.journal.revision
+	m.s.observe(observation{At: now.Add(time.Minute), Title: "later"}, false)
+	m.applyJournal(v)
+	if len(m.s.events) != 2 || m.s.events[0].Title != "later" {
+		t.Fatal("journal event time order")
+	}
+}
+
+func TestEventReaderKeepsItsAnchor(t *testing.T) {
+	m := demoApp(100, 30)
+	m.setTab(tabEvents)
+	m.s.observe(observation{At: time.Unix(1, 0), Title: "first"}, true)
+	m.s.detail = true
+	m.s.observe(observation{At: time.Unix(2, 0), Title: "second"}, true)
+	if !m.s.detail || m.s.detailLines()[0] != "first" {
+		t.Fatal("reader changed under cursor")
+	}
+	for i := range 132 {
+		m.s.observe(observation{At: time.Unix(3+int64(i), 0)}, true)
+	}
+	m.s.setRetention(16)
+	if len(m.s.changes) != 16 {
+		t.Fatal("history limit")
 	}
 }
