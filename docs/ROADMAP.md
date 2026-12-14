@@ -2,6 +2,12 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Extended acceptance
+
+- [ ] P0. Reject failed writes on a full, read-only or failing virtual block device in an isolated guest.
+- [ ] P2. Compare UFW and firewalld reports with native tools in Debian and Ubuntu VMs.
+- [ ] P5. Collect a continuous 48-hour PTY trace. Short runs do not establish this result.
+
 ## Platform verification
 
 - [x] P0. Record an interrupted transaction across boots and compare the baseline without replay.
