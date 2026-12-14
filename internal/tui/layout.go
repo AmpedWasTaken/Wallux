@@ -259,6 +259,9 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	}
 	if s.tab == tabDoctor {
 		title = "Firewall Doctor"
+		if s.byLevel {
+			title += " · by level"
+		}
 	}
 	rows := m.listRows()
 	if len(rows) == 0 {
@@ -430,6 +433,9 @@ func (m *app) renderBase() string {
 	}
 	if s.tab == tabEvents || s.tab == tabDoctor || s.tab == tabHistory {
 		footer = " / Search  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV  r Refresh"
+	}
+	if s.tab == tabDoctor {
+		footer = " f Affected rules  s Sort  / Filter  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV"
 	}
 	if s.tab == tabChanges {
 		footer = " Enter Queue  n New  v Preview  Ctrl+Z Undo  Ctrl+Y Redo"

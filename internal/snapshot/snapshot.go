@@ -9,7 +9,10 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
@@ -17,6 +20,7 @@ import (
 const maxSnapshotSize = 64 << 20
 
 type Snapshot struct {
+	Label     string `json:",omitempty"`
 	Version   int
 	Created   time.Time
 	Inventory firewall.Inventory
@@ -48,7 +52,16 @@ func (s Snapshot) Integrity() string {
 }
 
 func Save(path string, i firewall.Inventory) error {
-	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i}
+	return SaveLabeled(path, i, "")
+}
+func validLabel(v string) bool {
+	return utf8.ValidString(v) && utf8.RuneCountInString(v) <= 80 && strings.IndexFunc(v, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) < 0
+}
+func SaveLabeled(path string, i firewall.Inventory, label string) error {
+	if !validLabel(label) {
+		return fmt.Errorf("invalid label (up to 80 printable characters)")
+	}
+	s := Snapshot{Version: 2, Created: time.Now().UTC(), Inventory: i, Label: label}
 	h, err := s.digest()
 	if err != nil {
 		return err
@@ -110,6 +123,9 @@ func Load(path string) (Snapshot, error) {
 	}
 	if s.Version != 1 && s.Version != 2 {
 		return s, fmt.Errorf("unsupported snapshot version")
+	}
+	if !validLabel(s.Label) {
+		return s, fmt.Errorf("invalid snapshot label")
 	}
 	if s.Integrity() == "invalid" {
 		return s, fmt.Errorf("snapshot checksum mismatch")

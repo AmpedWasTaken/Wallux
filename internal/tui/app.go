@@ -10,10 +10,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 )
 
-type collected struct{ result }
+type collected struct {
+	result
+	audit []firewall.Finding
+}
 type tick time.Time
 
 type app struct {
@@ -89,7 +93,7 @@ func run(ctx context.Context, demo, managed bool) error {
 
 func (m *app) collectCmd() tea.Cmd {
 	ctx, demo := m.ctx, m.s.demo
-	return func() tea.Msg { return collected{collect(ctx, demo)} }
+	return func() tea.Msg { v := collect(ctx, demo); return collected{v, firewall.Doctor(v.inv)} }
 }
 
 func nextTick() tea.Cmd {
@@ -240,6 +244,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clampInspector()
 	case collected:
 		m.applyCollection(v.result)
+		m.s.audit = v.audit
 	case checkedPlan:
 		if m.changePlan == v.plan && m.planRevision == v.revision {
 			m.planChecking = false
@@ -562,6 +567,10 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	case "f6":
 		return m.savePreferencesCmd()
 	case "s":
+		if s.tab == tabDoctor && !s.detail {
+			s.byLevel = !s.byLevel
+			s.selected = 0
+		}
 		if s.tab == tabConnections && !s.detail {
 			s.connSort = (s.connSort + 1) % 4
 			s.selected = 0
@@ -632,6 +641,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			m.builder = newBuilder(s.inv, s.chain)
 		}
 	case "f":
+		if s.tab == tabDoctor {
+			m.openAffected()
+		}
 		if s.tab == tabServices {
 			rows := s.visibleSockets()
 			if s.selected >= 0 && s.selected < len(rows) {

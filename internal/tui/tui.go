@@ -11,6 +11,7 @@ import (
 )
 
 type state struct {
+	byLevel                 bool
 	events, changes         []observation
 	eventsOff               bool
 	socketAt                time.Time
@@ -155,11 +156,8 @@ func (s *state) rows() []string {
 			rows = append(rows, fmt.Sprintf("  %-12s RX %d B / %d pkts", v.Name, v.RxBytes, v.RxPackets), fmt.Sprintf("  %-12s TX %d B / %d pkts", "", v.TxBytes, v.TxPackets))
 		}
 	case tabDoctor:
-		for _, f := range s.findings() {
-			line := fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence)
-			if match(line, s.filter) {
-				rows = append(rows, line)
-			}
+		for _, f := range s.visibleFindings() {
+			rows = append(rows, f.Summary())
 		}
 	case tabHistory, tabEvents:
 		for _, o := range s.timeline() {
@@ -204,15 +202,9 @@ func (s *state) detailLines() []string {
 		}
 	}
 	if s.tab == tabDoctor {
-		j := 0
-		for _, f := range s.findings() {
-			if !match(fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence), s.filter) {
-				continue
-			}
-			if j == s.selected {
-				return []string{f.Title, "Level: " + f.Level, "Evidence: " + f.Evidence, "Advice: " + f.Advice}
-			}
-			j++
+		list := s.visibleFindings()
+		if s.selected >= 0 && s.selected < len(list) {
+			return findingDetails(list[s.selected])
 		}
 	}
 	return nil

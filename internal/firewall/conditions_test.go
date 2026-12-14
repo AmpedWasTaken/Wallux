@@ -22,3 +22,16 @@ func TestConditionFilters(t *testing.T) {
 		t.Fatal(Explain(r))
 	}
 }
+
+func TestDoctorPolicyScope(t *testing.T) {
+	i := Inventory{Sources: []string{"test"}, Chains: []Chain{{Family: "ip", Name: "INPUT", Table: "test", Policy: "drop"}, {Family: "ip6", Name: "INPUT", Table: "test", Policy: "accept"}}}
+	a := Doctor(i)
+	b := Doctor(i)
+	if len(a) != 2 || a[1].ID != b[1].ID || a[1].Check != "families" {
+		t.Fatal(a)
+	}
+	i.Chains[0].Table = "other"
+	if len(Doctor(i)) != 1 {
+		t.Fatal("compared unrelated objects")
+	}
+}

@@ -37,3 +37,17 @@ func TestConnectionSamplingAndEvents(t *testing.T) {
 		t.Fatal("events setting ignored")
 	}
 }
+
+func TestDoctorNavigation(t *testing.T) {
+	m := demoApp(132, 38)
+	m.setTab(tabDoctor)
+	m.s.filter = "repeat"
+	rows := m.s.visibleFindings()
+	if len(rows) != 1 || rows[0].ID == "" || rows[0].Limit == "" {
+		t.Fatal(rows)
+	}
+	m.key(tea.KeyPressMsg{Text: "f"})
+	if m.s.tab != tabRules || m.s.visibleRules()[m.s.selected].Position != rows[0].Position {
+		t.Fatal("wrong affected rule")
+	}
+}

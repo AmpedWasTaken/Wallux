@@ -61,7 +61,7 @@ type ruleView struct {
 
 func (s *state) findings() []firewall.Finding {
 	if s.audit == nil {
-		s.audit = firewall.Audit(s.inv)
+		s.audit = firewall.Doctor(s.inv)
 	}
 	return s.audit
 }

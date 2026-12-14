@@ -44,3 +44,7 @@ Implemented Linux socket parsing and best-effort local descriptor attribution, c
 ### Traffic evidence
 
 Implemented 1/5/15/60 minute windows, frozen inspection with historical paging, local timestamps, peak buckets, sample means and explicit gaps. A simulated 86,400-sample session checks retention and pause isolation. The test does not measure continuous real-time resource usage. Live collection stays at a nominal one-second cadence. Multi-interface overlays and selectable scale limits remain open.
+
+### P4 progress
+
+Implemented the Changes workspace, 32-step local draft undo/redo with baseline protection, transaction phase observations, labeled snapshot storage and comparison of hook, type and priority. Doctor findings include stable identifiers, confidence and limits. Filtering, sorting, export and navigation to affected rules share one projection. Cross-family policy differences are review prompts. Unknown syntax and ownership remain explicitly limited. Session history is not persistent. Manager configuration reconciliation, automated remediation and operational recovery certification remain open.

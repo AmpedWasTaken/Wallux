@@ -62,12 +62,11 @@ func (s *state) report(marks map[ruleRef]bool) report {
 			r.Records = append(r.Records, []string{v.Protocol, v.Address, fmt.Sprint(v.Port), v.Binding(), v.Process, v.PID})
 		}
 	case tabDoctor:
-		r.Columns = []string{"level", "title", "evidence", "advice"}
-		for _, v := range s.findings() {
-			if match(fmt.Sprintf("[%s] %s — %s", v.Level, v.Title, v.Evidence), s.filter) {
-				r.Records = append(r.Records, []string{v.Level, v.Title, v.Evidence, v.Advice})
-			}
+		r.Columns = []string{"id", "level", "title", "confidence", "evidence", "advice", "limitations", "context", "position"}
+		for _, v := range s.visibleFindings() {
+			r.Records = append(r.Records, []string{v.ID, v.Level, v.Title, v.Confidence, v.Evidence, v.Advice, v.Limit, v.Context, fmt.Sprint(v.Position)})
 		}
+
 	}
 	return r
 }
