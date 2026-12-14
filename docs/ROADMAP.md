@@ -2,6 +2,15 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Production verification follow-up
+
+The merge of #25 landed on the previous feature branch after #24 had already reached main. The new review targets main and includes the missing work. The original implementation evidence below describes the predecessor. At the start of this follow-up, all local packages passed tests, race detection, vet and build on Go 1.26.0.
+
+- [ ] P0. Verify the real recovery service and independent access in a disposable VM. Cover interrupted workers, abandoned sessions, changed rules and uncertain outcomes.
+- [ ] P0. Reject incomplete or ambiguous evidence, verify transaction content and report conflicts without overwriting another configuration.
+- [ ] P1. Prevent the interface from offering unsafe actions and keep errors visible through review and refresh.
+- [ ] P5. Exercise package installation in the VM, verify release artifacts and align installation and recovery documentation with the checked code.
+
 ## Baseline
 
 Reviewed 103 tracked paths at 63430c9, including 82 Go files, both workflows, documentation and nine synthetic captures. [PR #25](https://github.com/AmpedWasTaken/Wallux/pull/25) builds on [PR #24](https://github.com/AmpedWasTaken/Wallux/pull/24). The initial inventory included all 26 then-visible branches, recent commits and the open pull request and issue lists. Main at 15a1c29 lacks the consistent frames and navigation fixes from #24. At baseline, #24 was the only open PR. There were no open issues or newer PRs.
