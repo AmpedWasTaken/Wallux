@@ -2,6 +2,10 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Service workflow
+
+- [ ] Prepare an editable inbound proposal from the selected listener, with explicit peer review and no automatic write. Cover keyboard, context menu, cancellation and queue preview.
+
 ## Extended acceptance
 
 - [x] P0. [Exercise full, read-only and failing virtual storage](https://github.com/AmpedWasTaken/Wallux/actions/runs/49316284124/job/151747061257). Confirm the original ruleset, earlier snapshot and management connection survive.
