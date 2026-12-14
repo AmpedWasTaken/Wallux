@@ -113,7 +113,7 @@ func (m *app) tableColumns(g layout) []column {
 		return []column{{"Proto", 6, false}, {"Port", 6, true}, {"Local address", max(5, width-18), false}}
 	}
 	cols := []column{{"#", 3, true}, {"Action", 7, false}, {"Chain", min(10, max(6, width/6)), false}}
-	if width >= 58 {
+	if width >= 58 && !m.compactColumns {
 		cols = append(cols, column{"Family", 6, false}, column{"Packets", 8, true})
 	}
 	used := 3 * (len(cols) - 1)
@@ -176,7 +176,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 			r := rules[i]
 			e := firewall.Explain(r)
 			values = []string{fmt.Sprint(r.Position), e.Action, r.Chain}
-			if width >= 58 {
+			if width >= 58 && !m.compactColumns {
 				packets := "—"
 				if r.Packets != nil {
 					packets = fmt.Sprint(*r.Packets)

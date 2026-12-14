@@ -28,7 +28,19 @@ type state struct {
 	ruleSort, socketSort    sortChoice
 }
 
-var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History"}
+const (
+	tabOverview = iota
+	tabRules
+	tabServices
+	tabTraffic
+	tabDoctor
+	tabHistory
+	tabSettings
+)
+
+var tabs = []string{"Overview", "Rules", "Services", "Traffic", "Audit", "History", "Settings"}
+
+func tabKey(i int) string { return fmt.Sprint((i + 1) % 10) }
 
 type result struct {
 	inv  firewall.Inventory
@@ -132,14 +144,14 @@ func (s *state) rows() []string {
 		for _, v := range s.host.Interfaces {
 			rows = append(rows, fmt.Sprintf("  %-12s RX %d B / %d pkts", v.Name, v.RxBytes, v.RxPackets), fmt.Sprintf("  %-12s TX %d B / %d pkts", "", v.TxBytes, v.TxPackets))
 		}
-	case 4:
+	case tabDoctor:
 		for _, f := range firewall.Audit(s.inv) {
 			line := fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence)
 			if match(line, s.filter) {
 				rows = append(rows, line)
 			}
 		}
-	case 5:
+	case tabHistory:
 		rows = append(rows, "  Save an explicit local snapshot:", "  wallux snapshot create FILE", "", "  Compare rules, order and chain policies:", "  wallux diff OLD NEW", "", "  Verify checksum: wallux snapshot verify FILE")
 	}
 	return rows
@@ -168,7 +180,7 @@ func (s *state) detailLines() []string {
 			j++
 		}
 	}
-	if s.tab == 4 {
+	if s.tab == tabDoctor {
 		j := 0
 		for _, f := range firewall.Audit(s.inv) {
 			if !match(fmt.Sprintf("[%s] %s — %s", f.Level, f.Title, f.Evidence), s.filter) {

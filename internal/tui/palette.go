@@ -20,7 +20,7 @@ type commandPalette struct {
 func (m *app) paletteCommands() []paletteCommand {
 	out := make([]paletteCommand, 0, 20)
 	for i, t := range tabs {
-		out = append(out, paletteCommand{"Open " + t, fmt.Sprint(i + 1), i})
+		out = append(out, paletteCommand{"Open " + t, tabKey(i), i})
 	}
 	out = append(out, paletteCommand{"New rule", "n", 1}, paletteCommand{"Service presets", "p", 1}, paletteCommand{"Change queue", "w", 1}, paletteCommand{"Choose chain", "c", 1}, paletteCommand{"Toggle focus mode", "f4", -1}, paletteCommand{"Cycle theme", "t", -1}, paletteCommand{"Cycle graph mode", "g", 3}, paletteCommand{"Switch traffic units", "u", 3}, paletteCommand{"Keyboard shortcuts", "?", -1})
 	if m.s.tab == 1 && !m.s.detail && !m.s.chainPicker {
@@ -28,21 +28,37 @@ func (m *app) paletteCommands() []paletteCommand {
 	}
 	return out
 }
+
+// Keep whole words and substrings ahead of loose abbreviations. Ties
+// retain menu order, including when the query is empty.
 func (m *app) paletteMatches() []paletteCommand {
-	var out []paletteCommand
+	var exact, loose []paletteCommand
+	tokens := strings.Fields(strings.ToLower(m.commands.query))
+commands:
 	for _, c := range m.paletteCommands() {
-		ok := true
-		for _, q := range strings.Fields(strings.ToLower(m.commands.query)) {
-			if !strings.Contains(strings.ToLower(c.name+" "+c.key), q) {
-				ok = false
-				break
+		name := strings.ToLower(c.name + " " + c.key)
+		fuzzy := false
+		for _, q := range tokens {
+			if strings.Contains(name, q) {
+				continue
+			}
+			fuzzy = true
+			rest := name
+			for _, r := range q {
+				_, tail, ok := strings.Cut(rest, string(r))
+				if !ok {
+					continue commands
+				}
+				rest = tail
 			}
 		}
-		if ok {
-			out = append(out, c)
+		if fuzzy {
+			loose = append(loose, c)
+		} else {
+			exact = append(exact, c)
 		}
 	}
-	return out
+	return append(exact, loose...)
 }
 func (m *app) paletteRows(g layout) []cell {
 	p := m.commands
@@ -72,7 +88,7 @@ func (m *app) runPalette(index int) tea.Cmd {
 	m.commands = nil
 	m.paneFocus = paneMain
 	if c.tab >= 0 {
-		if c.key == fmt.Sprint(c.tab+1) {
+		if c.key == tabKey(c.tab) {
 			m.setTab(c.tab)
 			return nil
 		}

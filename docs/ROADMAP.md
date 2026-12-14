@@ -26,3 +26,7 @@ Real SSH interruption and systemd failure exercises on disposable VMs, verified 
 ### P0 progress
 
 Implemented raw nft object retention, chain priority tracking, malformed entry errors, a short-identity guard, stale backend-result invalidation, review cancellation on blur/refresh and a complete-refresh clock. See coverage_test.go and both plan_test.go files. Partial inventory still blocks live preflight. Unknown nft objects are opaque. Recovery service and SSH interruption evidence remain open.
+
+### P1 progress
+
+Implemented searchable builder dropdowns, fuzzy palette abbreviations, scrolling sidebar hit testing and a Settings view. F6 saves the current selection of supported preferences asynchronously. Ctrl+R resets locally in Settings. Tests cover resizing, filtered index mapping and keyboard recovery of mouse reporting. Key remapping and full pointer parity remain open.

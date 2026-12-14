@@ -82,7 +82,7 @@ func (m *app) paneKey(k string) bool {
 	if k == "q" || k == "f4" || k == "f6" || k == "t" || k == "r" || k == "?" {
 		return false
 	}
-	if len(k) == 1 && k[0] >= '1' && k[0] <= '6' {
+	if len(k) == 1 && k[0] >= '0' && k[0] <= '9' {
 		return false
 	}
 	if p == paneNav {
@@ -159,10 +159,13 @@ func (m *app) paneMouse(v pointerEvent) bool {
 	}
 	if g.sidebar > 0 && v.X < g.sidebar {
 		m.clearPointer()
+		start := m.navStart()
+		if m.activePane() != paneNav {
+			m.navCursor = m.s.tab
+		}
 		m.paneFocus = paneNav
-		m.navCursor = m.s.tab
-		if press && v.Y >= 4 && v.Y < 4+len(tabs) {
-			m.setTab(v.Y - 4)
+		if press && v.Y >= 4 && v.Y < 2+g.body && v.Y-4+start < len(tabs) {
+			m.setTab(v.Y - 4 + start)
 			m.paneFocus = paneNav
 			m.navCursor = m.s.tab
 		}
@@ -179,6 +182,13 @@ func (m *app) paneMouse(v pointerEvent) bool {
 		m.paneFocus = paneMain
 	}
 	return false
+}
+func (m *app) navStart() int {
+	cursor := m.s.tab
+	if m.activePane() == paneNav {
+		cursor = m.navCursor
+	}
+	return scrollStart(cursor, len(tabs), max(1, m.layout().body-2))
 }
 func (m *app) paneTitle(p pane, title string) string {
 	if m.workspaceActive() && m.activePane() == p {

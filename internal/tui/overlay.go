@@ -33,7 +33,7 @@ func (m *app) modal() (modalSpec, bool) {
 		}
 	case m.builder != nil && m.builder.menu != nil:
 		p.id, p.title = "dropdown", "SELECT · Enter / Esc"
-		h = min(h, max(7, len(m.builder.menu.options)+4))
+		h = min(h, max(7, len(m.builder.menu.all)+4))
 	default:
 		return p, false
 	}
@@ -74,7 +74,7 @@ func (m *app) render() string {
 	frame := base.renderBase()
 	lines := strings.Split(frame, "\n")
 	if len(lines) == m.height {
-		footer := " ↑↓ Choose  Enter Confirm  Esc Cancel"
+		footer := " Type to filter  ↑↓ Choose  Enter Select  Esc Cancel"
 		if p.id == "confirmation" {
 			footer = " Tab Choose  Enter Confirm  Esc Cancel"
 		}

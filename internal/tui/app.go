@@ -17,6 +17,9 @@ type collected struct{ result }
 type tick time.Time
 
 type app struct {
+	mouseOff, compactColumns                                         bool
+	startup, refreshSeconds                                          int
+	lastAttempt                                                      time.Time
 	ctx                                                              context.Context
 	paneFocus                                                        pane
 	navCursor, inspectorOffset                                       int
@@ -101,6 +104,10 @@ func (m *app) setTab(t int) {
 }
 
 func (m *app) move(n int) {
+	if m.s.tab == tabSettings {
+		m.s.selected = max(0, min(m.s.selected+n, len(m.settings())-1))
+		return
+	}
 	m.inspectorOffset = 0
 	if m.s.tab == 3 && !m.s.detail {
 		m.cycleTraffic(n)
@@ -150,7 +157,10 @@ func (m *app) applyCollection(v result) {
 	}
 	s.history.recordAt(gaps, s.sampled.Unix())
 	s.loading = false
-	s.selected = max(0, min(s.selected, s.rowCount()-1))
+	m.lastAttempt = s.sampled
+	if s.tab != tabSettings {
+		s.selected = max(0, min(s.selected, s.rowCount()-1))
+	}
 	if s.tab == 1 && !s.chainPicker && !initial {
 		m.restoreCursor(ref, ok && same)
 	}
@@ -206,6 +216,9 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.clearPointer()
 		m.width, m.height = max(1, v.Width), max(1, v.Height)
+		if m.builder != nil && m.builder.menu != nil {
+			m.builder.menu.move(0, m.modalHeight())
+		}
 		m.paneFocus = m.activePane()
 		m.clampInspector()
 	case collected:
@@ -228,6 +241,10 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case recoveryDecided:
 		m.applyRecoveryDecision(v)
 	case tick:
+		if m.refreshSeconds > 0 && !m.s.loading && m.workspaceActive() && !m.s.chainPicker && time.Time(v).Sub(m.lastAttempt) >= time.Duration(m.refreshSeconds)*time.Second {
+			m.s.loading = true
+			return m, tea.Batch(nextTick(), m.collectCmd(), m.recoveryPollCmd())
+		}
 		return m, tea.Batch(nextTick(), m.sampleCmd(), m.recoveryPollCmd())
 	case tea.MouseMsg:
 		m.mouse(normalizePointer(v))
@@ -352,7 +369,7 @@ func (m *app) mouse(v pointerEvent) {
 		m.tableClick(v, g)
 		return
 	}
-	rows := m.s.rows()
+	rows := m.listRows()
 	visible := g.body - 2
 	row := v.Y - 4
 	if row < 0 || row >= visible {
@@ -361,6 +378,9 @@ func (m *app) mouse(v pointerEvent) {
 	index := scrollStart(m.s.selected, len(rows), visible) + row
 	if index >= 0 && index < len(rows) {
 		m.s.selected = index
+		if m.s.tab == tabSettings {
+			m.changeSetting(index)
+		}
 	}
 }
 
@@ -449,6 +469,17 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.inspectorOffset = 0
+	if s.tab == tabSettings {
+		switch k {
+		case "enter", "space":
+			m.changeSetting(s.selected)
+			return nil
+		case "ctrl+r":
+			m.applyPreferences(preferences{Version: 1, Theme: "minimal"})
+			m.settingsNotice = "Defaults restored · F6 to save"
+			return nil
+		}
+	}
 	switch k {
 	case "[", "]":
 		if m.plainTable() && s.tab == 1 {
@@ -495,8 +526,11 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		m.setTab(s.tab + 1)
 	case "shift+tab", "left":
 		m.setTab(s.tab - 1)
-	case "1", "2", "3", "4", "5", "6":
-		m.setTab(int(k[0] - '1'))
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "0":
+		i := (int(k[0]-'0') + 9) % 10
+		if i < len(tabs) {
+			m.setTab(i)
+		}
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -514,7 +548,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	case "home":
 		s.selected, s.detailOffset = 0, 0
 	case "end":
-		if s.tab == 0 {
+		if s.tab == tabSettings {
+			m.move(len(m.settings()))
+		} else if s.tab == 0 {
 			m.move(len(m.dashboard(m.layout())))
 		} else {
 			s.selected = max(0, s.rowCount()-1)
@@ -551,7 +587,7 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	case "/":
-		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == 4) {
+		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == tabDoctor) {
 			s.search = true
 			s.detail = false
 		}

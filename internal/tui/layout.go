@@ -157,6 +157,9 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 func (m *app) nav() []cell {
 	out := make([]cell, 0, len(tabs)+5)
 	for i, t := range tabs {
+		if i < m.navStart() {
+			continue
+		}
 		prefix, tone := "  ", "muted"
 		if i == m.s.tab {
 			prefix, tone = "▸ ", "activeTab"
@@ -165,7 +168,7 @@ func (m *app) nav() []cell {
 			prefix = "› "
 			tone = "cursorhover"
 		}
-		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, i+1, t), tone})
+		out = append(out, cell{fmt.Sprintf("%s%d  %s", prefix, (i+1)%10, t), tone})
 	}
 	mode := cell{" Read-only", "info"}
 	if m.managed {
@@ -182,6 +185,9 @@ func (m *app) inspector(width int) []cell {
 	} else {
 		lines = m.s.detailLines()
 	}
+	if m.s.tab == tabSettings {
+		lines = m.settingHelp()
+	}
 	if len(lines) == 0 {
 		switch m.s.tab {
 		case 0:
@@ -190,7 +196,7 @@ func (m *app) inspector(width int) []cell {
 			lines = []string{"Choose a rule", "", "Press c to choose a chain. Use / to filter. Enter opens the complete original rule."}
 		case 3:
 			lines = []string{"Interface telemetry", "", "RX / TX measured separately. History contains up to 60 samples per interface.", "", "A traffic spike alone is not evidence of an attack."}
-		case 5:
+		case tabHistory:
 			lines = []string{"Configuration history", "", "Snapshots are local files. Checksums detect corruption, not authenticity."}
 		default:
 			lines = []string{"No selected record"}
@@ -241,7 +247,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	if m.tableActive() {
 		return m.tableRows(g)
 	}
-	rows := s.rows()
+	rows := m.listRows()
 	if len(rows) == 0 {
 		msg := "No matching records."
 		if s.loading {
@@ -253,7 +259,7 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 	out := make([]cell, 0, g.body-2)
 	for i := start; i < len(rows) && len(out) < g.body-2; i++ {
 		line := rows[i]
-		if s.tab == 4 {
+		if s.tab == tabDoctor {
 			// Long collector output belongs to the inspector / detail view.
 			if cut := strings.Index(line, " — "); cut >= 0 {
 				evidence := line[cut+len(" — "):]
@@ -387,6 +393,9 @@ func (m *app) renderBase() string {
 	}
 	if s.tab == 2 {
 		footer = " s Sort / click headers  ↑↓ Move  / Search  Enter Details  F6 Save"
+	}
+	if s.tab == tabSettings {
+		footer = " Enter Change  F6 Save  Ctrl+R Reset  ↑↓ Choose"
 	}
 	if s.chainPicker {
 		footer = " ↑↓ Choose  Enter Select  Esc Cancel"
