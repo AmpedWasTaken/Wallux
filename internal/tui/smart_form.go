@@ -212,7 +212,7 @@ func (b *builder) contextHelp() []string {
 	case formLocal:
 		return []string{"Local endpoint", "Optional second address match: destination for INPUT, source for OUTPUT. Leave empty for any. Same family as peer CIDR."}
 	case formPosition:
-		return []string{"Insertion position", "One-based position in the proposed chain. Empty appends. Backend check currently supports append only."}
+		return []string{"Insertion position", "One-based position in the proposed chain. Empty appends. Native nftables can check positions. Live apply only appends."}
 	case formCancel:
 		return []string{"Cancel", "Discard this editor's changes. Previously queued drafts stay unchanged."}
 	case 5:
