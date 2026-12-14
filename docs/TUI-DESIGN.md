@@ -20,27 +20,25 @@ a single blue accent, and semantic colors for status only.
 Use bold section headings, single-line box drawing, a subtle focus surface with
 a single-width selector, muted metadata, and consistent left alignment. No emoji
 or animated transitions. Use neutral colors for data and reserve semantic colors for status. Prefer responsive layouts over fixed-width content.
-80 columns is the normal minimum target; 120 is ideal. Compact mode remains
+80 columns is a comfortable minimum. 120 is ideal. Compact mode remains
 available down to 38 × 12. Lip Gloss handles terminal color profile conversion.
-The Mono theme preserves the terminal's own palette. NO_COLOR suppresses styling.
+Mono and Transparent preserve the terminal foreground and background. NO_COLOR suppresses styling.
+
+## Responsive components
+
+The same panel geometry controls painting, focus, scrolling and hit testing. At 80 columns the sidebar becomes available. At 100 columns an inspector can share the view. Full record details, focus mode and compact layouts reclaim panel space. The navigation viewport follows the active view or the keyboard cursor. The complete Connections label fits the sidebar.
+
+The shared frame renderer colors the two vertical edges separately from a label. The same border tone applies to top, bottom and sides in normal, hover, press, focus and disabled states. Header separators, metric cards and table dividers use the grid renderer. Unsupported rule actions are dimmed. A hover hint describes the missing capability. Shortcuts collapse at action boundaries.
+
+Searchable selects keep the modal dimensions stable and translate filtered choices back to their original indices. The command palette prioritizes contiguous matches over abbreviations. Right-clicking a rule scopes commands to that occurrence. The displayed value and cursor use terminal cell widths. Paste remains data and never confirms a transaction.
 
 ## Traffic
 
-Use the full content pane for a selected interface. Show measured receive and
-transmit rates, packet rates, mirrored Braille area plots with a shared linear vertical scale,
-and a bounded sample window. The horizontal axis represents sample slots, not
-exact elapsed seconds. Missing/reset samples break lines rather than becoming
-zero. Never sum bridge/virtual interface counters or generate real traffic in
-demo mode. Reduce plot height and fall back to sparklines on compact displays.
+Use the full content pane for one selected interface. The graph shows measured RX and TX with a shared vertical scale. The displayed endpoints are sample timestamps. Time windows represent 60, 300, 900 or 3,600 one-second slots. A display bucket containing missing data stays empty. Wide terminals use large meters when they fit. Compact views prioritize the measured values. Enter or a click on Compare opens a fixed sample across interfaces. A narrow comparison stacks RX and TX beneath the interface name. Escape returns to the chart with its pause and history position intact. The graph design draws inspiration from [Flow](https://github.com/programmersd21/flow). The renderer is implemented locally.
 
-The mirrored waveform layout is inspired by [Flow](https://github.com/programmersd21/flow) (MIT). Wallux implements its own renderer using its existing Braille canvas conventions; no Flow source or assets are copied. RX rises above the zero axis; TX extends below it. The optional line and ASCII modes use the same measured samples. Linear interpolation preserves endpoints and gaps, unlike visually smoothed or nonlinear graphs.
+## Regression checks
 
-## Further refinement
-
-Compact plain-text wordmark is used instead of a multi-row figlet banner to
-preserve space and stable mouse hit targets. Full form-specific borders, persistent
-theme preferences, spinner polish, precise timestamp axes and visual review in
-actual SSH/tmux/Windows Terminal sessions remain follow-up work.
+The test matrix covers 38×12, 80×24, 100×30, 120×40, 160×50 and 300×66. The golden suite fingerprints actual rendered ANSI frames for every workspace and theme. The demo capture pipeline also exercises overlays, the builder, focus, pressed buttons and marked rows. See [architecture and test commands](ARCHITECTURE.md).
 
 ### Visual review refinements
 
@@ -58,7 +56,7 @@ Modal dialogs dim the underlying workspace. The active dialog retains the theme 
 
 ### v2 runtime
 
-Bubble Tea v2.2.0 and Lip Gloss v2.1.1 require Go 1.26. The declarative View enables alternate screen, full mouse motion and focus reporting. A normalized pointer event preserves shared hit testing; paste events never invoke shortcuts. Explicit y copies the displayed original rule via OSC 52. The Light theme uses a high-contrast palette. Interface sampling runs as a single in-flight command, ignores stale results after inventory refresh, and fills skipped one-second slots with gaps. Graphs show peak RX/TX and shared scale; narrower plots show a shorter visible window. Command palette, staged deletion and select menus now share composited floating layers and exclusive pointer routing. The search and active text fields use native cursor positioning when visible; search matches use bold underline without changing row width.
+Bubble Tea v2.2.0 and Lip Gloss v2.1.1 require Go 1.26. The declarative View enables alternate screen, full mouse motion and focus reporting. A normalized pointer event preserves shared hit testing; paste events never invoke shortcuts. Explicit y copies the displayed original rule via OSC 52. The Light theme uses a high-contrast palette. Interface sampling runs as a single in-flight command, ignores stale results after inventory refresh, and fills skipped one-second slots with gaps. Graphs show peak RX/TX with a shared scale. Narrow plots aggregate the selected window. Command palette, staged deletion and select menus now share composited floating layers and exclusive pointer routing. The search and active text fields use native cursor positioning when visible; search matches use bold underline without changing row width.
 
 ### Pane navigation and asynchronous local I/O
 
