@@ -40,7 +40,7 @@ def capture(source, destination):
     if "WALLUX" not in screen.display[0]:
         raise RuntimeError(f"Missing Wallux header in {source}")
     image = Image.new("RGB", (COLS * CELL_W + PADDING * 2,
-                              ROWS * CELL_H + PADDING * 2), "#0a0a0a")
+                              ROWS * CELL_H + PADDING * 2), color(screen.buffer[0][0].bg, "#0a0a0a"))
     draw = ImageDraw.Draw(image)
     # Exact terminal-cell geometry, independent of font coverage.
     dots = ((0, 0, 1), (0, 1, 2), (0, 2, 4), (0, 3, 64),

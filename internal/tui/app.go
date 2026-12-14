@@ -32,7 +32,7 @@ type app struct {
 	helpOffset                                                       int
 	chainReturn                                                      ruleRef
 	chainReturnValid                                                 bool
-	noColor                                                          bool
+	noColor, dimmed                                                  bool
 	theme                                                            int
 	managed                                                          bool
 	planArmed, planStarting                                          bool

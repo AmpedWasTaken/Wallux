@@ -110,11 +110,11 @@ func mirroredCells(points []trafficPoint, width, halfHeight int, scale float64, 
 			case len(lines) >= 4 && i == len(lines)/2:
 				label = chartValue(scale/2, packets)
 			}
-			out = append(out, cell{" " + fit(label, axis) + "│" + line, tone})
+			out = append(out, gridCell(" "+fit(label, axis)+"│"+line, tone))
 		}
 	}
 	appendWave(rx, false, "rx")
-	out = append(out, cell{" " + fit("0", axis) + "┼" + strings.Repeat("─", w), "muted"})
+	out = append(out, cell{" " + fit("0", axis) + "┼" + strings.Repeat("─", w), "border"})
 	appendWave(tx, true, "tx")
 	out = append(out, cell{" TRANSMIT / TX", "brand"})
 	label := historyLabel(points, min(historyLimit, w*2), packets)

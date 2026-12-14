@@ -164,7 +164,7 @@ func TestTablePageAndFocusedToolbar(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 	m.noColor = false
 	m.Update(tea.MouseMotionMsg{X: m.layout().sidebar + 4, Y: 5})
-	if !strings.Contains(strings.Split(m.renderBase(), "\n")[5], m.paint("│ New │", "rowhover")) {
+	if !strings.Contains(strings.Split(m.renderBase(), "\n")[5], m.paint("│", "hoverBorder")+m.paint(" New ", "rowhover")+m.paint("│", "hoverBorder")) {
 		t.Fatal("focused toolbar lost hover")
 	}
 	for _, tab := range []int{1, 2} {

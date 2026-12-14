@@ -56,7 +56,7 @@ func (m *app) paletteRows(g layout) []cell {
 		if i == p.selected {
 			tone, prefix = "selected", "▸ "
 		}
-		rows = append(rows, cell{prefix + fit(c.name, max(1, g.main-12)) + " " + c.key, tone})
+		rows = append(rows, cell{prefix + fit(c.name, max(1, g.main-11)) + fmt.Sprintf("%5s ", c.key), tone})
 	}
 	if len(matches) == 0 {
 		rows = append(rows, cell{" No matching commands", "muted"})

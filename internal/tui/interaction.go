@@ -77,7 +77,7 @@ func (m *app) plainTable() bool {
 	return !m.s.search && m.tableActive() && m.builder == nil && !m.draftView && m.changePlan == nil && m.dialog == nil && m.commands == nil
 }
 func (m *app) toolbarHit(x, y int, g layout) string {
-	if !g.valid || !m.plainTable() || m.s.tab != 1 || m.tableHeaderRows(g) != 5 || y < 4 || y >= 7 {
+	if !g.valid || !m.plainTable() || m.s.tab != 1 || m.tableHeaderRows(g) < 5 || y < 4 || y >= 7 {
 		return ""
 	}
 	x -= g.sidebar + 2
@@ -115,20 +115,23 @@ func (m *app) toolbarLine(g layout, line int, disabled bool) string {
 			used++
 		}
 		n := len(b.label) + 2
-		v := []string{"┌" + strings.Repeat("─", n) + "┐", "│ " + b.label + " │", "└" + strings.Repeat("─", n) + "┘"}[line]
-		tone := "border"
-		if line == 1 {
-			tone = "brand"
-		}
+		state := "brand"
 		switch {
-		case disabled && needsRule(b.key):
-			tone = "disabled"
+		case m.s.search || disabled && needsRule(b.key):
+			state = "disabled"
 		case m.pointer.pressedButton == b.key && m.pointer.hoverButton == b.key:
-			tone = "pressed"
+			state = "pressed"
 		case m.pointer.hoverButton == b.key:
-			tone = "rowhover"
+			state = "rowhover"
 		}
-		out += m.paint(v, tone)
+		switch line {
+		case 0:
+			out += m.paint("┌"+strings.Repeat("─", n)+"┐", frameTone(state))
+		case 1:
+			out += m.framed("│", " "+b.label+" ", "│", state)
+		case 2:
+			out += m.paint("└"+strings.Repeat("─", n)+"┘", frameTone(state))
+		}
 		used += n + 2
 	}
 	return out + m.paint(strings.Repeat(" ", max(0, g.main-3-used)), "")

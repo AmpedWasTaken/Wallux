@@ -37,6 +37,12 @@ func (m *app) paint(v, tone string) string {
 	tone = strings.TrimSuffix(tone, "+match")
 	p := palettes[m.theme%len(palettes)]
 	style := lipgloss.NewStyle()
+	if m.dimmed {
+		if p.name == "mono" || p.name == "transparent" {
+			return style.Faint(true).Render(v)
+		}
+		return style.Foreground(lipgloss.Color(p.muted)).Background(lipgloss.Color(p.background)).Render(v)
+	}
 	if p.name == "transparent" {
 		// Deliberately never set a background: the terminal owns opacity/blur.
 		style = style.Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#292929"), Dark: lipgloss.Color("#ededed")})
@@ -45,7 +51,7 @@ func (m *app) paint(v, tone string) string {
 			style = style.Bold(true)
 		case "activeTab":
 			style = style.Bold(true).Underline(true)
-		case "cursor":
+		case "cursor", "fieldFocus":
 			style = style.Bold(true)
 		case "cursorhover", "rowhover":
 			style = style.Underline(true).Bold(tone == "cursorhover")
@@ -55,7 +61,7 @@ func (m *app) paint(v, tone string) string {
 			style = style.Reverse(true).Bold(true)
 		case "hover":
 			style = style.Underline(true).Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#0055aa"), Dark: lipgloss.Color("#83b9ff")})
-		case "muted", "border", "tx", "caption":
+		case "muted", "border", "gridHover", "tx", "caption":
 			style = style.Foreground(compat.AdaptiveColor{Light: lipgloss.Color("#666666"), Dark: lipgloss.Color("#aaaaaa")})
 		case "warning", "error", "success":
 			style = style.Bold(true)
@@ -71,7 +77,7 @@ func (m *app) paint(v, tone string) string {
 			style = style.Bold(true)
 		case "activeTab":
 			style = style.Bold(true).Underline(true)
-		case "cursor":
+		case "cursor", "fieldFocus":
 			style = style.Bold(true)
 		case "cursorhover", "rowhover":
 			style = style.Underline(true).Bold(tone == "cursorhover")
@@ -81,7 +87,7 @@ func (m *app) paint(v, tone string) string {
 			style = style.Reverse(true).Bold(true)
 		case "hover":
 			style = style.Underline(true)
-		case "muted", "border", "tx", "caption":
+		case "muted", "border", "gridHover", "tx", "caption":
 			style = style.Faint(true)
 		}
 		if match {
@@ -101,15 +107,21 @@ func (m *app) paint(v, tone string) string {
 		style = style.Foreground(lipgloss.Color(p.error)).Bold(true)
 	case "success":
 		style = style.Foreground(lipgloss.Color(p.success))
-	case "activeTab":
-		style = style.Bold(true).Underline(true)
+	case "activeTab", "fieldFocus", "selected":
+		style = style.Background(lipgloss.Color(p.surface)).Foreground(lipgloss.Color(p.primary)).Bold(true)
+	case "focusBorder":
+		style = style.Foreground(lipgloss.Color(p.primary))
+	case "hoverBorder":
+		style = style.Foreground(lipgloss.Color(p.secondary))
+	case "gridHover":
+		style = style.Foreground(lipgloss.Color(p.border)).Background(lipgloss.Color(p.surface))
 	case "cursor":
 		style = style.Bold(true)
 	case "cursorhover", "rowhover":
 		style = style.Background(lipgloss.Color(p.surface)).Bold(tone == "cursorhover")
 	case "disabled":
 		style = style.Foreground(lipgloss.Color(p.muted))
-	case "pressed", "selected":
+	case "pressed":
 		style = style.Foreground(lipgloss.Color(p.primary)).Reverse(true).Bold(true)
 	case "hover":
 		style = style.Background(lipgloss.Color(p.surface)).Underline(true)

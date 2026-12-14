@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
@@ -35,37 +34,18 @@ func toolbarButtons(width int) []toolButton {
 	}
 	return out
 }
-func (m *app) toolbar(g layout) []cell {
-	buttons := toolbarButtons(g.main - 4)
-	var top, mid, bottom strings.Builder
-	for _, b := range buttons {
-		n := len(b.label) + 2
-		top.WriteString("┌" + strings.Repeat("─", n) + "┐ ")
-		mid.WriteString("│ " + b.label + " │ ")
-		bottom.WriteString("└" + strings.Repeat("─", n) + "┘ ")
-	}
-	return []cell{{" " + strings.TrimRight(top.String(), " "), "muted"}, {" " + strings.TrimRight(mid.String(), " "), "brand"}, {" " + strings.TrimRight(bottom.String(), " "), "muted"}}
-}
 func (m *app) tableHeaderRows(g layout) int {
 	if m.s.tab == 1 && g.body >= 12 {
+		if g.body >= 20 {
+			return 6
+		}
 		return 5
 	}
 	return 2
 }
 func (m *app) tableClick(v pointerEvent, g layout) {
 	row := v.Y - 4
-	if m.s.tab == 1 && m.tableHeaderRows(g) == 5 && row >= 0 && row < 3 {
-		x := v.X - g.sidebar - 2
-		for _, b := range toolbarButtons(g.main - 4) {
-			n := len(b.label) + 4
-			if x >= 0 && x < n {
-				m.key(tea.KeyPressMsg{Text: b.key})
-				return
-			}
-			x -= n + 1
-		}
-		return
-	}
+	// Toolbar actions are handled exclusively on release by tablePointer.
 	if row == m.tableHeaderRows(g)-2 {
 		x := v.X - g.sidebar - 3
 		if m.s.tab == 1 {
@@ -116,6 +96,14 @@ func tableLine(cols []column, values []string) string {
 	return strings.Join(out, " │ ")
 }
 
+func tableDivider(cols []column) string {
+	parts := make([]string, len(cols))
+	for i, c := range cols {
+		parts[i] = strings.Repeat("─", c.width)
+	}
+	return strings.Join(parts, "─┼─")
+}
+
 func (m *app) tableColumns(g layout) []column {
 	width := max(1, g.main-7)
 	if m.s.tab == 1 {
@@ -155,8 +143,11 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 	}
 	total := len(rules) + len(sockets)
 	out := []cell{}
-	if s.tab == 1 && m.tableHeaderRows(g) == 5 {
-		out = append(out, m.toolbar(g)...)
+	if m.tableHeaderRows(g) >= 5 {
+		out = append(out, cell{"", "toolbar"}, cell{"", "toolbar"}, cell{"", "toolbar"})
+		if m.tableHeaderRows(g) == 6 {
+			out = append(out, cell{})
+		}
 	}
 	labels := []string{}
 	for _, c := range cols {
@@ -175,7 +166,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 	if s.tab == 1 {
 		prefix = "      "
 	}
-	out = append(out, cell{prefix + header, "brand"}, cell{prefix + strings.Repeat("─", min(width, lipgloss.Width(header))), "border"})
+	out = append(out, gridCell(prefix+header, "brand"), cell{prefix + tableDivider(cols), "border"})
 	visible := max(1, g.body-2-len(out))
 	start := scrollStart(s.selected, total, visible)
 	// Only explain and format rows inside the viewport.
@@ -217,7 +208,7 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 				tone = "rowhover"
 			}
 		}
-		out = append(out, cell{fit(prefix+tableLine(cols, values), g.main-4) + scrollbar(i-start, start, total, visible), tone})
+		out = append(out, cell{fit(prefix+tableLine(cols, values), g.main-4) + scrollbar(i-start, start, total, visible), "record:" + tone})
 	}
 	if total == 0 {
 		msg := "No records collected · r Refresh"
@@ -244,7 +235,11 @@ func (m *app) tableRows(g layout) ([]cell, string) {
 	if s.tab == 1 {
 		heading += " · " + m.selectionLabel()
 	}
-	heading = fmt.Sprintf("%s · %d records · %s", heading, total, order)
+	if s.tab == 1 {
+		heading += " · " + order
+	} else {
+		heading = fmt.Sprintf("%s · %d records · %s", heading, total, order)
+	}
 	if lipgloss.Width(heading) > g.main-8 {
 		heading = fmt.Sprintf("%s · %d", title, total)
 		if s.tab == 1 && len(m.marks) > 0 {

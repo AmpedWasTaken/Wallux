@@ -100,7 +100,7 @@ Press `?` for a scrollable shortcut guide. Help, full details and change preview
 
 ## Themes & settings
 
-Minimal is the default: white and gray typography, thin single-line borders, blue hover accents and semantic status colors. Dracula, Catppuccin, Mono, Transparent and Light are also available.
+Minimal is the default: white and gray typography, thin single-line borders, subtle hover backgrounds and semantic status colors. Dracula, Catppuccin, Mono, Transparent and Light are also available.
 
 ```bash
 WALLUX_THEME=transparent ./wallux demo

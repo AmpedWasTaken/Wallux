@@ -116,18 +116,20 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 	focused := strings.HasPrefix(title, "▸ ")
 	border := func(v string) string {
 		if focused {
-			return m.paint(v, "brand")
+			return m.paint(v, "hoverBorder")
 		}
 		return m.paint(v, "border")
 	}
 	heading := strings.TrimRight(fit(" "+title+" ", max(1, inner-2)), " ") + " "
-	lines := []string{border("┌─") + m.paint(heading, "brand") + border(strings.Repeat("─", max(0, inner-1-lipgloss.Width(heading)))+"┐")}
-	name := strings.TrimPrefix(title, "▸ ")
-	rules := strings.HasPrefix(name, "Rules ·")
-	table := m.tableActive() && m.builder == nil && m.commands == nil && m.dialog == nil && !m.draftView && m.changePlan == nil && (rules || strings.HasPrefix(name, "Local services ·"))
-	g := m.layout()
-	toolbar := table && rules && !m.s.search && m.tableHeaderRows(g) == 5
-	disabled := toolbar && m.ruleUnavailable()
+	titleText := m.paint(heading, "brand")
+	if name, meta, ok := strings.Cut(heading, " · "); ok {
+		titleText = m.paint(name, "brand") + m.paint(" · "+meta, "muted")
+	}
+	lines := []string{border("┌─") + titleText + border(strings.Repeat("─", max(0, inner-1-lipgloss.Width(heading)))+"┐")}
+	toolbarDisabled := false
+	if len(rows) > 0 && rows[0].tone == "toolbar" {
+		toolbarDisabled = m.s.search || m.ruleUnavailable()
+	}
 	for i := 0; i < height-2; i++ {
 		r := cell{}
 		if i < len(rows) {
@@ -135,17 +137,16 @@ func (m *app) panel(title string, rows []cell, width, height int) []string {
 		}
 		var content string
 		switch {
-		case toolbar && i < 3:
-			content = m.toolbarLine(g, i, disabled)
-		case table && i >= m.tableHeaderRows(g):
-			content = m.paintSearch(fit(r.text, inner-1), r.tone)
+		case r.tone == "toolbar":
+			content = m.toolbarLine(m.layout(), i, toolbarDisabled)
+		case strings.HasPrefix(r.tone, "field:"):
+			content = m.paintField(r.text, strings.TrimPrefix(r.tone, "field:"), inner-1)
+		case strings.HasPrefix(r.tone, "grid:"):
+			content = m.paintGrid(fit(r.text, inner-1), strings.TrimPrefix(r.tone, "grid:"), false)
+		case strings.HasPrefix(r.tone, "record:"):
+			content = m.paintGrid(fit(r.text, inner-1), strings.TrimPrefix(r.tone, "record:"), true)
 		default:
 			content = m.paint(fit(r.text, inner-1), r.tone)
-		}
-		// Form focus belongs to the actual control, not the unused panel width.
-		if m.builder != nil && r.tone == "selected" && (strings.HasPrefix(r.text, "▸│") || strings.HasPrefix(r.text, "▸[")) {
-			visible := strings.TrimRight(fit(r.text, inner-1), " ")
-			content = m.paint(visible, r.tone) + m.paint(strings.Repeat(" ", max(0, inner-1-lipgloss.Width(visible))), "")
 		}
 		lines = append(lines, border("│")+content+m.paint(" ", "")+border("│"))
 	}
@@ -199,8 +200,11 @@ func (m *app) inspector(width int) []cell {
 	out := make([]cell, 0, len(wrapped))
 	for i, line := range wrapped {
 		tone := ""
-		if i == 0 {
-			tone = "info"
+		switch {
+		case i == 0 || line == "MATCH" || line == "VERDICT" || line == "OWNERSHIP" || line == "COUNTERS":
+			tone = "brand"
+		case strings.HasPrefix(line, "Enter ·") || (m.s.tab == 1 && i == 1):
+			tone = "muted"
 		}
 		out = append(out, cell{" " + line, tone})
 	}
@@ -402,6 +406,7 @@ func (m *app) renderBase() string {
 		footer = " v Preview  n New  e Edit  d Copy  x Remove  J/K Reorder  Esc Back"
 	}
 	if m.builder != nil {
+		filter = "Draft only · Review before queuing"
 		footer = " Tab Fields  Space/F5 Select  F2 Mode  F3 Presets  Enter Next/Queue  Esc Cancel"
 		if m.builder.menu != nil {
 			footer = " ↑↓ Choose  Enter Confirm  Esc Cancel"
@@ -444,7 +449,7 @@ func (m *app) renderBase() string {
 		if m.activePane() == paneInspector {
 			footer = " ↑↓ Scroll  PgUp/PgDn  Enter Full details  F7 Next pane  Esc Workspace"
 		}
-		if s.tab == 1 && !s.chainPicker {
+		if s.tab == 1 && !s.chainPicker && m.activePane() == paneMain {
 			if len(m.marks) > 0 {
 				bottom = " " + m.focusLabel() + " · [ / ] Jump to mark · Ctrl+U Clear marks ·" + m.paneStatus() + " · Ctrl+K Commands"
 			}
@@ -459,7 +464,7 @@ func (m *app) renderBase() string {
 			bottom = " " + m.focusLabel() + " · " + m.settingsNotice
 		}
 	}
-	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.paint(fit(footer, w), "muted"), m.paint(fit(bottom, w), "muted"))...), "\n")
+	return strings.Join(append([]string{header, m.paint(fit(metrics, w), "info"), m.paint(fit(" "+filter, w), "muted")}, append(main, m.shortcutBar(footer), m.paint(fit(bottom, w), "muted"))...), "\n")
 }
 
 func wrapWords(line string, width int) []string {
@@ -512,11 +517,14 @@ func (s *state) ruleSummary() []string {
 	if e.Owner != "Unknown" {
 		lines = append(lines, e.OwnerEvidence)
 	}
+	if r.Packets != nil || r.Bytes != nil {
+		lines = append(lines, "", "COUNTERS")
+	}
 	if r.Packets != nil {
-		lines = append(lines, "", fmt.Sprintf("Packets  %d", *r.Packets))
+		lines = append(lines, fmt.Sprintf("Packets  %d", *r.Packets))
 	}
 	if r.Bytes != nil {
 		lines = append(lines, fmt.Sprintf("Bytes    %d", *r.Bytes))
 	}
-	return append(lines, "", "Enter · full rule and raw syntax")
+	return append(lines, "", "Enter · full rule")
 }

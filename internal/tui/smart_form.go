@@ -59,7 +59,7 @@ func (b *builder) cycleInterface(delta int) {
 
 func (b *builder) formRows() []formRow {
 	if len(b.chains) == 0 {
-		return []formRow{{noHover, cell{" No supported target chain. Refresh inventory.", "warning"}}, {formCancel, cell{" [ Cancel ]", "muted"}}}
+		return []formRow{{noHover, cell{" No supported target chain. Refresh inventory.", "warning"}}, {formCancel, cell{" Cancel", "muted"}}}
 	}
 	if b.step == -1 {
 		out := []formRow{{noHover, cell{" Choose a service preset", "brand"}}}
@@ -73,7 +73,7 @@ func (b *builder) formRows() []formRow {
 			}
 			out = append(out, formRow{100 + i, cell{prefix + p.name + "  " + p.port, tone}})
 		}
-		return append(out, formRow{formCancel, cell{" [ Cancel ]", "muted"}})
+		return append(out, formRow{formCancel, cell{" Cancel", "muted"}})
 	}
 	d := b.draft
 	mode := "Basic"
@@ -91,12 +91,12 @@ func (b *builder) formRows() []formRow {
 		return s
 	}
 	rows := []formRow{
-		{formMode, cell{" Mode       [ " + mode + " ]  ↔", "brand"}},
-		{formPreset, cell{" Presets    [ Choose service… ]", "info"}},
-		{0, cell{" Target     ‹ " + d.target.Family + " / " + d.target.Name + " ›", ""}},
-		{1, cell{" Action     ‹ " + d.action + " ›", ""}},
-		{2, cell{" Protocol   ‹ " + strings.ToUpper(d.protocol) + " ›", ""}},
-		{3, cell{" Port       " + value(b.inputValue(3, d.port)), ""}},
+		{formMode, cell{" Mode         " + fit(mode, 15) + "F2", "brand"}},
+		{formPreset, cell{" Presets      Select service F3", "info"}},
+		{0, cell{" Target       ‹ " + d.target.Family + " / " + d.target.Name + " ›", ""}},
+		{1, cell{" Action       ‹ " + d.action + " ›", ""}},
+		{2, cell{" Protocol     ‹ " + strings.ToUpper(d.protocol) + " ›", ""}},
+		{3, cell{" Port         " + value(b.inputValue(3, d.port)), ""}},
 		{4, cell{" " + peerLabel + "  " + value(b.inputValue(4, d.peer)), ""}},
 	}
 	if b.advanced {
@@ -104,7 +104,7 @@ func (b *builder) formRows() []formRow {
 		if iface == "" {
 			iface = "Any"
 		}
-		rows = append(rows, formRow{formInterface, cell{" Interface  ‹ " + iface + " ›", ""}})
+		rows = append(rows, formRow{formInterface, cell{" Interface    ‹ " + iface + " ›", ""}})
 		localLabel := "Local destination CIDR"
 		if direction(d.target) == "output" {
 			localLabel = "Local source CIDR"

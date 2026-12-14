@@ -139,7 +139,7 @@ func chartCells(points []trafficPoint, width, height int, scale float64, tx, pac
 		case i == len(lines)/2:
 			left = chartValue(scale/2, packets)
 		}
-		out = append(out, cell{" " + fit(left, axis) + "│" + l, tone})
+		out = append(out, gridCell(" "+fit(left, axis)+"│"+l, tone))
 	}
 	out = append(out, cell{" " + strings.Repeat(" ", axis) + "└" + strings.Repeat("─", plotWidth), "border"})
 	return out
@@ -188,7 +188,7 @@ func (m *app) trafficRows(g layout) []cell {
 		unit = "Packet rate · packets/s"
 	}
 	rows := []cell{
-		{" ‹ " + iface.Name + " ›   │   " + unit + "   │   " + m.graphMode(), "brand"},
+		gridCell(" ‹ "+iface.Name+" ›   │   "+unit+"   │   "+m.graphMode(), "brand"),
 		{"", ""},
 	}
 	var rate host.Rate
