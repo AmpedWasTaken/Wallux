@@ -17,6 +17,9 @@ import (
 
 // Live writes are deliberately narrower than previews: only append operations
 // in the operator-designated Wallux table. Never flush or restore the host ruleset.
+// ManagedScope checks only the operation shape. It proves neither backend
+// availability nor ownership. The worker independently repeats every check.
+func ManagedScope(p Plan) error { return managedPlan(p) }
 func managedPlan(p Plan) error {
 	if len(p.Operations) == 0 || len(p.Operations) > 128 {
 		return fmt.Errorf("empty or oversized plan")

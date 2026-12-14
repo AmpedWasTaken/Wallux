@@ -82,6 +82,20 @@ func nftAppendJSON(i firewall.Inventory, p Plan) ([]byte, error) {
 	return json.Marshal(obj{"nftables": commands})
 }
 
+// CheckDocument formats exactly the check-mode transaction, without
+// invoking a utility or adding the live worker's transaction tags.
+func CheckDocument(i firewall.Inventory, p Plan) (string, error) {
+	data, err := nftAppendJSON(i, p)
+	if err != nil {
+		return "", err
+	}
+	var formatted bytes.Buffer
+	if err = json.Indent(&formatted, data, "", "  "); err != nil {
+		return "", err
+	}
+	return formatted.String(), nil
+}
+
 // CheckNFT validates a typed native-nftables append transaction with the local
 // nft binary in check mode. It intentionally provides no write-mode API.
 func CheckNFT(ctx context.Context, p Plan) error {

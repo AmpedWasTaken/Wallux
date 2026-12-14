@@ -322,6 +322,7 @@ func (m *app) operations() []changes.Operation {
 	return ops
 }
 func (m *app) appendDraft(d ruleDraft) {
+	m.rememberDrafts()
 	if len(m.drafts) == 0 {
 		m.draftBaseline = changes.Baseline(m.s.inv)
 	}

@@ -61,3 +61,24 @@ func TestCompareOrderAndPolicy(t *testing.T) {
 		t.Fatal("incomplete coverage marked comparable")
 	}
 }
+
+func TestLabelsAndPriority(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state")
+	if err := SaveLabeled(path, firewall.Demo(), "bad\nlabel"); err == nil {
+		t.Fatal("invalid label persisted")
+	}
+	if err := SaveLabeled(path, firewall.Demo(), "before"); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(path)
+	if err != nil || s.Label != "before" {
+		t.Fatal(s.Label, err)
+	}
+	next := s
+	next.Inventory.Chains = slices.Clone(s.Inventory.Chains)
+	next.Inventory.Chains[0].Priority = "-5"
+	diff := Compare(s, next)
+	if diff.OldLabel != "before" || len(diff.ChainChanges) != 1 || diff.ChainChanges[0].Type != "chain-attributes-changed" {
+		t.Fatal(diff)
+	}
+}

@@ -84,5 +84,5 @@ def capture(source, destination):
 if __name__ == "__main__":
     source, destination = map(pathlib.Path, sys.argv[1:3])
     destination.mkdir(parents=True, exist_ok=True)
-    for name in ("overview", "rules", "traffic", "builder", "light", "dropdown", "palette", "focus", "shortcuts"):
-        capture(source / (name + ".ansi"), destination / (name + ".png"))
+    for frame in sorted(source.glob("*.ansi")):
+        capture(frame, destination / (frame.stem + ".png"))

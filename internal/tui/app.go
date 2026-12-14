@@ -10,13 +10,32 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/AmpedWasTaken/Wallux/internal/changes"
+	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 	"github.com/AmpedWasTaken/Wallux/internal/host"
 )
 
-type collected struct{ result }
+type collected struct {
+	result
+	audit    []firewall.Finding
+	baseline string
+}
 type tick time.Time
 
 type app struct {
+	comparison                                                       *interfaceReport
+	planSyntax, syntaxReason                                         string
+	showSyntax                                                       bool
+	journal                                                          journalMonitor
+	hintsOff                                                         bool
+	access                                                           *ruleAccess
+	undo, redo                                                       []draftState
+	windowIndex, windowBack                                          int
+	frozen                                                           *trafficFrame
+	socketPending, socketPaused                                      bool
+	exportPending                                                    bool
+	mouseOff, compactColumns                                         bool
+	startup, refreshSeconds                                          int
+	lastAttempt                                                      time.Time
 	ctx                                                              context.Context
 	paneFocus                                                        pane
 	navCursor, inspectorOffset                                       int
@@ -54,6 +73,7 @@ type app struct {
 	changePlan                                                       *changes.Plan
 	planOffset                                                       int
 	planChecking                                                     bool
+	planRevision                                                     uint64
 	planCheckResult                                                  string
 }
 
@@ -80,7 +100,10 @@ func run(ctx context.Context, demo, managed bool) error {
 
 func (m *app) collectCmd() tea.Cmd {
 	ctx, demo := m.ctx, m.s.demo
-	return func() tea.Msg { return collected{collect(ctx, demo)} }
+	return func() tea.Msg {
+		v := collect(ctx, demo)
+		return collected{v, firewall.Doctor(v.inv), changes.Baseline(v.inv)}
+	}
 }
 
 func nextTick() tea.Cmd {
@@ -93,6 +116,7 @@ func (m *app) setTab(t int) {
 	m.clearPointer()
 	m.paneFocus = paneMain
 	m.inspectorOffset = 0
+	m.comparison = nil
 	m.s.tab = (t + len(tabs)) % len(tabs)
 	m.s.selected, m.s.detailOffset = 0, 0
 	m.s.filter = ""
@@ -100,6 +124,10 @@ func (m *app) setTab(t int) {
 }
 
 func (m *app) move(n int) {
+	if m.s.tab == tabSettings || m.s.tab == tabChanges {
+		m.s.selected = max(0, min(m.s.selected+n, len(m.listRows())-1))
+		return
+	}
 	m.inspectorOffset = 0
 	if m.s.tab == 3 && !m.s.detail {
 		m.cycleTraffic(n)
@@ -113,17 +141,35 @@ func (m *app) move(n int) {
 }
 
 func (m *app) applyCollection(v result) {
+	m.installCollection(collected{v, firewall.Doctor(v.inv), changes.Baseline(v.inv)})
+}
+func (m *app) installCollection(v collected) {
 	s := &m.s
 	m.sampleGeneration++
 	ref, ok := m.cursorRef()
-	same := changes.Baseline(s.inv) == changes.Baseline(v.inv)
+	old := s.baseline
+	if old == "" {
+		old = changes.Baseline(s.inv)
+	}
+	same := old == v.baseline
+	s.baseline = v.baseline
+	s.previousRules = nil
+	if same && len(s.inv.Warnings) == 0 && len(s.inv.Sources) > 0 {
+		s.previousRules = s.inv.Rules
+	}
 	initial := s.loading && len(s.inv.Sources) == 0
 	m.clearPointer()
 	if !same {
 		m.chainReturnValid = false
 		m.marks = nil
 	}
+	before := result{s.inv, s.host}
 	s.inv, s.host = v.inv, v.host
+	s.connView = nil
+	s.view = nil
+	m.access = nil
+	s.audit = v.audit
+	s.serviceView = nil
 	if s.chain != "" {
 		found := false
 		for _, c := range chainContexts(s.inv) {
@@ -134,20 +180,33 @@ func (m *app) applyCollection(v result) {
 		}
 	}
 	s.sampled = time.Now()
-	s.updated = s.sampled
+	s.socketAt = s.sampled
+	s.recordInventory(before, same, s.sampled)
+	if len(s.inv.Sources) > 0 && len(s.inv.Warnings) == 0 {
+		s.updated = s.sampled
+	}
+	m.planArmed = false
+	m.planCheckResult = ""
+	m.planChecking = false
+	m.planRevision++
+	m.showSyntax = false
 	s.rates = nil
 	// A refresh interrupts the sampling interval; do not draw through it.
 	gaps := make([]host.Rate, 0, len(s.host.Interfaces))
 	for _, v := range s.host.Interfaces {
 		gaps = append(gaps, host.Rate{Name: v.Name})
 	}
-	s.history.recordAt(gaps, s.sampled.Unix())
+	s.history.recordWindow(gaps, s.sampled.Unix(), retentionSeconds)
 	s.loading = false
-	s.selected = max(0, min(s.selected, s.rowCount()-1))
+	m.lastAttempt = s.sampled
+	if s.tab != tabSettings && s.tab != tabChanges {
+		s.selected = max(0, min(s.selected, s.rowCount()-1))
+	}
 	if s.tab == 1 && !s.chainPicker && !initial {
 		m.restoreCursor(ref, ok && same)
 	}
 	s.detail = false
+	m.comparison = nil
 }
 
 type trafficSample struct {
@@ -187,31 +246,67 @@ func (m *app) applySample(v trafficSample) {
 		return
 	}
 	s.rates = host.Rates(s.host.Interfaces, v.counters, v.at.Sub(s.sampled))
-	s.history.recordAt(s.rates, v.at.Unix())
+	if len(v.warnings) > 0 {
+		// Preserve the measured window across an interrupted read. Never use
+		// missing counters to calculate rates for the following interval.
+		seen := map[string]bool{}
+		for _, r := range s.rates {
+			seen[r.Name] = true
+		}
+		gaps := s.rates
+		for name := range s.history {
+			if !seen[name] {
+				gaps = append(gaps, host.Rate{Name: name})
+			}
+		}
+		s.history.recordWindow(gaps, v.at.Unix(), retentionSeconds)
+		if strings.Join(s.trafficWarnings, " ") != strings.Join(v.warnings, " ") {
+			s.observe(observation{v.at, "traffic", "UNKNOWN", "Interface coverage limited", strings.Join(v.warnings, " · ")}, false)
+		}
+	} else {
+		s.history.recordWindow(s.rates, v.at.Unix(), retentionSeconds)
+	}
+	for _, r := range s.rates {
+		if !r.Valid {
+			s.observe(observation{v.at, "traffic", "INFO", r.Name + " · sampling gap", "New interface or counter reset. No rate inferred."}, false)
+			break
+		}
+	}
 	s.host.Interfaces, s.trafficWarnings, s.sampled = v.counters, v.warnings, v.at
 }
 
 func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case tea.BlurMsg:
+		m.planArmed = false
 		m.clearPointer()
 	case tea.WindowSizeMsg:
 		m.clearPointer()
 		m.width, m.height = max(1, v.Width), max(1, v.Height)
+		if m.builder != nil && m.builder.menu != nil {
+			m.builder.menu.move(0, m.modalHeight())
+		}
 		m.paneFocus = m.activePane()
 		m.clampInspector()
 	case collected:
-		m.applyCollection(v.result)
+		m.installCollection(v)
 	case checkedPlan:
-		if m.changePlan == v.plan {
+		if m.changePlan == v.plan && m.planRevision == v.revision {
 			m.planChecking = false
 			m.planCheckResult = v.message
 		}
 	case recoveryStarted:
 		m.planStarting = false
 		m.recoveryID, m.recoveryNotice = v.id, v.message
+	case journalResult:
+		m.applyJournal(v)
+	case socketResult:
+		m.applySockets(v)
 	case trafficSample:
 		m.applySample(v)
+	case exported:
+		m.exportPending = false
+		m.settingsNotice = string(v)
 	case preferencesSaved:
 		m.preferencesPending = false
 		m.settingsNotice = v.message
@@ -220,7 +315,11 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case recoveryDecided:
 		m.applyRecoveryDecision(v)
 	case tick:
-		return m, tea.Batch(nextTick(), m.sampleCmd(), m.recoveryPollCmd())
+		if m.refreshSeconds > 0 && !m.s.loading && m.workspaceActive() && !m.s.chainPicker && time.Time(v).Sub(m.lastAttempt) >= time.Duration(m.refreshSeconds)*time.Second {
+			m.s.loading = true
+			return m, tea.Batch(nextTick(), m.collectCmd(), m.recoveryPollCmd())
+		}
+		return m, tea.Batch(nextTick(), m.sampleCmd(), m.socketCmd(time.Time(v)), m.journalCmd(time.Time(v)), m.recoveryPollCmd())
 	case tea.MouseMsg:
 		m.mouse(normalizePointer(v))
 	case tea.PasteMsg:
@@ -326,7 +425,17 @@ func (m *app) mouse(v pointerEvent) {
 		m.setTab(v.Y - 4)
 		return
 	}
-	if m.s.tab == 3 {
+	if m.s.tab == tabTraffic {
+		if m.s.detail {
+			if v.Y == m.height-2 && v.X >= 1 && v.X <= len(closeCompareShortcut) {
+				m.toggleComparison()
+			}
+			return
+		}
+		if v.Y == m.height-2 && m.activePane() == paneMain && v.X >= 1 && v.X <= len(compareShortcut) {
+			m.toggleComparison()
+			return
+		}
 		if v.Y == 4 && v.X > g.sidebar && v.X < g.sidebar+g.main-1 {
 			m.cycleTraffic(1)
 		}
@@ -344,7 +453,24 @@ func (m *app) mouse(v pointerEvent) {
 		m.tableClick(v, g)
 		return
 	}
-	rows := m.s.rows()
+	if m.s.tab == tabConnections {
+		list := m.s.connections()
+		if v.Y == 4 && len(list) > 0 {
+			m.s.connectionHeader(g, v.X)
+			m.inspectorOffset = 0
+			return
+		}
+		i := v.Y - 5
+		n := max(1, g.body-3)
+		if i >= 0 && i < n {
+			index := scrollStart(m.s.selected, len(list), n) + i
+			if index < len(list) {
+				m.s.selected = index
+			}
+		}
+		return
+	}
+	rows := m.listRows()
 	visible := g.body - 2
 	row := v.Y - 4
 	if row < 0 || row >= visible {
@@ -353,6 +479,13 @@ func (m *app) mouse(v pointerEvent) {
 	index := scrollStart(m.s.selected, len(rows), visible) + row
 	if index >= 0 && index < len(rows) {
 		m.s.selected = index
+		if m.s.tab == tabChanges {
+			m.draftView = true
+			m.draftIndex = index
+		}
+		if m.s.tab == tabSettings {
+			m.changeSetting(index)
+		}
 	}
 }
 
@@ -399,6 +532,15 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	if s.detail && m.scrollReader(k) {
 		return nil
 	}
+	if s.detail && s.tab == tabTraffic {
+		switch k {
+		case "esc", "enter":
+			m.toggleComparison()
+			return nil
+		case "g", "u", "p", "w", "[", "]", "r":
+			return nil
+		}
+	}
 	if s.search {
 		ref, ok := m.cursorRef()
 		switch k {
@@ -441,8 +583,43 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.inspectorOffset = 0
+	if s.tab == tabRules && !s.chainPicker && !s.detail {
+		if msg := m.actionReason(k); msg != "" {
+			m.draftNotice = msg
+			return nil
+		}
+	}
+	if s.tab == tabChanges {
+		switch k {
+		case "enter", "w", "n", "v", "ctrl+z", "ctrl+y":
+			m.draftView = true
+			m.draftIndex = max(0, min(s.selected, len(m.drafts)-1))
+			if k != "enter" && k != "w" {
+				m.draftKey(v)
+			}
+			return nil
+		}
+	}
+	if s.tab == tabSettings {
+		switch k {
+		case "enter", "space":
+			m.changeSetting(s.selected)
+			return nil
+		case "ctrl+r":
+			m.applyPreferences(preferences{Version: 1, Theme: "minimal"})
+			m.settingsNotice = "Defaults restored · F6 to save"
+			return nil
+		}
+	}
 	switch k {
 	case "[", "]":
+		if s.tab == tabTraffic {
+			if k == "[" {
+				m.browseHistory(1)
+			} else {
+				m.browseHistory(-1)
+			}
+		}
 		if m.plainTable() && s.tab == 1 {
 			m.jumpMark(k == "[")
 		}
@@ -462,9 +639,18 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 				return tea.SetClipboard(safe(rows[s.selected].Raw))
 			}
 		}
+	case "ctrl+e", "ctrl+s":
+		return m.exportCmd(k == "ctrl+s")
 	case "f6":
 		return m.savePreferencesCmd()
 	case "s":
+		if s.tab == tabDoctor && !s.detail {
+			s.byLevel = !s.byLevel
+			s.selected = 0
+		}
+		if s.tab == tabConnections && !s.detail {
+			s.changeConnections((s.connSort+1)%len(connectionOrders), s.filter)
+		}
 		if m.tableActive() {
 			m.cycleSort()
 		}
@@ -487,8 +673,11 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		m.setTab(s.tab + 1)
 	case "shift+tab", "left":
 		m.setTab(s.tab - 1)
-	case "1", "2", "3", "4", "5", "6":
-		m.setTab(int(k[0] - '1'))
+	case "1", "2", "3", "4", "5", "6", "7", "8", "9", "0":
+		i := (int(k[0]-'0') + 9) % 10
+		if i < len(tabs) {
+			m.setTab(i)
+		}
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -506,7 +695,9 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 	case "home":
 		s.selected, s.detailOffset = 0, 0
 	case "end":
-		if s.tab == 0 {
+		if s.tab == tabSettings || s.tab == tabChanges {
+			m.move(len(m.listRows()))
+		} else if s.tab == 0 {
 			m.move(len(m.dashboard(m.layout())))
 		} else {
 			s.selected = max(0, s.rowCount()-1)
@@ -525,12 +716,46 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		if s.tab == 1 {
 			m.builder = newBuilder(s.inv, s.chain)
 		}
+	case "f":
+		if s.tab == tabConnections {
+			rows := s.connections()
+			if s.selected >= 0 && s.selected < len(rows) && rows[s.selected].PID != "" {
+				s.changeConnections(s.connSort, "pid:"+rows[s.selected].PID)
+				s.detail = false
+			} else {
+				m.settingsNotice = "No observed PID for this connection"
+			}
+			return nil
+		}
+		if s.tab == tabDoctor {
+			m.openAffected()
+		}
+		if s.tab == tabServices {
+			rows := s.visibleSockets()
+			if s.selected >= 0 && s.selected < len(rows) {
+				v := rows[s.selected]
+				m.setTab(tabRules)
+				s.chain = ""
+				s.filter = fmt.Sprintf("proto:%s port:%d", strings.TrimSuffix(v.Protocol, "6"), v.Port)
+				m.draftNotice = "Syntax matches only · no reachability inference"
+			}
+		}
 	case "p":
+		if s.tab == tabTraffic {
+			m.freezeTraffic()
+		}
+		if (s.tab == tabServices || s.tab == tabConnections) && !s.demo {
+			m.socketPaused = !m.socketPaused
+		}
 		if s.tab == 1 {
 			m.builder = newBuilder(s.inv, s.chain)
 			m.builder.step = -1
 		}
 	case "w":
+		if s.tab == tabTraffic {
+			m.windowIndex = (m.windowIndex + 1) % len(windows)
+			m.windowBack = 0
+		}
 		if s.tab == 1 {
 			m.draftView = true
 		}
@@ -543,12 +768,14 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	case "/":
-		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == 4) {
+		if !s.chainPicker && (s.tab == 1 || s.tab == 2 || s.tab == tabDoctor || s.tab == tabConnections || s.tab == tabEvents || s.tab == tabHistory) {
 			s.search = true
 			s.detail = false
 		}
 	case "enter":
-		if s.tab == 1 && s.chainPicker {
+		if s.tab == tabTraffic {
+			m.toggleComparison()
+		} else if s.tab == 1 && s.chainPicker {
 			s.selectChain()
 		} else if len(s.detailLines()) > 0 {
 			s.detail = !s.detail
@@ -598,6 +825,12 @@ func (m *app) status() string {
 
 func (m *app) subtitle() string {
 	s := &m.s
+	if s.tab == tabTraffic {
+		if s.detail && m.comparison != nil {
+			return m.comparison.caption
+		}
+		return m.trafficLabel()
+	}
 	if s.search {
 		return "Search / "
 	}
@@ -610,6 +843,9 @@ func (m *app) subtitle() string {
 			chain = "All chains"
 		}
 		return chain + " · " + fmt.Sprintf("%d matching rules", s.rowCount())
+	}
+	if s.filter == "" && (s.tab == tabConnections || s.tab == tabServices || s.tab == tabEvents || s.tab == tabHistory) {
+		return m.monitorTitle()
 	}
 	if s.filter != "" {
 		return "Filter: " + s.filter

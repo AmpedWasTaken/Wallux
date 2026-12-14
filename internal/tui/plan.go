@@ -32,6 +32,16 @@ func (m *app) openPlan() {
 		return
 	}
 	m.changePlan = &p
+	m.showSyntax = false
+	m.planSyntax, m.syntaxReason = "", ""
+	if !m.s.demo {
+		doc, err := changes.CheckDocument(m.s.inv, p)
+		if err != nil {
+			m.syntaxReason = err.Error()
+		} else {
+			m.planSyntax = doc
+		}
+	}
 	m.planOffset = 0
 	m.planChecking = false
 	m.planCheckResult = ""
@@ -46,7 +56,16 @@ func (m *app) planLines() []string {
 		return nil
 	}
 	out := []string{"PREVIEW ONLY — NOT APPLIED"}
+	if m.showSyntax && m.planSyntax != "" && m.recoveryID == "" && !m.planArmed && !m.planStarting {
+		return append([]string{"NFT CHECK DOCUMENT · PREVIEW ONLY", "No worker tags or backend validation. Press F3 to return.", ""}, strings.Split(m.planSyntax, "\n")...)
+	}
+	if m.syntaxReason != "" {
+		out = append(out, "Backend check unavailable · "+m.syntaxReason)
+	}
 	if m.managed {
+		if err := changes.ManagedScope(*p); err != nil {
+			out = append(out, "Live review unavailable · "+err.Error())
+		}
 		out = append(out, m.recoveryLines()...)
 	}
 	if m.recoveryID != "" {
@@ -93,7 +112,15 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	if m.planStarting {
 		return nil
 	}
+	if m.showSyntax && (v.String() == "esc" || v.String() == "f3") {
+		m.showSyntax = false
+		m.planOffset = 0
+		return nil
+	}
 	if m.scrollReader(v.String()) {
+		return nil
+	}
+	if m.showSyntax {
 		return nil
 	}
 	if m.recoveryID != "" && !m.recoveryStatus.Finished() {
@@ -108,13 +135,30 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	switch v.String() {
+	case "f3":
+		if m.planSyntax != "" && !m.s.loading && !m.planArmed && m.recoveryID == "" && m.changePlan.Check(m.s.inv) == nil {
+			m.showSyntax = true
+			m.planOffset = 0
+		}
 	case "a":
+		if m.managed && (m.syntaxReason != "" || changes.ManagedScope(*m.changePlan) != nil) {
+			m.planArmed = false
+			m.planOffset = 0
+			m.planCheckResult = "Review unavailable for this plan."
+			return nil
+		}
+		if m.managed && (len(m.s.inv.Sources) == 0 || len(m.s.inv.Warnings) > 0 || m.changePlan.Check(m.s.inv) != nil) {
+			m.planArmed = false
+			m.planOffset = 0
+			m.planCheckResult = "Review unavailable. Refresh a complete inventory and rebuild the plan."
+			return nil
+		}
 		if m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
 			m.planArmed = true
 			m.planOffset = 0
 		}
 	case "A":
-		if m.planArmed && m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
+		if m.planArmed && m.syntaxReason == "" && changes.ManagedScope(*m.changePlan) == nil && len(m.s.inv.Sources) > 0 && len(m.s.inv.Warnings) == 0 && m.changePlan.Check(m.s.inv) == nil && m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
 			m.planArmed = false
 			m.planStarting = true
 			plan, ctx := *m.changePlan, m.ctx
@@ -134,19 +178,32 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 		}
 		m.changePlan = nil
 	case "b":
+		m.planArmed = false
+		m.planOffset = 0
+		if m.s.demo {
+			m.planCheckResult = "Backend checks are unavailable in demo mode."
+			return nil
+		}
+		if m.syntaxReason != "" || m.changePlan.Check(m.s.inv) != nil {
+			m.planCheckResult = "Backend check unavailable. Review plan compatibility and refresh."
+			return nil
+		}
 		if !m.planChecking && !m.s.demo && !m.s.loading {
 			m.planChecking = true
 			m.planCheckResult = ""
-			plan, ctx := m.changePlan, m.ctx
+			plan, ctx, revision := m.changePlan, m.ctx, m.planRevision
 			return func() tea.Msg {
 				message := "Native nftables backend check passed (no changes applied)."
 				if err := changes.CheckNFT(ctx, *plan); err != nil {
 					message = "Backend check unavailable or failed: " + err.Error()
 				}
-				return checkedPlan{plan, message}
+				return checkedPlan{plan, message, revision}
 			}
 		}
 	case "r":
+		m.planArmed = false
+		m.planRevision++
+		m.planChecking = false
 		m.planCheckResult = ""
 		if !m.s.loading {
 			m.s.loading = true
@@ -157,6 +214,7 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 }
 
 type checkedPlan struct {
-	plan    *changes.Plan
-	message string
+	plan     *changes.Plan
+	message  string
+	revision uint64
 }

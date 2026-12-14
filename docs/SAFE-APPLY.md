@@ -11,7 +11,10 @@ table named `wallux` are eligible. Wallux does not create that table, claim owne
 from its name alone, modify another manager's tables, flush the ruleset, or persist
 firewall rules. Explicit uppercase confirmation asserts that the operator owns
 the table. Existing-rule edits, inserts, deletes, moves and iptables remain previews.
-Incomplete inventory is rejected.
+Incomplete inventory is rejected. The review action is available only for a
+plan within the managed scope. F3 in a compatible preview shows the check-mode
+JSON before the independent worker adds its own tags. Displaying that document
+neither runs the backend check nor authorizes a live write.
 
 ## Recovery lifecycle
 
@@ -47,3 +50,16 @@ worker fails. Do not remove recovery records or stop the service during a transa
   that guarantee. /run state is volatile and configuration persistence is absent.
 - Integration tests exercise actual add/check/verify/delete in a disposable network
   namespace, including timeout, interrupted-state recovery, abrupt worker-process termination and restart, and keep/rollback decisions. Full systemd service restart, SSH disconnect and power-loss tests on a real VM remain mandatory before production use.
+
+## Review invalidation and status
+
+Losing terminal focus or refreshing inventory cancels an armed review. A delayed backend check cannot authorize a different plan revision. A missing source, collection warning or changed baseline blocks review. The observed baseline now includes retained nft objects and chain priorities. Dynamic objects may conservatively cause extra drift. Unobserved objects and namespaces remain outside the comparison.
+
+Changes shows local drafts. Undo and redo affect the in-memory queue only. History records worker phase observations received during the session. A missing observation cannot prove a transaction finished. Use an independent console and inspect the worker's recorded state with the transaction ID.
+
+```sh
+wallux recovery list
+wallux recovery status ID
+```
+
+If status is unknown or verification failed, preserve the current state and obtain independent operator review before making a decision. A request to keep or roll back is not evidence that the worker completed it. Check the final status, current inventory and independent management access. Never replay a normal inventory snapshot as a repair.

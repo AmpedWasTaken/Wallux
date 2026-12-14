@@ -13,6 +13,7 @@ type ChainChange struct {
 }
 
 type Comparison struct {
+	OldLabel, NewLabel         string
 	RuleChanges                []Change
 	ChainChanges               []ChainChange
 	OldIntegrity, NewIntegrity string
@@ -59,7 +60,7 @@ func sameSources(a, b []string) bool {
 
 // Compare describes local configuration observations, never a reachability verdict.
 func Compare(a, b Snapshot) Comparison {
-	out := Comparison{
+	out := Comparison{OldLabel: a.Label, NewLabel: b.Label,
 		RuleChanges:        Diff(a, b),
 		ChainChanges:       []ChainChange{},
 		OldIntegrity:       a.Integrity(),
@@ -67,7 +68,7 @@ func Compare(a, b Snapshot) Comparison {
 		CoverageComparable: sameSources(a.Inventory.Sources, b.Inventory.Sources) && len(a.Inventory.Warnings) == 0 && len(b.Inventory.Warnings) == 0,
 		OldWarnings:        a.Inventory.Warnings,
 		NewWarnings:        b.Inventory.Warnings,
-		Limitations:        []string{"Observed rules and chain policies only; named sets, hook priorities, namespaces and full rule semantics are not compared.", "Checksums detect corruption, not authenticity or host identity."},
+		Limitations:        []string{"Observed rules and chain policies only; named sets, namespaces and full rule semantics are outside comparison scope.", "Checksums detect corruption, not authenticity or host identity."},
 	}
 	if !out.CoverageComparable {
 		out.Limitations = append(out.Limitations, "Collection sources differ or coverage is incomplete; apparent removals may reflect unavailable data.")
@@ -86,6 +87,19 @@ func Compare(a, b Snapshot) Comparison {
 	for k, policy := range bc {
 		if _, ok := ac[k]; !ok {
 			out.ChainChanges = append(out.ChainChanges, ChainChange{"chain-added", k, "", policy})
+		}
+	}
+	attrs := map[string]string{}
+	signature := func(c firewall.Chain) string {
+		return fmt.Sprintf("type=%s hook=%s priority=%s", c.Type, c.Hook, c.Priority)
+	}
+	for _, c := range a.Inventory.Chains {
+		attrs[chainKey(c)] = signature(c)
+	}
+	for _, c := range b.Inventory.Chains {
+		k := chainKey(c)
+		if old, ok := attrs[k]; ok && old != signature(c) {
+			out.ChainChanges = append(out.ChainChanges, ChainChange{"chain-attributes-changed", k, old, signature(c)})
 		}
 	}
 	as, bs := sequences(a.Inventory), sequences(b.Inventory)

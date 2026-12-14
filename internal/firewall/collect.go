@@ -59,6 +59,7 @@ func Collect(ctx context.Context) Inventory {
 		i.Sources = append(i.Sources, source)
 		i.Rules = append(i.Rules, v.Rules...)
 		i.Chains = append(i.Chains, v.Chains...)
+		i.Objects = append(i.Objects, v.Objects...)
 		i.Warnings = append(i.Warnings, v.Warnings...)
 	}
 	nftOK := false
@@ -106,4 +107,13 @@ func Demo() Inventory {
 	i, _ := ParseIPTables([]byte("*filter\n:INPUT DROP [0:0]\n:OUTPUT ACCEPT [0:0]\n[120:8000] -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n[50:3200] -A INPUT -i lo -j ACCEPT\n[12:800] -A INPUT -p tcp --dport 443 -j ACCEPT\n[0:0] -A INPUT -p tcp --dport 443 -j ACCEPT\nCOMMIT\n"), "ipv4", "demo")
 	i.Sources = []string{"SYNTHETIC DEMO"}
 	return i
+}
+
+// Tools uses the collector's fixed paths. It never executes a discovered utility.
+func Tools() map[string]string {
+	result := map[string]string{}
+	for _, name := range []string{"nft", "iptables", "ip6tables", "iptables-save", "ip6tables-save", "iptables-legacy-save", "ip6tables-legacy-save", "ufw", "firewall-cmd", "systemd-run", "systemctl"} {
+		result[name] = tool(name)
+	}
+	return result
 }

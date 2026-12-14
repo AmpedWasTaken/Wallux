@@ -164,8 +164,10 @@ func (m *app) trafficInterface() (host.Interface, bool) {
 }
 
 func (m *app) cycleTraffic(delta int) {
-	interfaces := m.s.host.Interfaces
-	current, ok := m.trafficInterface()
+	view := m.displayTraffic()
+	interfaces := view.s.host.Interfaces
+	current, ok := view.trafficInterface()
+	m.windowBack = 0
 	if !ok {
 		return
 	}
@@ -178,6 +180,7 @@ func (m *app) cycleTraffic(delta int) {
 }
 
 func (m *app) trafficRows(g layout) []cell {
+	m = m.displayTraffic()
 	iface, ok := m.trafficInterface()
 	if !ok {
 		return []cell{{" No interface counters available.", "warning"}, {" Check local /proc/net/dev access.", "muted"}}
@@ -198,27 +201,37 @@ func (m *app) trafficRows(g layout) []cell {
 			break
 		}
 	}
+	full := m.trafficWindow(iface.Name)
+	if m.windowBack > 0 && len(full) > 0 {
+		p := full[len(full)-1]
+		rate = host.Rate{Name: iface.Name, Valid: p.valid, RxBPS: p.rx, TxBPS: p.tx, RxPPS: p.rxPPS, TxPPS: p.txPPS}
+	}
 	rows = append(rows, m.meterRows(rate, g)...)
 
-	pts := m.s.history[iface.Name]
-	if len(pts) > min(historyLimit, max(1, (g.main-16)*2)) {
-		pts = pts[len(pts)-min(historyLimit, max(1, (g.main-16)*2)):]
-	}
+	cols := min(historyLimit, max(1, (g.main-16)*2))
+	pts := reduceTraffic(full, windows[m.windowIndex], cols)
 	// Compact screens prioritize current metrics over a clipped graph.
 	available := g.body - 2 - len(rows)
 	if available >= 9 {
 		rows = append(rows, cell{})
-		scale := chartScale(pts, packets)
+		scale := chartScale(full, packets)
 		if m.trafficGraph == 1 {
-			h := min(20, max(1, (available-7)/2))
+			h := min(20, max(1, (available-9)/2))
 			rows = append(rows, chartCells(pts, g.main-3, h, scale, false, packets)...)
 			rows = append(rows, chartCells(pts, g.main-3, h, scale, true, packets)...)
-			rows = append(rows, cell{historyLabel(pts, min(historyLimit, max(1, (g.main-16)*2)), packets), "muted"})
+			rows = append(rows, cell{historyLabel(full, len(full), packets), "muted"})
 		} else {
-			h := min(20, max(1, (available-6)/2))
+			h := min(20, max(1, (available-8)/2))
 			rows = append(rows, mirroredCells(pts, g.main-3, h, scale, packets, m.trafficGraph == 2)...)
 		}
+		if len(rows) > 0 {
+			rows[len(rows)-1] = cell{historyLabel(full, len(full), packets), "muted"}
+		}
+		if available >= 10 {
+			rows = append(rows, cell{trafficAverage(full, packets), "muted"})
+		}
 	} else if available >= 2 {
+		pts = reduceTraffic(full, windows[m.windowIndex], max(1, min(32, g.main-8)))
 		rx, tx, _ := graph(pts, max(1, min(32, g.main-8)))
 		if packets {
 			copyPoints := append([]trafficPoint(nil), pts...)
@@ -229,7 +242,14 @@ func (m *app) trafficRows(g layout) []cell {
 		}
 		rows = append(rows, cell{" RX " + rx, "rx"}, cell{" TX " + tx, "tx"})
 	}
-	rows = append(rows, cell{fmt.Sprintf(" Total RX %s  ·  TX %s", readableBytes(iface.RxBytes), readableBytes(iface.TxBytes)), "muted"})
+	for _, l := range m.s.host.Links {
+		if l.Name == iface.Name {
+			rows = append(rows, cell{fmt.Sprintf(" MTU %d · %s · %s", l.MTU, l.Flags, strings.Join(l.Addresses, " ")), "muted"})
+		}
+	}
+	if m.windowBack == 0 {
+		rows = append(rows, cell{fmt.Sprintf(" Total RX %s  ·  TX %s", readableBytes(iface.RxBytes), readableBytes(iface.TxBytes)), "muted"})
+	}
 	for _, w := range m.s.trafficWarnings {
 		rows = append(rows, textCells([]string{"! " + w}, g.main-4)...)
 	}

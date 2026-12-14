@@ -78,6 +78,20 @@ func gridCell(text, tone string) cell { return cell{text, "grid:" + tone} }
 // Action groups are separated by two spaces. Highlight the shortcut
 // without changing the displayed text or the mouse coordinates.
 func (m *app) shortcutBar(text string) string {
+	// Show only whole action groups, reserving the last two cells for a
+	// continuation marker. Clickable Rules groups already fit by construction.
+	if lipgloss.Width(text) > m.width && strings.Contains(text, "  ") {
+		var shown []string
+		for _, part := range strings.Split(strings.TrimSpace(text), "  ") {
+			if lipgloss.Width(strings.Join(append(shown, part), "  "))+3 > m.width {
+				break
+			}
+			shown = append(shown, part)
+		}
+		if len(shown) > 0 {
+			text = " " + strings.Join(shown, "  ") + "  …"
+		}
+	}
 	line := fit(text, m.width)
 	if m.noColor || !strings.Contains(text, "  ") {
 		return m.paint(line, "muted")

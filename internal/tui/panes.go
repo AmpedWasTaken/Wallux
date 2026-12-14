@@ -82,7 +82,7 @@ func (m *app) paneKey(k string) bool {
 	if k == "q" || k == "f4" || k == "f6" || k == "t" || k == "r" || k == "?" {
 		return false
 	}
-	if len(k) == 1 && k[0] >= '1' && k[0] <= '6' {
+	if len(k) == 1 && k[0] >= '0' && k[0] <= '9' {
 		return false
 	}
 	if p == paneNav {
@@ -159,10 +159,13 @@ func (m *app) paneMouse(v pointerEvent) bool {
 	}
 	if g.sidebar > 0 && v.X < g.sidebar {
 		m.clearPointer()
+		start := m.navStart()
+		if m.activePane() != paneNav {
+			m.navCursor = m.s.tab
+		}
 		m.paneFocus = paneNav
-		m.navCursor = m.s.tab
-		if press && v.Y >= 4 && v.Y < 4+len(tabs) {
-			m.setTab(v.Y - 4)
+		if press && v.Y >= 4 && v.Y < 2+g.body && v.Y-4+start < len(tabs) {
+			m.setTab(v.Y - 4 + start)
 			m.paneFocus = paneNav
 			m.navCursor = m.s.tab
 		}
@@ -179,6 +182,13 @@ func (m *app) paneMouse(v pointerEvent) bool {
 		m.paneFocus = paneMain
 	}
 	return false
+}
+func (m *app) navStart() int {
+	cursor := m.s.tab
+	if m.activePane() == paneNav {
+		cursor = m.navCursor
+	}
+	return scrollStart(cursor, len(tabs), max(1, m.layout().body-2))
 }
 func (m *app) paneTitle(p pane, title string) string {
 	if m.workspaceActive() && m.activePane() == p {
@@ -207,9 +217,12 @@ func (m *app) hintLayer() *lipgloss.Layer {
 	if !m.workspaceActive() || !m.layout().valid {
 		return nil
 	}
-	msg := buttonHelp[m.pointer.hoverButton]
+	msg := ""
+	if !m.hintsOff {
+		msg = buttonHelp[m.pointer.hoverButton]
+	}
 	if msg != "" && m.buttonDisabled(m.pointer.hoverButton) {
-		msg = "Unavailable: select a rule or wait for refresh"
+		msg = m.actionReason(m.pointer.hoverButton)
 	}
 	if msg == "" && m.paneHint {
 		switch m.activePane() {
@@ -226,8 +239,9 @@ func (m *app) hintLayer() *lipgloss.Layer {
 	}
 	w := min(m.width-2, max(24, lipgloss.Width(msg)+4))
 	// Place tips above the footer, away from the toolbar click targets.
-	content := strings.Join(m.panel("Hint", []cell{{" " + msg, "info"}}, w, 3), "\n")
-	return lipgloss.NewLayer(content).ID("hint").X(max(0, (m.width-w)/2)).Y(m.height - 6).Z(5)
+	lines := textCells([]string{msg}, w-4)
+	content := strings.Join(m.panel("Hint", lines, w, len(lines)+2), "\n")
+	return lipgloss.NewLayer(content).ID("hint").X(max(0, (m.width-w)/2)).Y(m.height - 5 - len(lines)).Z(5)
 }
 func (m *app) paneStatus() string { return fmt.Sprintf(" F7 Pane: %s · F1 Hint", m.paneLabel()) }
 

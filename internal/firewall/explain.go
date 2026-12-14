@@ -7,6 +7,9 @@ import (
 
 // Explanation describes recognized syntax, not the effective packet verdict.
 type Explanation struct {
+	Conditions    []Condition
+	Comment       string
+	Unsupported   []string
 	Action        string
 	Details       []string
 	Owner         string
@@ -16,10 +19,18 @@ type Explanation struct {
 func Explain(r Rule) Explanation {
 	e := Explanation{Action: "UNKNOWN", Owner: "Unknown", OwnerEvidence: "No recognized chain-name hint; ownership is not established."}
 	if r.Backend == "nftables" {
-		var n struct{ Expr []map[string]json.RawMessage }
+		var n struct {
+			Comment string
+			Expr    []map[string]json.RawMessage
+		}
 		if json.Unmarshal([]byte(r.Raw), &n) == nil {
+			e.Comment = n.Comment
+			if n.Comment != "" {
+				e.Details = append(e.Details, "Comment: "+n.Comment)
+			}
 			for _, expr := range n.Expr {
 				if len(expr) != 1 {
+					e.opaque("expression")
 					continue
 				}
 				for key := range expr {
@@ -27,13 +38,36 @@ func Explain(r Rule) Explanation {
 					case "accept", "drop", "reject", "return":
 						e.Action = strings.ToUpper(key)
 					case "jump", "goto":
-						e.Action = strings.ToUpper(key)
+						var dst struct{ Target string }
+						if json.Unmarshal(expr[key], &dst) == nil && dst.Target != "" {
+							e.Action = strings.ToUpper(key)
+							e.Details = append(e.Details, "Target: "+dst.Target)
+						} else {
+							e.opaque(key)
+						}
 					case "match":
-						e.Details = append(e.Details, "Packet match expression; inspect original JSON for operands.")
+						if !e.nftMatch(expr[key]) {
+							e.opaque("match")
+						}
+					case "log":
+						e.Details = append(e.Details, "Requests logging. Delivery is unknown.")
+					case "limit":
+						var limit struct {
+							Rate uint64
+							Per  string
+							Inv  bool
+						}
+						if json.Unmarshal(expr[key], &limit) == nil && limit.Rate > 0 && limit.Per != "" {
+							e.Details = append(e.Details, "Rate limit expression: "+string(expr[key]))
+						} else {
+							e.opaque(key)
+						}
+					case "snat", "dnat", "masquerade", "redirect":
+						e.Details = append(e.Details, "Address translation ("+key+"): "+string(expr[key]))
 					case "counter":
 						e.Details = append(e.Details, "Counts matching packets and bytes.")
 					default:
-						e.Details = append(e.Details, "Expression: "+key+" (inspect original).")
+						e.opaque(key)
 					}
 				}
 			}
@@ -59,32 +93,35 @@ func Explain(r Rule) Explanation {
 					arg := f[i+1]
 					switch f[i] {
 					case "-p", "--protocol":
-						e.Details = append(e.Details, "Protocol: "+arg)
+						e.condition("Protocol", "==", arg)
 					case "-s", "--source":
-						e.Details = append(e.Details, "Source: "+arg)
+						e.condition("Source", "==", arg)
 					case "-d", "--destination":
-						e.Details = append(e.Details, "Destination: "+arg)
+						e.condition("Destination", "==", arg)
 					case "-i", "--in-interface":
-						e.Details = append(e.Details, "Incoming interface: "+arg)
+						e.condition("Incoming interface", "==", arg)
 					case "-o", "--out-interface":
-						e.Details = append(e.Details, "Outgoing interface: "+arg)
+						e.condition("Outgoing interface", "==", arg)
 					case "--dport", "--destination-port":
-						e.Details = append(e.Details, "Destination port: "+arg)
+						e.condition("Destination port", "==", arg)
 					case "--sport", "--source-port":
-						e.Details = append(e.Details, "Source port: "+arg)
+						e.condition("Source port", "==", arg)
+					case "--comment":
+						e.Comment = arg
+						e.Details = append(e.Details, "Comment: "+arg)
 					case "-m":
-						if arg != "tcp" && arg != "udp" && arg != "conntrack" && arg != "state" {
+						if arg != "tcp" && arg != "udp" && arg != "conntrack" && arg != "state" && arg != "comment" {
 							valid = false
 						}
 					case "--ctstate", "--state":
-						e.Details = append(e.Details, "Connection state: "+arg)
+						e.condition("Connection state", "==", arg)
 					case "-j", "--jump":
 						switch arg {
 						case "ACCEPT", "DROP", "REJECT", "RETURN":
 							e.Action = arg
 						default:
 							e.Action = "JUMP"
-							e.Details = append(e.Details, "Target: "+arg)
+							e.condition("Target", "==", arg)
 						}
 					default:
 						valid = false
@@ -93,6 +130,7 @@ func Explain(r Rule) Explanation {
 				if !valid {
 					e.Action = "UNKNOWN"
 					e.Details = nil
+					e.Conditions = nil
 				}
 			}
 		}

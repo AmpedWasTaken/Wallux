@@ -28,12 +28,16 @@ func (m *app) modal() (modalSpec, bool) {
 		h = min(12, m.height-5)
 	case m.commands != nil:
 		p.id, p.title = "palette", "Command palette"
+		if m.commands.contextual {
+			p.title = "Rule actions"
+			h = min(h, 9)
+		}
 		if count := len(m.paletteMatches()); count > 0 {
 			p.title += fmt.Sprintf(" · %d/%d", m.commands.selected+1, count)
 		}
 	case m.builder != nil && m.builder.menu != nil:
 		p.id, p.title = "dropdown", "SELECT · Enter / Esc"
-		h = min(h, max(7, len(m.builder.menu.options)+4))
+		h = min(h, max(7, len(m.builder.menu.all)+4))
 	default:
 		return p, false
 	}
@@ -74,7 +78,7 @@ func (m *app) render() string {
 	frame := base.renderBase()
 	lines := strings.Split(frame, "\n")
 	if len(lines) == m.height {
-		footer := " ↑↓ Choose  Enter Confirm  Esc Cancel"
+		footer := " Type to filter  ↑↓ Choose  Enter Select  Esc Cancel"
 		if p.id == "confirmation" {
 			footer = " Tab Choose  Enter Confirm  Esc Cancel"
 		}

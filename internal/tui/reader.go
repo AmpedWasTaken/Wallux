@@ -13,6 +13,8 @@ func (m *app) readerRows(g layout) ([]cell, string, *int) {
 		return textCells(m.planLines(), g.main-4), "CHANGE PREVIEW", &m.planOffset
 	case m.help:
 		return shortcutRows(g.main - 4), "Keyboard shortcuts", &m.helpOffset
+	case m.s.tab == tabTraffic && m.comparison != nil:
+		return m.comparison.rows(g.main - 4), "Interface comparison", &m.s.detailOffset
 	default:
 		return textCells(m.s.detailLines(), g.main-4), "Details · Esc back", &m.s.detailOffset
 	}
@@ -67,7 +69,7 @@ func shortcutRows(width int) []cell {
 	groups := [][]string{
 		{
 			"NAVIGATION",
-			"1–6 / Tab    Switch views",
+			"1–9,0 / Tab    Switch views",
 			"Shift+Tab    Previous view",
 			"↑↓ / j k     Move or scroll",
 			"PgUp/PgDn    Move one page",
@@ -79,12 +81,18 @@ func shortcutRows(width int) []cell {
 		{
 			"RULES & SERVICES",
 			"/            Filter records",
+			"Try proto:tcp port:443",
+			"chain:INPUT action:ACCEPT",
+			"src: dst: owner: comment:",
+			"backend: family: interface:",
 			"s            Cycle sorting",
 			"c            Choose chain",
 			"Space        Mark a rule",
 			"[ / ]        Prev / next mark",
 			"Ctrl+U       Clear marks",
 			"y            Copy raw rule",
+			"Ctrl+E / S   JSON / CSV export",
+			"Right click  Rule actions",
 		},
 		{
 			"WORKSPACE",
@@ -106,12 +114,17 @@ func shortcutRows(width int) []cell {
 			"K / J        Stage move up/down",
 			"w            Open change queue",
 			"v in queue   Preview changes",
+			"Ctrl+Z / Y   Undo / redo drafts",
 		},
 		{
 			"TRAFFIC",
 			"↑↓           Change interface",
+			"Enter        Compare interfaces",
 			"g            Change graph",
 			"u            Bits / packets",
+			"w            Time window",
+			"p            Pause display",
+			"[ / ]        Browse history",
 		},
 		{
 			"FILTER INPUT",

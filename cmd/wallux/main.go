@@ -19,7 +19,7 @@ func main() {
 	defer cancel()
 	if e := run(ctx, os.Args[1:]); e != nil {
 		fmt.Fprintln(os.Stderr, "wallux:", e)
-		os.Exit(1)
+		os.Exit(exitCode(e))
 	}
 }
 func printJSON(v any) error {
@@ -32,15 +32,24 @@ func run(ctx context.Context, args []string) error {
 		return tui.Run(ctx, false)
 	}
 	switch args[0] {
+	case "recovery", "snapshot", "diff", "recovery-worker":
+	default:
+		if len(args) != 1 {
+			return usage("unexpected arguments for %q. Run wallux help", args[0])
+		}
+	}
+	switch args[0] {
 	case "help", "--help", "-h":
-		fmt.Print("Wallux — Linux Firewall Workbench\n\n  wallux                      interactive read-only TUI\n  wallux demo                 synthetic TUI without root\n  wallux manage               experimental managed nft append (root/systemd)\n  wallux recovery list        independent transaction statuses\n  wallux recovery status ID   inspect transaction\n  wallux recovery keep ID     confirm after independent access test\n  wallux recovery rollback ID request scoped rollback\n  wallux status               firewall inventory (JSON)\n  wallux rules                rules (JSON)\n  wallux audit                evidence-based review (JSON)\n  wallux services             local sockets (JSON)\n  wallux traffic              interface counters (JSON)\n  wallux snapshot create FILE save inventory (0600)\n  wallux snapshot verify FILE check snapshot integrity\n  wallux diff OLD NEW          compare rules, order and policies\n  wallux version\n")
+		fmt.Print(helpText)
 		return nil
 	case "version":
-		fmt.Println("wallux 0.1.0-dev")
+		fmt.Println("wallux", buildVersion())
 		return nil
+	case "diagnostics", "capabilities":
+		return printJSON(diagnostics())
 	case "manage":
 		if len(args) != 1 || os.Geteuid() != 0 {
-			return fmt.Errorf("usage: sudo wallux manage (experimental)")
+			return usage("usage: sudo wallux manage (experimental)")
 		}
 		return tui.RunManaged(ctx)
 	case "recovery":
@@ -52,7 +61,7 @@ func run(ctx context.Context, args []string) error {
 			return printJSON(v)
 		}
 		if len(args) != 3 {
-			return fmt.Errorf("usage: wallux recovery list|status ID|keep ID|rollback ID")
+			return usage("usage: wallux recovery list|status ID|keep ID|rollback ID")
 		}
 		switch args[1] {
 		case "status":
@@ -64,7 +73,7 @@ func run(ctx context.Context, args []string) error {
 		case "keep", "rollback":
 			return changes.RequestRecovery(args[2], args[1] == "keep")
 		default:
-			return fmt.Errorf("unknown recovery operation")
+			return usage("unknown recovery operation")
 		}
 	case "recovery-worker":
 		if len(args) != 2 {
@@ -74,9 +83,23 @@ func run(ctx context.Context, args []string) error {
 	case "demo":
 		return tui.Run(ctx, true)
 	case "services":
-		return printJSON(host.Read())
+		v := host.ReadContext(ctx)
+		v.Connections = nil
+		v.Warnings = append(v.Warnings, v.SocketWarnings...)
+		return printJSON(v)
+	case "connections":
+		v := host.ReadSockets(ctx)
+		return printJSON(struct {
+			Namespace   string
+			Connections []host.Connection
+			Warnings    []string
+		}{v.Namespace, v.Connections, v.SocketWarnings})
 	case "traffic":
-		return printJSON(host.Read().Interfaces)
+		counters, warnings := host.ReadInterfaces()
+		if len(warnings) > 0 {
+			return fmt.Errorf("incomplete interface data: %v", warnings)
+		}
+		return printJSON(counters)
 	case "status":
 		return printJSON(firewall.Collect(ctx))
 	case "rules":
@@ -85,13 +108,24 @@ func run(ctx context.Context, args []string) error {
 			Rules             []firewall.Rule
 			Sources, Warnings []string
 		}{i.Rules, i.Sources, i.Warnings})
-	case "audit":
+	case "audit", "doctor":
 		i := firewall.Collect(ctx)
 		return printJSON(struct {
 			Findings          []firewall.Finding
 			Sources, Warnings []string
-		}{firewall.Audit(i), i.Sources, i.Warnings})
+		}{firewall.Doctor(i), i.Sources, i.Warnings})
 	case "snapshot":
+		if len(args) == 3 && args[1] == "inspect" {
+			s, err := snapshot.Load(args[2])
+			if err != nil {
+				return err
+			}
+			return printJSON(struct {
+				Integrity  string
+				Restorable bool
+				Snapshot   snapshot.Snapshot
+			}{s.Integrity(), false, s})
+		}
 		if len(args) == 3 && args[1] == "verify" {
 			s, err := snapshot.Load(args[2])
 			if err != nil {
@@ -102,17 +136,21 @@ func run(ctx context.Context, args []string) error {
 				Version   int
 			}{s.Integrity(), s.Version})
 		}
-		if len(args) != 3 || args[1] != "create" {
-			return fmt.Errorf("usage: wallux snapshot create|verify FILE")
+		if (len(args) != 3 && len(args) != 4) || args[1] != "create" {
+			return usage("usage: wallux snapshot create FILE [LABEL] or wallux snapshot inspect|verify FILE")
 		}
 		i := firewall.Collect(ctx)
 		if len(i.Sources) == 0 {
 			return fmt.Errorf("no firewall source available; snapshot not written")
 		}
-		return snapshot.Save(args[2], i)
+		label := ""
+		if len(args) == 4 {
+			label = args[3]
+		}
+		return snapshot.SaveLabeled(args[2], i, label)
 	case "diff":
 		if len(args) != 3 {
-			return fmt.Errorf("usage: wallux diff OLD NEW")
+			return usage("usage: wallux diff OLD NEW")
 		}
 		a, e := snapshot.Load(args[1])
 		if e != nil {
@@ -124,6 +162,6 @@ func run(ctx context.Context, args []string) error {
 		}
 		return printJSON(snapshot.Compare(a, b))
 	default:
-		return fmt.Errorf("unknown command %q; run wallux help", args[0])
+		return usage("unknown command %q; run wallux help", args[0])
 	}
 }

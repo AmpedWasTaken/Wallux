@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -12,9 +13,26 @@ import (
 type selectMenu struct {
 	field, selected, offset int
 	title                   string
-	options                 []string
+	options, all            []string
+	query                   string
+	indices                 []int
 }
 
+func (p *selectMenu) filter(query string) {
+	if len([]rune(query)) > 80 || strings.IndexFunc(query, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Cf) }) >= 0 {
+		return
+	}
+	p.query = query
+	p.options = nil
+	p.indices = nil
+	p.selected, p.offset = 0, 0
+	for i, v := range p.all {
+		if strings.Contains(strings.ToLower(v), strings.ToLower(query)) {
+			p.options = append(p.options, v)
+			p.indices = append(p.indices, i)
+		}
+	}
+}
 func (p *selectMenu) visible(height int) int { return max(1, height-4) }
 func (p *selectMenu) start(height int) int {
 	return max(0, min(p.offset, max(0, len(p.options)-p.visible(height))))
@@ -28,6 +46,10 @@ func (p *selectMenu) move(delta, height int) {
 }
 func (p *selectMenu) rows(g layout) []cell {
 	out := []cell{{" " + p.title, "brand"}, {" " + strings.Repeat("─", max(1, g.main-5)), "border"}}
+	out[1] = cell{queryLine(" Filter: ", p.query, g.main-3), "muted"}
+	if len(p.options) == 0 {
+		return append(out, cell{" No matches · Ctrl+U clears", "muted"})
+	}
 	start := p.start(g.body)
 	for i := start; i < len(p.options) && i < start+p.visible(g.body); i++ {
 		prefix, tone := "  ", ""
@@ -80,6 +102,7 @@ func (b *builder) openSelect() bool {
 		return false
 	}
 	p.offset = p.selected
+	p.all = p.options
 	b.menu = p
 	return true
 }
@@ -87,6 +110,10 @@ func (b *builder) commitSelect(index int) {
 	p := b.menu
 	if p == nil || index < 0 || index >= len(p.options) {
 		return
+	}
+	value := p.options[index]
+	if p.indices != nil {
+		index = p.indices[index]
 	}
 	switch p.field {
 	case 0:
@@ -96,14 +123,14 @@ func (b *builder) commitSelect(index int) {
 		b.target = index
 		b.draft.target = b.chains[index]
 	case 1:
-		b.draft.action = p.options[index]
+		b.draft.action = value
 	case 2:
-		b.draft.protocol = strings.ToLower(p.options[index])
+		b.draft.protocol = strings.ToLower(value)
 	case formInterface:
 		if index == 0 {
 			b.draft.iface = ""
 		} else {
-			b.draft.iface = p.options[index]
+			b.draft.iface = value
 		}
 	}
 	b.menu = nil
@@ -115,9 +142,9 @@ func (b *builder) menuKey(v tea.KeyPressMsg, height int) {
 	switch v.String() {
 	case "esc":
 		b.menu = nil
-	case "up", "k":
+	case "up":
 		p.move(-1, height)
-	case "down", "j":
+	case "down":
 		p.move(1, height)
 	case "pgup":
 		p.move(-p.visible(height), height)
@@ -129,6 +156,17 @@ func (b *builder) menuKey(v tea.KeyPressMsg, height int) {
 		p.move(len(p.options), height)
 	case "enter":
 		b.commitSelect(p.selected)
+	case "ctrl+u":
+		p.filter("")
+	case "backspace":
+		r := []rune(p.query)
+		if len(r) > 0 {
+			p.filter(string(r[:len(r)-1]))
+		}
+	default:
+		if v.Text != "" {
+			p.filter(p.query + v.Text)
+		}
 	}
 }
 func (b *builder) menuMouse(v pointerEvent, g layout) {

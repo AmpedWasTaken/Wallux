@@ -13,36 +13,65 @@ type paletteCommand struct {
 	tab       int
 }
 type commandPalette struct {
-	query    string
-	selected int
+	contextual bool
+	query      string
+	selected   int
 }
 
 func (m *app) paletteCommands() []paletteCommand {
+	if m.commands != nil && m.commands.contextual {
+		return m.availableCommands([]paletteCommand{{"Inspect rule", "enter", -1}, {"Toggle mark", "space", -1}, {"Edit selected rule", "e", -1}, {"Duplicate selected rule", "d", -1}, {"Stage deletion", "x", -1}})
+	}
 	out := make([]paletteCommand, 0, 20)
 	for i, t := range tabs {
-		out = append(out, paletteCommand{"Open " + t, fmt.Sprint(i + 1), i})
+		out = append(out, paletteCommand{"Open " + t, tabKey(i), i})
 	}
 	out = append(out, paletteCommand{"New rule", "n", 1}, paletteCommand{"Service presets", "p", 1}, paletteCommand{"Change queue", "w", 1}, paletteCommand{"Choose chain", "c", 1}, paletteCommand{"Toggle focus mode", "f4", -1}, paletteCommand{"Cycle theme", "t", -1}, paletteCommand{"Cycle graph mode", "g", 3}, paletteCommand{"Switch traffic units", "u", 3}, paletteCommand{"Keyboard shortcuts", "?", -1})
 	if m.s.tab == 1 && !m.s.detail && !m.s.chainPicker {
 		out = append(out, paletteCommand{"Next marked rule", "]", -1}, paletteCommand{"Previous marked rule", "[", -1}, paletteCommand{"Edit selected rule", "e", -1}, paletteCommand{"Duplicate selected rule", "d", -1}, paletteCommand{"Stage selected rule deletion", "x", -1})
 	}
-	return out
+	return m.availableCommands(out)
 }
-func (m *app) paletteMatches() []paletteCommand {
-	var out []paletteCommand
-	for _, c := range m.paletteCommands() {
-		ok := true
-		for _, q := range strings.Fields(strings.ToLower(m.commands.query)) {
-			if !strings.Contains(strings.ToLower(c.name+" "+c.key), q) {
-				ok = false
-				break
-			}
-		}
-		if ok {
-			out = append(out, c)
+func (m *app) availableCommands(in []paletteCommand) []paletteCommand {
+	out := in[:0]
+	for _, cmd := range in {
+		if m.actionReason(cmd.key) == "" {
+			out = append(out, cmd)
 		}
 	}
 	return out
+}
+
+// Keep whole words and substrings ahead of loose abbreviations. Ties
+// retain menu order, including when the query is empty.
+func (m *app) paletteMatches() []paletteCommand {
+	var exact, loose []paletteCommand
+	tokens := strings.Fields(strings.ToLower(m.commands.query))
+commands:
+	for _, c := range m.paletteCommands() {
+		name := strings.ToLower(c.name + " " + c.key)
+		fuzzy := false
+		for _, q := range tokens {
+			if strings.Contains(name, q) {
+				continue
+			}
+			fuzzy = true
+			rest := name
+			for _, r := range q {
+				_, tail, ok := strings.Cut(rest, string(r))
+				if !ok {
+					continue commands
+				}
+				rest = tail
+			}
+		}
+		if fuzzy {
+			loose = append(loose, c)
+		} else {
+			exact = append(exact, c)
+		}
+	}
+	return append(exact, loose...)
 }
 func (m *app) paletteRows(g layout) []cell {
 	p := m.commands
@@ -72,13 +101,19 @@ func (m *app) runPalette(index int) tea.Cmd {
 	m.commands = nil
 	m.paneFocus = paneMain
 	if c.tab >= 0 {
-		if c.key == fmt.Sprint(c.tab+1) {
+		if c.key == tabKey(c.tab) {
 			m.setTab(c.tab)
 			return nil
 		}
 		if m.s.tab != c.tab || m.s.chainPicker || m.s.detail {
 			m.setTab(c.tab)
 		}
+	}
+	if c.key == "enter" {
+		return m.key(tea.KeyPressMsg{Code: tea.KeyEnter})
+	}
+	if c.key == "space" {
+		return m.key(tea.KeyPressMsg{Code: tea.KeySpace})
 	}
 	if c.key == "f4" {
 		m.focusMode = !m.focusMode
