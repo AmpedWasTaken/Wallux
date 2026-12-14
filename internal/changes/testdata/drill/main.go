@@ -22,13 +22,19 @@ func main() {
 		log.Fatal("not a drill guest")
 	}
 	devices, err := net.Interfaces()
-	if err != nil || len(devices) != 1 || devices[0].Name != "lo" {
-		log.Fatal("requires offline loopback guest")
+	product, e := os.ReadFile("/sys/class/dmi/id/product_name")
+	if err != nil || e != nil || strings.TrimSpace(string(product)) != "WalluxDrill" || len(devices) != 2 {
+		log.Fatal("requires offline drill guest")
+	}
+	for _, d := range devices {
+		if d.Name != "lo" && d.Name != "wallux0" {
+			log.Fatal("unexpected interface")
+		}
 	}
 	if len(os.Args) == 3 && os.Args[1] == "recovery-worker" {
 		log.Fatal(syscall.Exec("/usr/bin/wallux", os.Args, os.Environ()))
 	}
-	if len(os.Args) != 1 || os.Getenv("SSH_CONNECTION") == "" {
+	if len(os.Args) != 1 || !strings.HasPrefix(os.Getenv("SSH_CONNECTION"), "192.0.2.2 ") {
 		log.Fatal("requires a guest SSH session")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -39,7 +45,7 @@ func main() {
 	}
 	plan, err := changes.Build(inv, []changes.Operation{{
 		Kind: "add", Target: changes.Target{Backend: "nftables", Family: "inet", Table: "wallux", Chain: "input"},
-		Spec: changes.Spec{Action: "ACCEPT", Protocol: "tcp", Peer: "192.0.2.0/24", Port: 443},
+		Spec: changes.Spec{Action: "ACCEPT", Protocol: "tcp", Peer: "192.0.2.2/32", Port: 2222},
 	}})
 	if err != nil {
 		log.Fatal(err)

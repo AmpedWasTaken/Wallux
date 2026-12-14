@@ -6,6 +6,15 @@ test "$(cat /sys/class/dmi/id/product_name)" = WalluxDrill
 test "$(ls /sys/class/net)" = lo
 trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "WALLUX_DRILL_FAILED line $LINENO"; journalctl -b --no-pager -n 40; fi; systemctl --no-block poweroff' EXIT
 ip link set lo up
+# A separate local client namespace exercises the guest INPUT path. Neither
+# endpoint has an external interface or a default route.
+ip netns add client
+ip link add wallux0 type veth peer name client0 netns client
+ip address add 192.0.2.1/30 dev wallux0
+ip link set wallux0 up
+ip -n client address add 192.0.2.2/30 dev client0
+ip -n client link set client0 up
+ip -n client link set lo up
 for pkg in /opt/drill/*.deb; do
     dpkg -i "$pkg"
     test "$(stat -c '%u:%g:%a' /usr/bin/wallux)" = 0:0:755
@@ -17,11 +26,11 @@ install -d -m 700 /root/.ssh
 ssh-keygen -q -t ed25519 -N '' -f /run/drill-key
 cp /run/drill-key.pub /root/.ssh/authorized_keys
 install -d -m 755 /run/sshd
-/usr/sbin/sshd -f /dev/null -o UsePAM=yes -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o PermitRootLogin=prohibit-password -p 2222
-printf '[127.0.0.1]:2222 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /run/known_hosts
-client=(ssh -p 2222 -o ConnectTimeout=8 -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile=/run/known_hosts -i /run/drill-key)
+/usr/sbin/sshd -f /dev/null -o UsePAM=yes -o ListenAddress=192.0.2.1 -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o PermitRootLogin=prohibit-password -p 2222
+printf '[192.0.2.1]:2222 %s\n' "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" > /run/known_hosts
+client=(ip netns exec client ssh -p 2222 -o ConnectTimeout=8 -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile=/run/known_hosts -i /run/drill-key)
 access() {
-    "${client[@]}" root@127.0.0.1 'wallux version'
+    "${client[@]}" root@192.0.2.1 'wallux version'
 }
 access
 nft add table inet wallux
@@ -42,10 +51,10 @@ wait_for_phase(){
     cat /run/phase
     return 1
 }
-for scenario in restart disconnect; do
+for scenario in restart missing-backend disconnect; do
     echo "Starting $scenario"
     : > /run/terminal
-    "${client[@]}" -tt root@127.0.0.1 /usr/local/bin/wallux-drill > /run/terminal 2>&1 &
+    "${client[@]}" -tt root@192.0.2.1 /usr/local/bin/wallux-drill > /run/terminal 2>&1 &
     client_pid=$!
     for _ in {1..45}; do
         id=$(tr -d '\r' < /run/terminal | grep -Ex '[0-9a-f]{32}' || true)
@@ -59,8 +68,18 @@ for scenario in restart disconnect; do
     kill -KILL "$client_pid"
     wait "$client_pid" || true
     access
-    if [ "$scenario" = restart ]; then
+    if [ "$scenario" != disconnect ]; then
+        if [ "$scenario" = missing-backend ]; then
+            # Only in the throwaway guest. The transaction is already verified.
+            nft_bin=$(command -v nft)
+            mv "$nft_bin" "$nft_bin.drill"
+        fi
         systemctl kill --kill-whom=main --signal=KILL "wallux-recovery-$id.service"
+        if [ "$scenario" = missing-backend ]; then
+            wait_for_phase rollback-failed 30
+            grep -q 'nft unavailable' /run/phase
+            mv "$nft_bin.drill" "$nft_bin"
+        fi
         wait_for_phase rolled-back 35
     else
         start=$SECONDS
