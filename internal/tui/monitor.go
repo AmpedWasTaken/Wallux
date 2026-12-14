@@ -29,7 +29,7 @@ func (s *state) setRetention(n int) {
 }
 func (s *state) observe(o observation, history bool) {
 	var anchor observation
-	keep := (s.tab == tabEvents || s.tab == tabHistory) && (s.detail || s.selected > 0)
+	keep := (s.tab == tabEvents || (s.tab == tabHistory && !s.archive.active)) && (s.detail || s.selected > 0)
 	if keep {
 		rows := s.timeline()
 		if s.selected >= 0 && s.selected < len(rows) {
@@ -273,6 +273,9 @@ func (m *app) monitorTitle() string {
 		return "Session observations · newest first"
 	}
 	if s.tab == tabHistory {
+		if s.archive.active {
+			return "Saved inventories · explicit local snapshots"
+		}
 		return "Session history · inventory and transactions"
 	}
 	status := s.socketTime()

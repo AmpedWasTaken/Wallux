@@ -273,6 +273,9 @@ func (m *app) mainRows(g layout) ([]cell, string) {
 				msg = "No drafts · n New · Enter Queue"
 			case tabHistory:
 				msg = "No session history · r Refresh"
+				if s.archive.active {
+					msg = "No saved snapshots · a Save"
+				}
 			case tabEvents:
 				msg = "No observations this session"
 			case tabDoctor:
@@ -442,6 +445,9 @@ func (m *app) renderBase() string {
 	}
 	if s.tab == tabEvents || s.tab == tabDoctor || s.tab == tabHistory {
 		footer = " / Search  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV  r Refresh"
+	}
+	if s.tab == tabHistory && !s.demo {
+		footer = m.archiveFooter()
 	}
 	if s.tab == tabDoctor {
 		footer = " f Affected rules  s Sort  / Filter  Enter Inspect  Ctrl+E JSON  Ctrl+S CSV"

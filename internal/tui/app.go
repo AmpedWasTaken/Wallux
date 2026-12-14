@@ -316,6 +316,8 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applySockets(v)
 	case trafficSample:
 		m.applySample(v)
+	case archiveResult:
+		m.applyArchiveResult(v)
 	case exported:
 		m.exportPending = false
 		m.settingsNotice = string(v)
@@ -333,7 +335,13 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Batch(nextTick(), m.sampleCmd(), m.socketCmd(time.Time(v)), m.journalCmd(time.Time(v)), m.recoveryPollCmd())
 	case tea.MouseMsg:
-		m.mouse(normalizePointer(v))
+		p := normalizePointer(v)
+		if m.s.tab == tabHistory && !m.s.demo && m.workspaceActive() && p.Action == pointerActionPress && p.Button == tea.MouseLeft && p.Y == m.height-2 {
+			if cmd, ok := m.archiveClick(p.X); ok {
+				return m, cmd
+			}
+		}
+		m.mouse(p)
 	case tea.PasteMsg:
 		m.paste(v.Content)
 	case tea.KeyPressMsg:
@@ -595,6 +603,11 @@ func (m *app) key(v tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	m.inspectorOffset = 0
+	if s.tab == tabHistory && !s.demo && !s.detail {
+		if cmd, ok := m.archiveKey(k); ok {
+			return cmd
+		}
+	}
 	if s.tab == tabRules && !s.chainPicker && !s.detail {
 		if msg := m.actionReason(k); msg != "" {
 			m.draftNotice = msg
