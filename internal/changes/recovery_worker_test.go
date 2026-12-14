@@ -226,3 +226,38 @@ func TestRecoveryProcessRestartIntegration(t *testing.T) {
 		t.Fatal("observed baseline not restored", err)
 	}
 }
+
+func TestDecisionFiles(t *testing.T) {
+	d := t.TempDir()
+	if err := publishDecision(d, true); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(d, "decision")
+	if got, err := readDecision(path); err != nil || got != "keep" {
+		t.Fatal(got, err)
+	}
+	link := filepath.Join(d, "link")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readDecision(link); err == nil {
+		t.Fatal("symlink accepted")
+	}
+	for _, bad := range []string{"keep\n", "kee", "rollback!", "", strings.Repeat("x", 8192)} {
+		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readDecision(path); err == nil {
+			t.Fatal("invalid decision accepted")
+		}
+	}
+	if err := os.WriteFile(path, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readDecision(path); err == nil {
+		t.Fatal("public decision accepted")
+	}
+}

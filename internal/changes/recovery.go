@@ -188,7 +188,32 @@ func installedBinary() (string, error) {
 	}
 	return path, nil
 }
+
+// ManagementReady checks installation prerequisites without creating state,
+// probing live rules or starting a unit. The worker repeats its own checks.
+func ManagementReady() error {
+	if err := requireHostRoot(); err != nil {
+		return err
+	}
+	if _, err := installedBinary(); err != nil {
+		return err
+	}
+	for _, tool := range []string{"nft", "systemd-run"} {
+		if _, err := trustedTool(tool); err != nil {
+			return err
+		}
+	}
+	info, err := os.Stat("/run/systemd/system")
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("independent recovery requires systemd as the system manager")
+	}
+	return nil
+}
+
 func StartRecovery(ctx context.Context, p Plan) (string, error) {
+	if err := ManagementReady(); err != nil {
+		return "", err
+	}
 	if err := ensureRecoveryRoot(); err != nil {
 		return "", err
 	}
@@ -317,6 +342,30 @@ func publishDecision(dir string, keep bool) error {
 	return d.Sync()
 }
 
+func readDecision(path string) (string, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != uint32(os.Geteuid()) || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return "", fmt.Errorf("unsafe recovery decision")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 9))
+	if err != nil {
+		return "", err
+	}
+	if string(data) != "keep" && string(data) != "rollback" {
+		return "", fmt.Errorf("invalid recovery decision")
+	}
+	return string(data), nil
+}
+
 func RunRecoveryWorker(id string) error {
 	dir, err := jobDir(id)
 	if err != nil {
@@ -368,8 +417,12 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 	if s.Finished() {
 		return nil
 	}
-	if s.Phase != "pending" {
+	switch s.Phase {
+	case "pending":
+	case "armed", "awaiting", "rolling-back", "rollback-failed":
 		return recoverRules("Recovery service restarted or interrupted")
+	default:
+		return fmt.Errorf("unexpected recovery phase %q, manual review required", s.Phase)
 	}
 	if req.Created.IsZero() || time.Since(req.Created) > 30*time.Second || time.Since(req.Created) < 0 {
 		return save("failed", "Recovery request expired before service started")
@@ -410,9 +463,9 @@ func runRecoveryWorker(dir, id string, window time.Duration) error {
 		return recoverRules("Cannot record verification")
 	}
 	for time.Now().Before(s.Deadline) {
-		decision, err := os.ReadFile(filepath.Join(dir, "decision"))
+		decision, err := readDecision(filepath.Join(dir, "decision"))
 		if err == nil {
-			if string(decision) == "keep" && time.Now().Before(s.Deadline) {
+			if decision == "keep" && time.Now().Before(s.Deadline) {
 				if _, err = verifyAndRecord(ctx, req.Plan, id, s.Handles); err != nil {
 					return recoverRules("Final verification failed: " + err.Error())
 				}

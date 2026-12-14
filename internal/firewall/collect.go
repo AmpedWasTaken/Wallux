@@ -40,6 +40,7 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, p, args...)
+	c.WaitDelay = time.Second
 	c.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
 	var out, errout limitedBuffer
 	c.Stdout = &out
@@ -50,13 +51,19 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 func Collect(ctx context.Context) Inventory {
+	return collectWith(ctx, tool, run)
+}
+
+func collectWith(ctx context.Context, tool func(string) string, run func(context.Context, string, ...string) ([]byte, error)) Inventory {
 	var i Inventory
 	add := func(v Inventory, source string, e error) {
 		if e != nil {
 			i.Warnings = append(i.Warnings, source+": "+e.Error())
-			return
+		} else {
+			i.Sources = append(i.Sources, source)
 		}
-		i.Sources = append(i.Sources, source)
+		// Retain successfully decoded records from a truncated source. Its
+		// warning prevents authorization and complete-inventory comparisons.
 		i.Rules = append(i.Rules, v.Rules...)
 		i.Chains = append(i.Chains, v.Chains...)
 		i.Objects = append(i.Objects, v.Objects...)

@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"runtime/debug"
 
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
 
@@ -82,6 +83,7 @@ func exitCode(err error) int {
 
 type installation struct {
 	Version, Platform, Go           string
+	ManagementPrerequisites         string
 	Tools                           map[string]string
 	SocketTables, InterfaceCounters bool
 	Scope                           []string
@@ -96,7 +98,11 @@ func diagnostics() installation {
 		f.Close()
 		return true
 	}
-	return installation{buildVersion(), runtime.GOOS + "/" + runtime.GOARCH, runtime.Version(), firewall.Tools(), readable("/proc/net/tcp"), readable("/proc/net/dev"), []string{
+	readiness := "Installation prerequisites present. Live scope, access and recovery unverified."
+	if err := changes.ManagementReady(); err != nil {
+		readiness = "Unavailable: " + err.Error()
+	}
+	return installation{buildVersion(), runtime.GOOS + "/" + runtime.GOARCH, runtime.Version(), readiness, firewall.Tools(), readable("/proc/net/tcp"), readable("/proc/net/dev"), []string{
 		"Tool paths indicate installation only. Permissions and runtime capabilities are unverified.",
 		"Firewall inspection uses nftables and xtables. UFW and firewalld policy models are unsupported.",
 		"Experimental management is confined to tagged native nftables appends with independent recovery.",

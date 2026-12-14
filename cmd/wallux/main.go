@@ -51,6 +51,9 @@ func run(ctx context.Context, args []string) error {
 		if len(args) != 1 || os.Geteuid() != 0 {
 			return usage("usage: sudo wallux manage (experimental)")
 		}
+		if err := changes.ManagementReady(); err != nil {
+			return fmt.Errorf("management unavailable: %w. Use wallux for read-only inspection", err)
+		}
 		return tui.RunManaged(ctx)
 	case "recovery":
 		if len(args) == 2 && args[1] == "list" {
