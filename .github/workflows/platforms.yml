@@ -39,6 +39,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/tty"
           "$RUNNER_TEMP/tty/bin/pip" install pyte==0.8.2 pexpect==4.9.0
           "$RUNNER_TEMP/tty/bin/python" scripts/demo-pty.py "$RUNNER_TEMP/pkg/usr/bin/wallux"
+      - name: Install, upgrade and remove in a private ARM64 dpkg root
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          sudo apt-get update
+          sudo apt-get install -y fakeroot
+          fakeroot sh scripts/test-debian.sh
   soak:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
