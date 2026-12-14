@@ -2,6 +2,12 @@
 
 Wallux is a development preview. Each line describes a specific deliverable. A passing build alone does not close a release gate.
 
+## Platform verification
+
+- [ ] P0. Record an interrupted transaction across boots and compare the baseline without replay.
+- [ ] P2. Collect UFW and firewalld status with explicit unknowns.
+- [ ] P5. Run Go checks and Debian payloads on native ARM64 and measure a timed PTY soak.
+
 ## Production verification follow-up
 
 The merge of #25 landed on the previous feature branch after #24 had already reached main. The new review targets main and includes the missing work. The original implementation evidence below describes the predecessor. At the start of this follow-up, all local packages passed tests, race detection, vet and build on Go 1.26.0.
