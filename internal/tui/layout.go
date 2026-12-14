@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/AmpedWasTaken/Wallux/internal/changes"
 	"github.com/AmpedWasTaken/Wallux/internal/firewall"
 )
 
@@ -477,6 +478,18 @@ func (m *app) renderBase() string {
 		if m.managed {
 			footer = " a Review apply  b NFT check  r Refresh  Esc Back"
 			filter = "EXPERIMENTAL MANAGE · EXPLICIT CONFIRMATION"
+		}
+		if !s.demo && m.recoveryID == "" {
+			footer = " ↑↓ Scroll  r Refresh  Esc Back"
+			if m.planSyntax != "" {
+				footer = " F3 JSON  b NFT check " + footer
+			}
+			if m.managed && m.planSyntax != "" && changes.ManagedScope(*m.changePlan) == nil {
+				footer = " a Review apply " + footer
+			}
+			if m.showSyntax {
+				footer = " ↑↓ Scroll  F3 / Esc Return to plan"
+			}
 		}
 		if m.planArmed {
 			footer = " A Confirm ownership & start  Esc Cancel"

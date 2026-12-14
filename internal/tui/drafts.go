@@ -19,6 +19,11 @@ var presets = []preset{
 	{"SSH management", "Review permitted management networks.", "ACCEPT", "tcp", "22"},
 	{"PostgreSQL", "Review private database network access.", "ACCEPT", "tcp", "5432"},
 	{"MySQL / MariaDB", "Review private database network access.", "ACCEPT", "tcp", "3306"},
+	{"DNS · UDP", "Review resolver clients and interface before queuing.", "ACCEPT", "udp", "53"},
+	{"DNS · TCP", "Review resolver clients and interface before queuing.", "ACCEPT", "tcp", "53"},
+	{"NTP", "Review time synchronization peers.", "ACCEPT", "udp", "123"},
+	{"SMTP submission", "Review authenticated mail submission clients.", "ACCEPT", "tcp", "587"},
+	{"IMAPS", "Review encrypted mailbox access.", "ACCEPT", "tcp", "993"},
 	{"Private service", "Prepare an allow rule for an explicit trusted network.", "ACCEPT", "tcp", ""},
 }
 
@@ -145,6 +150,10 @@ func (m *app) draftKey(v tea.KeyPressMsg) {
 	case "down", "j":
 		m.draftIndex = max(0, min(len(m.drafts)-1, m.draftIndex+1))
 	case "n":
+		if reason := m.actionReason("n"); reason != "" {
+			m.draftNotice = reason
+			return
+		}
 		m.builder = newBuilder(m.s.inv, m.s.chain)
 		m.builder.step = -1
 	case "e", "enter":

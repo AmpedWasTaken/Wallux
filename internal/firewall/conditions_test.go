@@ -35,3 +35,15 @@ func TestDoctorPolicyScope(t *testing.T) {
 		t.Fatal("compared unrelated objects")
 	}
 }
+func TestPortSetAndRangeFilters(t *testing.T) {
+	for _, test := range []struct {
+		operand, query string
+		match          bool
+	}{
+		{"{443, 8443}", "44", false}, {"{443, 8443}", "443", true}, {"8000:8100", "8080", true}, {"8000-8100", "8", false}, {"@ports", "80", false},
+	} {
+		if portMatch(test.operand, test.query) != test.match {
+			t.Fatal(test)
+		}
+	}
+}

@@ -22,6 +22,8 @@ type collected struct {
 type tick time.Time
 
 type app struct {
+	planSyntax, syntaxReason                                         string
+	showSyntax                                                       bool
 	journal                                                          journalMonitor
 	hintsOff                                                         bool
 	access                                                           *ruleAccess
@@ -185,6 +187,7 @@ func (m *app) installCollection(v collected) {
 	m.planCheckResult = ""
 	m.planChecking = false
 	m.planRevision++
+	m.showSyntax = false
 	s.rates = nil
 	// A refresh interrupts the sampling interval; do not draw through it.
 	gaps := make([]host.Rate, 0, len(s.host.Interfaces))

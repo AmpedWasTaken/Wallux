@@ -175,10 +175,10 @@ func Filter(r Rule, query string) bool {
 					case "state":
 						valid = c.Field == "Connection state"
 					}
-					if valid && strings.Contains(strings.ToLower(c.Value), value) {
-						if key == "port" && c.Value != value && !strings.ContainsAny(c.Value, "-:,{}") {
-							continue
-						}
+					if !valid {
+						continue
+					}
+					if key == "port" && portMatch(c.Value, value) || key != "port" && strings.Contains(strings.ToLower(c.Value), value) {
 						found = true
 						break
 					}
@@ -201,4 +201,32 @@ func Filter(r Rule, query string) bool {
 		}
 	}
 	return len(plain) == 0 || strings.Contains(strings.ToLower(r.Context()+" "+r.Raw), strings.Join(plain, " "))
+}
+
+// A port reference matches whole members and inclusive range operands.
+// Unknown named sets stay opaque.
+func portMatch(operand, query string) bool {
+	if strings.EqualFold(operand, query) {
+		return true
+	}
+	n, err := strconv.ParseUint(query, 10, 16)
+	if err != nil {
+		return false
+	}
+	for _, part := range strings.Split(strings.Trim(operand, "{}"), ",") {
+		part = strings.TrimSpace(part)
+		if part == query {
+			return true
+		}
+		lo, hi, pair := strings.Cut(strings.ReplaceAll(part, ":", "-"), "-")
+		if !pair {
+			continue
+		}
+		a, e1 := strconv.ParseUint(lo, 10, 16)
+		b, e2 := strconv.ParseUint(hi, 10, 16)
+		if e1 == nil && e2 == nil && a <= n && n <= b {
+			return true
+		}
+	}
+	return false
 }
