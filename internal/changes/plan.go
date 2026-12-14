@@ -185,6 +185,10 @@ func Baseline(i firewall.Inventory) string {
 		return x.Identity < y.Identity
 	})
 	chains := append([]firewall.Chain(nil), i.Chains...)
+	// Source spelling, handles and chain packet counts are volatile.
+	for j := range chains {
+		chains[j].Raw = ""
+	}
 	sort.Slice(chains, func(a, b int) bool { return ChainTarget(chains[a]).String() < ChainTarget(chains[b]).String() })
 	sources := append([]string(nil), i.Sources...)
 	warnings := append([]string(nil), i.Warnings...)
@@ -194,7 +198,8 @@ func Baseline(i firewall.Inventory) string {
 		Rules             []record
 		Chains            []firewall.Chain
 		Sources, Warnings []string
-	}{rules, chains, sources, warnings})
+		Objects           []firewall.Object `json:",omitempty"`
+	}{rules, chains, sources, warnings, i.Objects})
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }

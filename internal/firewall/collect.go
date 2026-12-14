@@ -59,6 +59,7 @@ func Collect(ctx context.Context) Inventory {
 		i.Sources = append(i.Sources, source)
 		i.Rules = append(i.Rules, v.Rules...)
 		i.Chains = append(i.Chains, v.Chains...)
+		i.Objects = append(i.Objects, v.Objects...)
 		i.Warnings = append(i.Warnings, v.Warnings...)
 	}
 	nftOK := false

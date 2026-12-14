@@ -109,12 +109,18 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 	}
 	switch v.String() {
 	case "a":
+		if m.managed && (len(m.s.inv.Sources) == 0 || len(m.s.inv.Warnings) > 0 || m.changePlan.Check(m.s.inv) != nil) {
+			m.planArmed = false
+			m.planOffset = 0
+			m.planCheckResult = "Review unavailable. Refresh a complete inventory and rebuild the plan."
+			return nil
+		}
 		if m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
 			m.planArmed = true
 			m.planOffset = 0
 		}
 	case "A":
-		if m.planArmed && m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
+		if m.planArmed && len(m.s.inv.Sources) > 0 && len(m.s.inv.Warnings) == 0 && m.changePlan.Check(m.s.inv) == nil && m.managed && !m.s.demo && !m.s.loading && !m.planChecking && m.recoveryID == "" {
 			m.planArmed = false
 			m.planStarting = true
 			plan, ctx := *m.changePlan, m.ctx
@@ -134,19 +140,28 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 		}
 		m.changePlan = nil
 	case "b":
+		m.planArmed = false
+		m.planOffset = 0
+		if m.s.demo {
+			m.planCheckResult = "Backend checks are unavailable in demo mode."
+			return nil
+		}
 		if !m.planChecking && !m.s.demo && !m.s.loading {
 			m.planChecking = true
 			m.planCheckResult = ""
-			plan, ctx := m.changePlan, m.ctx
+			plan, ctx, revision := m.changePlan, m.ctx, m.planRevision
 			return func() tea.Msg {
 				message := "Native nftables backend check passed (no changes applied)."
 				if err := changes.CheckNFT(ctx, *plan); err != nil {
 					message = "Backend check unavailable or failed: " + err.Error()
 				}
-				return checkedPlan{plan, message}
+				return checkedPlan{plan, message, revision}
 			}
 		}
 	case "r":
+		m.planArmed = false
+		m.planRevision++
+		m.planChecking = false
 		m.planCheckResult = ""
 		if !m.s.loading {
 			m.s.loading = true
@@ -157,6 +172,7 @@ func (m *app) planKey(v tea.KeyPressMsg) tea.Cmd {
 }
 
 type checkedPlan struct {
-	plan    *changes.Plan
-	message string
+	plan     *changes.Plan
+	message  string
+	revision uint64
 }

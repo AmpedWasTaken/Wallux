@@ -47,7 +47,7 @@ func (m *app) queueDraft() {
 	}
 	found := false
 	for _, c := range eligibleChains(m.s.inv) {
-		if c == b.draft.target {
+		if changes.ChainTarget(c) == changes.ChainTarget(b.draft.target) {
 			found = true
 			break
 		}

@@ -21,13 +21,16 @@ func ParseIPTables(data []byte, family, backend string) (Inventory, error) {
 			continue
 		}
 		if strings.HasPrefix(line, "*") {
-			if table != "" {
+			if table != "" || line == "*" {
 				return out, fmt.Errorf("nested table")
 			}
 			table = strings.TrimPrefix(line, "*")
 			continue
 		}
 		if line == "COMMIT" {
+			if table == "" {
+				return out, fmt.Errorf("unexpected COMMIT")
+			}
 			table = ""
 			continue
 		}
@@ -36,10 +39,10 @@ func ParseIPTables(data []byte, family, backend string) (Inventory, error) {
 		}
 		if strings.HasPrefix(line, ":") {
 			f := strings.Fields(line)
-			if len(f) < 2 {
+			if len(f) < 2 || f[0] == ":" {
 				return out, fmt.Errorf("invalid chain")
 			}
-			out.Chains = append(out.Chains, Chain{Backend: backend, Family: family, Table: table, Name: strings.TrimPrefix(f[0], ":"), Policy: f[1]})
+			out.Chains = append(out.Chains, Chain{Backend: backend, Family: family, Table: table, Name: strings.TrimPrefix(f[0], ":"), Policy: f[1], Raw: line})
 			continue
 		}
 		raw := line
@@ -96,12 +99,21 @@ func ParseNFT(data []byte) (Inventory, error) {
 	}
 	pos := map[string]int{}
 	for _, entry := range doc.NFT {
+		if len(entry) != 1 {
+			return out, fmt.Errorf("expected exactly one nft object per entry")
+		}
 		if raw, ok := entry["chain"]; ok {
-			var c struct{ Family, Table, Name, Policy, Hook, Type string }
+			var c struct {
+				Family, Table, Name, Policy, Hook, Type string
+				Prio                                    json.RawMessage
+			}
 			if e := json.Unmarshal(raw, &c); e != nil {
 				return out, e
 			}
-			out.Chains = append(out.Chains, Chain{Backend: "nftables", Family: c.Family, Table: c.Table, Name: c.Name, Policy: c.Policy, Hook: c.Hook, Type: c.Type})
+			if c.Family == "" || c.Table == "" || c.Name == "" {
+				return out, fmt.Errorf("incomplete nft chain")
+			}
+			out.Chains = append(out.Chains, Chain{Backend: "nftables", Raw: string(raw), Priority: string(c.Prio), Family: c.Family, Table: c.Table, Name: c.Name, Policy: c.Policy, Hook: c.Hook, Type: c.Type})
 		}
 		if raw, ok := entry["rule"]; ok {
 			var n struct {
@@ -152,11 +164,21 @@ func ParseNFT(data []byte) (Inventory, error) {
 			r.Identify(fingerprint(string(b), n.Comment))
 			out.Rules = append(out.Rules, r)
 		}
-		for k := range entry {
+		for k, raw := range entry {
 			switch k {
-			case "rule", "chain", "table", "metainfo":
-			default:
-				out.Warnings = append(out.Warnings, "NFT object preserved in source only: "+k+"; semantic analysis incomplete")
+			case "rule", "chain", "metainfo":
+				continue
+			}
+			var meta struct{ Family, Table, Name string }
+			if err := json.Unmarshal(raw, &meta); err != nil && k == "table" {
+				return out, fmt.Errorf("invalid nft table: %w", err)
+			}
+			if k == "table" && (meta.Family == "" || meta.Name == "") {
+				return out, fmt.Errorf("incomplete nft table")
+			}
+			out.Objects = append(out.Objects, Object{k, meta.Family, meta.Table, meta.Name, string(raw)})
+			if k != "table" {
+				out.Warnings = append(out.Warnings, "NFT "+k+" retained as raw JSON, semantic analysis incomplete")
 			}
 		}
 	}

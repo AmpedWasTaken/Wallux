@@ -415,6 +415,9 @@ func (m *app) renderBase() string {
 	if m.changePlan != nil {
 		filter = "CHANGE PREVIEW · NO FIREWALL CHANGES"
 		footer = " ↑↓ Scroll  b NFT check  r Refresh  Esc Back"
+		if s.demo {
+			footer = " ↑↓ Scroll  r Refresh  Esc Back  ·  Demo preview"
+		}
 		if m.managed {
 			footer = " a Review apply  b NFT check  r Refresh  Esc Back"
 			filter = "EXPERIMENTAL MANAGE · EXPLICIT CONFIRMATION"

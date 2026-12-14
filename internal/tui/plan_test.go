@@ -28,3 +28,34 @@ func TestChangePreview(t *testing.T) {
 		t.Fatal("closing preview altered drafts")
 	}
 }
+
+func TestRefreshRevokesReview(t *testing.T) {
+	m := editorFixture(t)
+	m.selectedRuleAction("down")
+	m.openPlan()
+	if m.changePlan == nil {
+		t.Fatal("preview unavailable")
+	}
+	m.managed = true
+	m.s.demo = false
+	m.planArmed = true
+	m.Update(tea.BlurMsg{})
+	if m.planArmed {
+		t.Fatal("blur kept confirmation")
+	}
+	m.planArmed = true
+	rev := m.planRevision
+	m.planKey(tea.KeyPressMsg{Text: "r"})
+	m.Update(checkedPlan{m.changePlan, "stale", rev})
+	if m.planArmed || m.planCheckResult != "" {
+		t.Fatal("stale result")
+	}
+	m.applyCollection(result{})
+	if !m.s.updated.IsZero() {
+		t.Fatal("failed collection counted as success")
+	}
+	m.planKey(tea.KeyPressMsg{Text: "a"})
+	if m.planArmed {
+		t.Fatal("armed incomplete inventory")
+	}
+}

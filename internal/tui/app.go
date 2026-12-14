@@ -54,6 +54,7 @@ type app struct {
 	changePlan                                                       *changes.Plan
 	planOffset                                                       int
 	planChecking                                                     bool
+	planRevision                                                     uint64
 	planCheckResult                                                  string
 }
 
@@ -134,7 +135,13 @@ func (m *app) applyCollection(v result) {
 		}
 	}
 	s.sampled = time.Now()
-	s.updated = s.sampled
+	if len(s.inv.Sources) > 0 && len(s.inv.Warnings) == 0 {
+		s.updated = s.sampled
+	}
+	m.planArmed = false
+	m.planCheckResult = ""
+	m.planChecking = false
+	m.planRevision++
 	s.rates = nil
 	// A refresh interrupts the sampling interval; do not draw through it.
 	gaps := make([]host.Rate, 0, len(s.host.Interfaces))
@@ -194,6 +201,7 @@ func (m *app) applySample(v trafficSample) {
 func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case tea.BlurMsg:
+		m.planArmed = false
 		m.clearPointer()
 	case tea.WindowSizeMsg:
 		m.clearPointer()
@@ -203,7 +211,7 @@ func (m *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case collected:
 		m.applyCollection(v.result)
 	case checkedPlan:
-		if m.changePlan == v.plan {
+		if m.changePlan == v.plan && m.planRevision == v.revision {
 			m.planChecking = false
 			m.planCheckResult = v.message
 		}

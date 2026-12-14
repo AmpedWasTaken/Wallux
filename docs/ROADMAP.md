@@ -22,3 +22,7 @@ Go 1.26.0 baseline passed formatting, tests, race tests, vet and build. Local in
 ## Independent release blockers
 
 Real SSH interruption and systemd failure exercises on disposable VMs, verified restoration and manager persistence, cross-terminal checks and packaging acceptance remain open. No stable publication or live write expansion is authorized by this ledger. License selection belongs to the owner.
+
+### P0 progress
+
+Implemented raw nft object retention, chain priority tracking, malformed entry errors, a short-identity guard, stale backend-result invalidation, review cancellation on blur/refresh and a complete-refresh clock. See coverage_test.go and both plan_test.go files. Partial inventory still blocks live preflight. Unknown nft objects are opaque. Recovery service and SSH interruption evidence remain open.
